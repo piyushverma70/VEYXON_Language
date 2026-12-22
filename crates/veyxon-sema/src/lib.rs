@@ -15,6 +15,8 @@ use veyxon_tensor::Dtype as TensorDtype;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
     I32,
+    I64,
+    F32,
     F64,
     String,
     Bool,
@@ -32,6 +34,8 @@ impl Type {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "i32" => Some(Self::I32),
+            "i64" => Some(Self::I64),
+            "f32" => Some(Self::F32),
             "f64" => Some(Self::F64),
             "String" => Some(Self::String),
             "Bool" => Some(Self::Bool),
@@ -41,10 +45,21 @@ impl Type {
     }
 
     pub fn is_known(&self) -> bool {
-        !matches!(
-            self,
-            Self::Unknown | Self::EmptyList | Self::EmptyMap | Self::EmptyTensor
-        )
+        match self {
+            Self::Unknown | Self::EmptyList | Self::EmptyMap | Self::EmptyTensor => false,
+            Self::List(inner) => inner.is_known(),
+            Self::Map(k, v) => k.is_known() && v.is_known(),
+            _ => true,
+        }
+    }
+
+    pub fn contains_empty_collection(&self) -> bool {
+        match self {
+            Self::EmptyList | Self::EmptyMap | Self::EmptyTensor => true,
+            Self::List(inner) => inner.contains_empty_collection(),
+            Self::Map(k, v) => k.contains_empty_collection() || v.contains_empty_collection(),
+            _ => false,
+        }
     }
 
     pub fn is_list(&self) -> bool {
@@ -56,11 +71,71 @@ impl Type {
     }
 
     pub fn is_supported_list_elem(&self) -> bool {
-        matches!(self, Self::I32 | Self::F64 | Self::String | Self::Bool)
+        matches!(
+            self,
+            Self::I32 | Self::I64 | Self::F32 | Self::F64 | Self::String | Self::Bool
+        ) || matches!(self, Self::List(inner) if inner.is_supported_list_elem())
     }
 
     pub fn is_supported_map_key(&self) -> bool {
-        matches!(self, Self::I32 | Self::String | Self::Bool)
+        matches!(self, Self::I32 | Self::I64 | Self::String | Self::Bool)
+    }
+
+    pub fn is_numeric(&self) -> bool {
+        matches!(self, Self::I32 | Self::I64 | Self::F32 | Self::F64)
+    }
+
+    /// Common type for binary numeric promotion: int+int widens to the
+    /// wider int, float+float to the wider float, int+float takes the
+    /// float operand's type (so `price * 2` with f64 price stays f64).
+    pub fn promoted(&self, other: &Type) -> Option<Type> {
+        let rank = |t: &Type| match t {
+            Type::I32 => Some((0, 32)),
+            Type::I64 => Some((0, 64)),
+            Type::F32 => Some((1, 32)),
+            Type::F64 => Some((1, 64)),
+            _ => None,
+        };
+        let (a_float, a_bits) = rank(self)?;
+        let (b_float, b_bits) = rank(other)?;
+        Some(match (a_float.max(b_float), a_bits.max(b_bits)) {
+            (0, 32) => Type::I32,
+            (0, _) => Type::I64,
+            (1, 32) => Type::F32,
+            _ => Type::F64,
+        })
+    }
+
+    /// Implicit conversion allowed where an expected type is known
+    /// (annotation, parameter, return, list element): numeric widening,
+    /// plus f64 -> f32 so `x: f32 = 1.5` works with f64 literals.
+    pub fn can_convert_to(&self, expected: &Type) -> bool {
+        if self == expected {
+            return true;
+        }
+        match (self, expected) {
+            (Type::I32, Type::I64 | Type::F32 | Type::F64) => true,
+            (Type::I64, Type::F32 | Type::F64) => true,
+            (Type::F32, Type::F64) => true,
+            (Type::F64, Type::F32) => true,
+            (Type::List(a), Type::List(b)) => a.can_convert_to(b),
+            (Type::EmptyList, Type::List(_)) => true,
+            _ => false,
+        }
+    }
+
+    /// Unify two element types for a list literal, promoting numerics and
+    /// recursing into nested lists. `None` means incompatible.
+    pub fn unify(&self, other: &Type) -> Option<Type> {
+        if self == other {
+            return Some(self.clone());
+        }
+        match (self, other) {
+            (Type::EmptyList, Type::List(_)) => Some(other.clone()),
+            (Type::List(_), Type::EmptyList) => Some(self.clone()),
+            (Type::List(a), Type::List(b)) => a.unify(b).map(|u| Type::List(Box::new(u))),
+            _ => self.promoted(other),
+        }
     }
 
     pub fn is_compatible_with(&self, expected: &Type) -> bool {
@@ -69,7 +144,7 @@ impl Type {
             (Type::EmptyList, Type::List(_)) | (Type::List(_), Type::EmptyList) => true,
             (Type::EmptyMap, Type::Map(_, _)) | (Type::Map(_, _), Type::EmptyMap) => true,
             (Type::EmptyTensor, Type::Tensor(_)) | (Type::Tensor(_), Type::EmptyTensor) => true,
-            _ => self == expected,
+            _ => self.can_convert_to(expected),
         }
     }
 }
@@ -78,6 +153,8 @@ impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Type::I32 => write!(f, "i32"),
+            Type::I64 => write!(f, "i64"),
+            Type::F32 => write!(f, "f32"),
             Type::F64 => write!(f, "f64"),
             Type::String => write!(f, "String"),
             Type::Bool => write!(f, "Bool"),
@@ -106,6 +183,7 @@ struct FuncInfo {
     param_types: Vec<Type>,
     param_annotated: Vec<bool>,
     return_type: Type,
+    return_annotated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,7 +242,7 @@ pub struct Checker {
     imported_std: HashSet<String>,
     test_mode: bool,
     loop_depth: usize,
-    current_return_types: Vec<Option<Type>>,
+    current_return_types: Vec<(Option<Type>, Option<Type>)>,
     unresolved_sites: usize,
     diagnostics: Vec<Diagnostic>,
     emit_diagnostics: bool,
@@ -213,7 +291,13 @@ impl Checker {
         // Pass 1: register function signatures from any explicit parameter annotations.
         self.emit_diagnostics = true;
         for stmt in &program.statements {
-            if let Stmt::Function { name, params, .. } = stmt {
+            if let Stmt::Function {
+                name,
+                params,
+                return_ty,
+                ..
+            } = stmt
+            {
                 let mut param_names = Vec::with_capacity(params.len());
                 let mut param_types = Vec::with_capacity(params.len());
                 let mut param_annotated = Vec::with_capacity(params.len());
@@ -228,13 +312,18 @@ impl Checker {
                         param_types.push(Type::Unknown);
                     }
                 }
+                let (return_type, return_annotated) = match return_ty {
+                    Some(ann) => (self.resolve_type_annotation(ann, name), true),
+                    None => (Type::Unknown, false),
+                };
                 self.functions.insert(
                     name.clone(),
                     FuncInfo {
                         param_names,
                         param_types,
                         param_annotated,
-                        return_type: Type::Unknown,
+                        return_type,
+                        return_annotated,
                     },
                 );
             }
@@ -306,7 +395,13 @@ impl Checker {
         self.collect_lsp = true;
         self.emit_diagnostics = true;
         for stmt in &program.statements {
-            if let Stmt::Function { name, params, .. } = stmt {
+            if let Stmt::Function {
+                name,
+                params,
+                return_ty,
+                ..
+            } = stmt
+            {
                 let mut param_names = Vec::with_capacity(params.len());
                 let mut param_types = Vec::with_capacity(params.len());
                 let mut param_annotated = Vec::with_capacity(params.len());
@@ -321,13 +416,18 @@ impl Checker {
                         param_types.push(Type::Unknown);
                     }
                 }
+                let (return_type, return_annotated) = match return_ty {
+                    Some(ann) => (self.resolve_type_annotation(ann, name), true),
+                    None => (Type::Unknown, false),
+                };
                 self.functions
                     .entry(name.clone())
                     .or_insert_with(|| FuncInfo {
                         param_names,
                         param_types,
                         param_annotated,
-                        return_type: Type::Unknown,
+                        return_type,
+                        return_annotated,
                     });
             }
         }
@@ -423,7 +523,7 @@ impl Checker {
                     *span,
                     format!("Cannot infer return type of function '{}'.", name),
                     format!(
-                        "Ensure '{}' returns a statically typed value or resolves from a typed call.",
+                        "Add a return annotation (e.g., 'function {}(...) -> i32') or ensure it returns a statically typed value.",
                         name
                     ),
                 );
@@ -488,7 +588,9 @@ impl Checker {
                         return;
                     }
                     let final_ty = self.resolve_declared_type(name, ty.as_ref(), val_ty, *span);
-                    if final_ty == Type::EmptyList {
+                    if final_ty.contains_empty_collection()
+                        && matches!(final_ty, Type::EmptyList | Type::List(_))
+                    {
                         self.error(
                             "S016",
                             *span,
@@ -580,7 +682,9 @@ impl Checker {
                 }
 
                 let final_ty = self.resolve_declared_type(name, ty.as_ref(), val_ty, *span);
-                if final_ty == Type::EmptyList {
+                if final_ty.contains_empty_collection()
+                    && matches!(final_ty, Type::EmptyList | Type::List(_))
+                {
                     self.error(
                         "S016",
                         *span,
@@ -695,7 +799,7 @@ impl Checker {
                         "S011",
                         *span,
                         "Cannot display a 'Unit' value with 'show'.",
-                        "Show a value of type i32, f64, String, Bool, List, Map, or Tensor.",
+                        "Show a value of type i32, i64, f32, f64, String, Bool, List, Map, or Tensor.",
                     );
                 }
             }
@@ -808,23 +912,24 @@ impl Checker {
                     ForTarget::Range { start, end, .. } => {
                         let start_ty = self.check_expr(start);
                         let end_ty = self.check_expr(end);
-                        if start_ty.is_known() && start_ty != Type::I32 {
-                            self.error(
-                                "S004",
-                                *span,
-                                format!("Range start must have type 'i32', found '{}'.", start_ty),
-                                "Use integer bounds for ranges, e.g., 'for i in 1..5'.",
-                            );
+                        for (bound_ty, label) in [(&start_ty, "start"), (&end_ty, "end")] {
+                            if bound_ty.is_known() && !matches!(bound_ty, Type::I32 | Type::I64) {
+                                self.error(
+                                    "S004",
+                                    *span,
+                                    format!(
+                                        "Range {} must have type 'i32' or 'i64', found '{}'.",
+                                        label, bound_ty
+                                    ),
+                                    "Use integer bounds for ranges, e.g., 'for i in 1..5'.",
+                                );
+                            }
                         }
-                        if end_ty.is_known() && end_ty != Type::I32 {
-                            self.error(
-                                "S004",
-                                *span,
-                                format!("Range end must have type 'i32', found '{}'.", end_ty),
-                                "Use integer bounds for ranges, e.g., 'for i in 1..5'.",
-                            );
+                        if start_ty == Type::I64 || end_ty == Type::I64 {
+                            Type::I64
+                        } else {
+                            Type::I32
                         }
-                        Type::I32
                     }
                 };
 
@@ -866,18 +971,28 @@ impl Checker {
                 }
             }
             Stmt::Function {
-                name, params, body, ..
+                name,
+                params,
+                body,
+                span,
+                ..
             } => {
                 let param_types = self
                     .functions
                     .get(name)
                     .map(|f| f.param_types.clone())
                     .unwrap_or_else(|| vec![Type::Unknown; params.len()]);
+                let expected_return = self
+                    .functions
+                    .get(name)
+                    .filter(|f| f.return_annotated)
+                    .map(|f| f.return_type.clone());
 
                 let saved_loop_depth = self.loop_depth;
                 self.loop_depth = 0;
                 self.push_scope();
-                self.current_return_types.push(None);
+                self.current_return_types
+                    .push((expected_return.clone(), None));
 
                 for (param, p_ty) in params.iter().zip(param_types.iter()) {
                     self.record_lsp_var(&param.name, p_ty, false, true, param.span);
@@ -895,19 +1010,30 @@ impl Checker {
                     self.check_stmt(s);
                 }
 
-                let inferred_ret = self
-                    .current_return_types
-                    .pop()
-                    .flatten()
-                    .unwrap_or(Type::Unit);
+                let seen_ret = self.current_return_types.pop().and_then(|(_, seen)| seen);
                 self.pop_scope();
                 self.loop_depth = saved_loop_depth;
 
-                if let Some(info) = self.functions.get_mut(name) {
-                    // During fixpoint, only upgrade Unknown -> known (or keep Unit when no return exists).
-                    if !info.return_type.is_known() && inferred_ret.is_known() {
-                        info.return_type = inferred_ret;
-                        self.infer_changed = true;
+                if let Some(expected) = &expected_return {
+                    if expected.is_known() && *expected != Type::Unit && seen_ret.is_none() {
+                        self.error(
+                            "S010",
+                            *span,
+                            format!(
+                                "Function '{}' is annotated to return '{}' but never returns a value.",
+                                name, expected
+                            ),
+                            format!("Add 'return <value>' with a '{}' value.", expected),
+                        );
+                    }
+                } else {
+                    let inferred_ret = seen_ret.unwrap_or(Type::Unit);
+                    if let Some(info) = self.functions.get_mut(name) {
+                        // During fixpoint, only upgrade Unknown -> known (or keep Unit when no return exists).
+                        if !info.return_type.is_known() && inferred_ret.is_known() {
+                            info.return_type = inferred_ret;
+                            self.infer_changed = true;
+                        }
                     }
                 }
             }
@@ -946,24 +1072,49 @@ impl Checker {
                     None => Type::Unit,
                 };
 
-                let slot = self.current_return_types.last_mut().unwrap();
+                let expected = self.current_return_types.last().unwrap().0.clone();
+                if let Some(expected_ty) = expected {
+                    if expected_ty.is_known()
+                        && ret_ty.is_known()
+                        && !ret_ty.can_convert_to(&expected_ty)
+                    {
+                        self.error(
+                            "S010",
+                            *span,
+                            format!(
+                                "Return type mismatch: function is annotated to return '{}', found '{}'.",
+                                expected_ty, ret_ty
+                            ),
+                            format!(
+                                "Return a value of type '{}', or change the '-> {}' annotation.",
+                                expected_ty, expected_ty
+                            ),
+                        );
+                    }
+                }
+                let slot = &mut self.current_return_types.last_mut().unwrap().1;
                 match slot {
                     None => *slot = Some(ret_ty),
                     Some(prev) => {
-                        if prev.is_known() && ret_ty.is_known() && *prev != ret_ty {
-                            let expected = prev.clone();
-                            self.error(
-                                "S010",
-                                *span,
-                                format!(
-                                    "Inconsistent return type: expected '{}', found '{}'.",
-                                    expected, ret_ty
-                                ),
-                                format!(
-                                    "Return a value of type '{}' from all branches of this function.",
-                                    expected
-                                ),
-                            );
+                        if prev.is_known() && ret_ty.is_known() {
+                            match prev.unify(&ret_ty) {
+                                Some(unified) => *slot = Some(unified),
+                                None => {
+                                    let expected = prev.clone();
+                                    self.error(
+                                        "S010",
+                                        *span,
+                                        format!(
+                                            "Inconsistent return type: expected '{}', found '{}'.",
+                                            expected, ret_ty
+                                        ),
+                                        format!(
+                                            "Return a value of type '{}' from all branches of this function.",
+                                            expected
+                                        ),
+                                    );
+                                }
+                            }
                         } else if !prev.is_known() && ret_ty.is_known() {
                             *slot = Some(ret_ty);
                         }
@@ -990,17 +1141,17 @@ impl Checker {
                         "List type on '{}' requires 1 element type argument.",
                         subject
                     ),
-                    "Write List<i32>, List<f64>, List<String>, or List<Bool>.",
+                    "Write List<i32>, List<String>, or List<List<i32>>.",
                 );
                 return Type::Unknown;
             }
             let inner = &ann.type_args[0];
-            if inner.name == "List" || inner.name == "Map" {
+            if inner.name == "Map" || inner.name == "Tensor" {
                 self.error(
                     "S015",
                     inner.span,
-                    "Nested collections (List<List<...>> or List<Map<...>>) are not supported yet.",
-                    "Use a single-level List<i32>, List<f64>, List<String>, or List<Bool>.",
+                    "List elements cannot be Map or Tensor values.",
+                    "Use List<T> where T is i32, i64, f32, f64, String, Bool, or a nested List<T>.",
                 );
                 return Type::Unknown;
             }
@@ -1013,7 +1164,7 @@ impl Checker {
                     "S005",
                     inner.span,
                     format!("Unsupported list element type '{}'.", inner_ty),
-                    "List elements must be i32, f64, String, or Bool.",
+                    "List elements must be i32, i64, f32, f64, String, Bool, or a nested List<T>.",
                 );
                 return Type::Unknown;
             }
@@ -1071,14 +1222,15 @@ impl Checker {
             let v_ann = &ann.type_args[1];
             if k_ann.name == "List"
                 || k_ann.name == "Map"
-                || v_ann.name == "List"
+                || k_ann.name == "Tensor"
                 || v_ann.name == "Map"
+                || v_ann.name == "Tensor"
             {
                 self.error(
                     "S015",
                     ann.span,
-                    "Nested collections inside Map<K, V> are not supported yet.",
-                    "Map keys must be i32, String, or Bool; values must be i32, f64, String, or Bool.",
+                    "Map keys cannot be collections, and Map values cannot be Map or Tensor.",
+                    "Map keys must be i32, i64, String, or Bool; values must be a scalar or List<T>.",
                 );
                 return Type::Unknown;
             }
@@ -1092,7 +1244,7 @@ impl Checker {
                     "S005",
                     k_ann.span,
                     format!("Unsupported Map key type '{}'.", k_ty),
-                    "Map keys must be i32, String, or Bool.",
+                    "Map keys must be i32, i64, String, or Bool.",
                 );
                 return Type::Unknown;
             }
@@ -1101,7 +1253,7 @@ impl Checker {
                     "S005",
                     v_ann.span,
                     format!("Unsupported Map value type '{}'.", v_ty),
-                    "Map values must be i32, f64, String, or Bool.",
+                    "Map values must be i32, i64, f32, f64, String, Bool, or List<T>.",
                 );
                 return Type::Unknown;
             }
@@ -1125,7 +1277,7 @@ impl Checker {
                     "S005",
                     ann.span,
                     format!("Unknown type '{}' for '{}'.", ann.name, subject),
-                    "Supported types are: i32, f64, String, Bool, Unit, List<T>, Map<K, V>, Tensor<i32|f32|f64>.",
+                    "Supported types are: i32, i64, f32, f64, String, Bool, Unit, List<T>, Map<K, V>, Tensor<i32|f32|f64>.",
                 );
                 Type::Unknown
             }
@@ -1170,22 +1322,24 @@ impl Checker {
 
     fn check_expr(&mut self, expr: &Expr) -> Type {
         match expr {
-            Expr::Int { value, span } => {
-                if value.parse::<i32>().is_err() {
+            Expr::Int { value, span } => match value.parse::<i64>() {
+                Ok(n) if i32::try_from(n).is_ok() => Type::I32,
+                Ok(_) => Type::I64,
+                Err(_) => {
                     self.error(
                         "S006",
                         *span,
                         format!(
-                            "Integer literal '{}' is out of range for 'i32' ({}..={}).",
+                            "Integer literal '{}' is out of range for 'i64' ({}..={}).",
                             value,
-                            i32::MIN,
-                            i32::MAX
+                            i64::MIN,
+                            i64::MAX
                         ),
-                        "Use an integer within the signed 32-bit range.",
+                        "Use an integer within the signed 64-bit range.",
                     );
+                    Type::I64
                 }
-                Type::I32
-            }
+            },
             Expr::Float { value, span } => {
                 if !matches!(value.parse::<f64>(), Ok(n) if n.is_finite()) {
                     self.error(
@@ -1206,41 +1360,41 @@ impl Checker {
                     return Type::EmptyList;
                 }
                 let elem_types: Vec<Type> = elements.iter().map(|e| self.check_expr(e)).collect();
-                let first = elem_types[0].clone();
-                if first.is_list() {
-                    self.error(
-                        "S015",
-                        *span,
-                        "Nested lists are not supported yet.",
-                        "Store i32, f64, String, or Bool elements in a List.",
-                    );
-                    return Type::Unknown;
+                let mut unified = elem_types[0].clone();
+                for (idx, ty) in elem_types.iter().enumerate().skip(1) {
+                    if unified.is_known() && ty.is_known() {
+                        match unified.unify(ty) {
+                            Some(u) => unified = u,
+                            None => {
+                                self.error(
+                                    "S004",
+                                    *span,
+                                    format!(
+                                        "Mixed-type list: element 0 is '{}', but element {} is '{}'.",
+                                        elem_types[0], idx, ty
+                                    ),
+                                    "Ensure all elements have compatible types (numeric elements promote).",
+                                );
+                                return Type::Unknown;
+                            }
+                        }
+                    } else if !unified.is_known() && ty.is_known() {
+                        unified = ty.clone();
+                    }
                 }
-                if first.is_known() && !first.is_supported_list_elem() {
+                if unified.is_known() && !unified.is_supported_list_elem() {
                     self.error(
                         "S004",
                         *span,
-                        format!("Unsupported list element type '{}'.", first),
-                        "List elements must be i32, f64, String, or Bool.",
+                        format!("Unsupported list element type '{}'.", unified),
+                        "List elements must be i32, i64, f32, f64, String, Bool, or a nested List<T>.",
                     );
                     return Type::Unknown;
                 }
-                for (idx, ty) in elem_types.iter().enumerate().skip(1) {
-                    if first.is_known() && ty.is_known() && *ty != first {
-                        self.error(
-                            "S004",
-                            *span,
-                            format!(
-                                "Mixed-type list: element 0 is '{}', but element {} is '{}'.",
-                                first, idx, ty
-                            ),
-                            format!("Ensure all elements in the list have type '{}'.", first),
-                        );
-                        return Type::Unknown;
-                    }
-                }
-                if first.is_known() {
-                    Type::List(Box::new(first))
+                if unified.is_known() {
+                    Type::List(Box::new(unified))
+                } else if unified == Type::EmptyList {
+                    Type::List(Box::new(Type::EmptyList))
                 } else {
                     self.unresolved_sites += 1;
                     Type::Unknown
@@ -1297,7 +1451,7 @@ impl Checker {
                                 "S011",
                                 *span,
                                 "Cannot interpolate a 'Unit' value inside a string.",
-                                "Use a printable value from i32, f64, String, Bool, List, Map, or Tensor inside '{...}'.",
+                                "Use a printable value from i32, i64, f32, f64, String, Bool, List, Map, or Tensor inside '{...}'.",
                             );
                         }
                     }
@@ -1331,14 +1485,14 @@ impl Checker {
                         if !ty.is_known() {
                             self.unresolved_sites += 1;
                             Type::Unknown
-                        } else if matches!(ty, Type::I32 | Type::F64) {
+                        } else if ty.is_numeric() {
                             ty
                         } else {
                             self.error(
                                 "S004",
                                 *span,
                                 format!("Cannot apply unary '-' to type '{}'.", ty),
-                                "Use unary '-' only with 'i32' or 'f64' values.",
+                                "Use unary '-' only with numeric (i32, i64, f32, f64) values.",
                             );
                             Type::Unknown
                         }
@@ -1423,7 +1577,12 @@ impl Checker {
                     if !expected.is_known() && actual.is_known() && !is_annotated {
                         info.param_types[idx] = actual.clone();
                         updated = true;
-                    } else if actual.is_known() && expected.is_known() && actual != expected {
+                    } else if actual.is_known()
+                        && expected.is_known()
+                        && actual != expected
+                        && !(actual.can_convert_to(expected)
+                            && !(!is_annotated && *actual == Type::F64 && *expected == Type::F32))
+                    {
                         if is_annotated {
                             self.error(
                                 "S004",
@@ -1684,19 +1843,19 @@ impl Checker {
                 StdType::String => *actual == Type::String,
                 StdType::Bool => *actual == Type::Bool,
                 StdType::Unit => *actual == Type::Unit,
-                StdType::Number => matches!(actual, Type::I32 | Type::F64),
+                StdType::Number => actual.is_numeric(),
                 StdType::AnyList => actual.is_list(),
                 StdType::AnyMap => actual.is_map(),
                 StdType::ListElem => match arg0_ty {
-                    Some(Type::List(elem)) => actual == elem.as_ref(),
+                    Some(Type::List(elem)) => actual.can_convert_to(elem),
                     _ => true,
                 },
                 StdType::MapKey => match arg0_ty {
-                    Some(Type::Map(k, _)) => actual == k.as_ref(),
+                    Some(Type::Map(k, _)) => actual.can_convert_to(k),
                     _ => actual.is_supported_map_key(),
                 },
                 StdType::MapVal => match arg0_ty {
-                    Some(Type::Map(_, v)) => actual == v.as_ref(),
+                    Some(Type::Map(_, v)) => actual.can_convert_to(v),
                     _ => actual.is_supported_list_elem(),
                 },
                 StdType::ListKeys | StdType::ListVals | StdType::StringList | StdType::EmptyMap => {
@@ -1741,7 +1900,11 @@ impl Checker {
         }
 
         if sig.matching_args && arg_types.len() == 2 {
-            if arg_types[0].is_known() && arg_types[1].is_known() && arg_types[0] != arg_types[1] {
+            if arg_types[0].is_known()
+                && arg_types[1].is_known()
+                && arg_types[0] != arg_types[1]
+                && arg_types[0].promoted(&arg_types[1]).is_none()
+            {
                 self.error(
                     "S004",
                     span,
@@ -1756,7 +1919,11 @@ impl Checker {
 
         match sig.ret {
             Some(r) => resolve_std_type(r, arg0_ty),
-            None => arg_types.first().cloned().unwrap_or(Type::Unknown),
+            None => match (arg_types.first(), arg_types.get(1)) {
+                (Some(a), Some(b)) => a.promoted(b).unwrap_or_else(|| a.clone()),
+                (Some(a), None) => a.clone(),
+                _ => Type::Unknown,
+            },
         }
     }
 
@@ -1775,48 +1942,48 @@ impl Checker {
                 _ => Type::Unknown,
             };
         }
-
         match op {
-            BinOp::Add => {
-                if left == Type::I32 && right == Type::I32 {
-                    Type::I32
-                } else if left == Type::F64 && right == Type::F64 {
-                    Type::F64
-                } else if left == Type::String && right == Type::String {
-                    Type::String
-                } else {
-                    self.error(
-                        "S004",
-                        span,
-                        format!("Cannot apply '+' to '{}' and '{}'.", left, right),
-                        "Use two 'i32' values, two 'f64' values, or two 'String' values.",
-                    );
-                    Type::Unknown
+            BinOp::Add if left == Type::String && right == Type::String => Type::String,
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod => {
+                match left.promoted(&right) {
+                    Some(t) => t,
+                    None => {
+                        self.error(
+                            "S004",
+                            span,
+                            format!(
+                                "Cannot apply '{}' to '{}' and '{}'.",
+                                op_symbol(op),
+                                left,
+                                right
+                            ),
+                            "Arithmetic requires numeric operands (i32, i64, f32, f64; mixed numerics promote), or two 'String' values for '+'.",
+                        );
+                        Type::Unknown
+                    }
                 }
             }
-            BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod => {
-                if left == Type::I32 && right == Type::I32 {
-                    Type::I32
-                } else if left == Type::F64 && right == Type::F64 {
-                    Type::F64
+            BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => {
+                if left.promoted(&right).is_some() {
+                    Type::Bool
                 } else {
                     self.error(
                         "S004",
                         span,
                         format!(
-                            "Cannot apply '{}' to '{}' and '{}'.",
-                            op_symbol(op),
+                            "Cannot compare '{}' and '{}' with '{}'.",
                             left,
-                            right
+                            right,
+                            op_symbol(op)
                         ),
-                        "Arithmetic requires two 'i32' values or two 'f64' values.",
+                        "Ordering comparisons require numeric operands (mixed numerics promote).",
                     );
-                    Type::Unknown
+                    Type::Bool
                 }
             }
-            BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => {
-                if (left == Type::I32 && right == Type::I32)
-                    || (left == Type::F64 && right == Type::F64)
+            BinOp::Eq | BinOp::NotEq => {
+                if (left == right && left != Type::Unit && !matches!(left, Type::Tensor(_)))
+                    || left.promoted(&right).is_some()
                 {
                     Type::Bool
                 } else {
@@ -1829,25 +1996,7 @@ impl Checker {
                             right,
                             op_symbol(op)
                         ),
-                        "Ordering comparisons require matching numeric types ('i32' or 'f64').",
-                    );
-                    Type::Bool
-                }
-            }
-            BinOp::Eq | BinOp::NotEq => {
-                if left == right && left != Type::Unit && !matches!(left, Type::Tensor(_)) {
-                    Type::Bool
-                } else {
-                    self.error(
-                        "S004",
-                        span,
-                        format!(
-                            "Cannot compare '{}' and '{}' with '{}'.",
-                            left,
-                            right,
-                            op_symbol(op)
-                        ),
-                        "Use matching types on both sides of '==' or '!='.",
+                        "Use matching types on both sides of '==' or '!=' (mixed numerics promote).",
                     );
                     Type::Bool
                 }

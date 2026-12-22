@@ -65,10 +65,44 @@ pub fn format_f64(n: f64) -> String {
     }
 }
 
+pub fn write_f32_fmt<W: std::fmt::Write>(w: &mut W, n: f32) {
+    if n.fract() == 0.0 {
+        let _ = write!(w, "{:.1}", n);
+    } else {
+        let _ = write!(w, "{}", n);
+    }
+}
+
+pub fn format_f32(n: f32) -> String {
+    if n.fract() == 0.0 {
+        format!("{:.1}", n)
+    } else {
+        n.to_string()
+    }
+}
+
 pub fn write_i32_line_safe(val: i32) {
     if let Ok(mut guard) = STDOUT_BUF.lock() {
         let writer = guard.get_or_insert_with(|| BufWriter::new(io::stdout()));
         let _ = writeln!(writer, "{}", val);
+    }
+}
+
+pub fn write_i64_line_safe(val: i64) {
+    if let Ok(mut guard) = STDOUT_BUF.lock() {
+        let writer = guard.get_or_insert_with(|| BufWriter::new(io::stdout()));
+        let _ = writeln!(writer, "{}", val);
+    }
+}
+
+pub fn write_f32_line_safe(val: f32) {
+    if let Ok(mut guard) = STDOUT_BUF.lock() {
+        let writer = guard.get_or_insert_with(|| BufWriter::new(io::stdout()));
+        if val.fract() == 0.0 {
+            let _ = writeln!(writer, "{:.1}", val);
+        } else {
+            let _ = writeln!(writer, "{}", val);
+        }
     }
 }
 
@@ -158,6 +192,10 @@ pub unsafe fn str_from_raw<'a>(ptr: *const u8, len: usize) -> Cow<'a, str> {
 pub struct VeyxonStrObj {
     pub rc: AtomicUsize,
     pub len: usize,
+    /// Allocated capacity of `data` (0 for immortal literals). Heap
+    /// strings from concatenation over-allocate so repeated appends to a
+    /// uniquely-owned string grow amortized instead of copying each time.
+    pub cap: usize,
     pub data: *const u8,
 }
 
@@ -166,6 +204,7 @@ unsafe impl Sync for VeyxonStrObj {}
 static EMPTY_STR_OBJ: VeyxonStrObj = VeyxonStrObj {
     rc: AtomicUsize::new(IMMORTAL_RC),
     len: 0,
+    cap: 0,
     data: ptr::null(),
 };
 
@@ -217,6 +256,38 @@ pub fn alloc_box_value<T>(value: T) -> *mut T {
     }
 }
 
+/// Growth capacity for a concatenated string of `total` bytes: at least
+/// 64 bytes, then 1.5x, so chained appends are amortized O(n) total
+/// instead of O(n^2) exact-size copying.
+fn concat_capacity(total: usize) -> usize {
+    if total < 64 {
+        64
+    } else {
+        total.saturating_add(total / 2)
+    }
+}
+
+fn alloc_str_obj(len: usize, cap: usize, data: *mut u8) -> *const VeyxonStrObj {
+    match try_alloc_box_value(VeyxonStrObj {
+        rc: AtomicUsize::new(1),
+        len,
+        cap,
+        data: data as *const u8,
+    }) {
+        Some(obj) => {
+            record_alloc();
+            obj as *const VeyxonStrObj
+        }
+        None => {
+            if cap > 0 {
+                // SAFETY: `data` was allocated with `cap` bytes and has not escaped.
+                unsafe { dealloc(data, Layout::array::<u8>(cap).unwrap()) };
+            }
+            alloc_fatal()
+        }
+    }
+}
+
 /// Allocate an owned heap string from exact UTF-8 bytes (empty strings reuse immortal singleton).
 pub fn alloc_heap_str_bytes(bytes: &[u8]) -> *const VeyxonStrObj {
     if bytes.is_empty() {
@@ -234,20 +305,111 @@ pub fn alloc_heap_str_bytes(bytes: &[u8]) -> *const VeyxonStrObj {
     }
     // SAFETY: `data` is valid for `len` writable bytes and does not overlap `bytes`.
     unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), data, len) };
-    let obj = match try_alloc_box_value(VeyxonStrObj {
-        rc: AtomicUsize::new(1),
-        len,
-        data: data as *const u8,
-    }) {
-        Some(obj) => obj,
-        None => {
-            // SAFETY: `data` was just allocated with `layout` and has not escaped.
-            unsafe { dealloc(data, layout) };
-            alloc_fatal()
-        }
+    alloc_str_obj(len, len, data)
+}
+
+/// Concatenate two borrowed strings into a new owned string with a single
+/// allocation and a single copy of each side (previously: build a temp
+/// `String`, then copy it again into the heap object).
+///
+/// When the left operand is uniquely owned (`rc == 1`, e.g. the result of
+/// a previous concatenation in a chain), it is extended in place —
+/// growing its buffer with spare capacity when needed — so chained
+/// appends are amortized instead of quadratic. The returned pointer
+/// always carries one owned reference; borrowed inputs are not consumed.
+///
+/// # Safety
+/// `a` and `b` must be null or point to valid live `VeyxonStrObj`s.
+pub unsafe fn concat_str_objs(
+    a: *const VeyxonStrObj,
+    b: *const VeyxonStrObj,
+) -> *const VeyxonStrObj {
+    // SAFETY: Caller guarantees valid borrowed string objects.
+    let (a_len, b_len) = unsafe {
+        (
+            if a.is_null() { 0 } else { (*a).len },
+            if b.is_null() { 0 } else { (*b).len },
+        )
     };
-    record_alloc();
-    obj as *const VeyxonStrObj
+    let total = match a_len.checked_add(b_len) {
+        Some(t) => t,
+        None => alloc_fatal(),
+    };
+    if total == 0 {
+        return empty_str_ptr();
+    }
+    if b_len == 0 {
+        // SAFETY: `a` is live; retain for the owned return reference.
+        unsafe { retain_str_ptr(a) };
+        return a;
+    }
+
+    // In-place path: uniquely owned left operand.
+    if !a.is_null() {
+        // SAFETY: `a` is a live heap or immortal object.
+        let a_obj = unsafe { &*a };
+        if a_obj.rc.load(Ordering::Acquire) == 1 {
+            let a_mut = a as *mut VeyxonStrObj;
+            if a_obj.cap < total {
+                let new_cap = concat_capacity(total);
+                let layout = match Layout::array::<u8>(new_cap) {
+                    Ok(l) => l,
+                    Err(_) => alloc_fatal(),
+                };
+                // SAFETY: Positive layout; null checked below.
+                let new_data = unsafe { alloc(layout) };
+                if new_data.is_null() {
+                    alloc_fatal();
+                }
+                // SAFETY: Old buffer holds `a_len` valid bytes; new buffer
+                // holds `new_cap >= total` bytes; ranges do not overlap.
+                unsafe {
+                    ptr::copy_nonoverlapping(a_obj.data, new_data, a_len);
+                    if a_obj.cap > 0 {
+                        dealloc(
+                            a_obj.data as *mut u8,
+                            Layout::array::<u8>(a_obj.cap).unwrap(),
+                        );
+                    }
+                    (*a_mut).data = new_data as *const u8;
+                    (*a_mut).cap = new_cap;
+                }
+            }
+            // SAFETY: Buffer now has capacity >= total; `b` bytes are valid
+            // and do not overlap the tail region being written (b != a here
+            // because rc == 1 means b cannot alias a's owned reference
+            // unless b is the same pointer passed twice; handle that by
+            // copying with memmove semantics via ptr::copy).
+            unsafe {
+                let dst = ((*a_mut).data as *mut u8).add(a_len);
+                ptr::copy((*b).data, dst, b_len);
+                (*a_mut).len = total;
+                retain_str_ptr(a);
+            }
+            return a;
+        }
+    }
+
+    // Fresh allocation with growth capacity, one copy of each side.
+    let cap = concat_capacity(total);
+    let layout = match Layout::array::<u8>(cap) {
+        Ok(l) => l,
+        Err(_) => alloc_fatal(),
+    };
+    // SAFETY: Positive layout; null checked below.
+    let data = unsafe { alloc(layout) };
+    if data.is_null() {
+        alloc_fatal();
+    }
+    // SAFETY: `data` holds `cap >= total` bytes; inputs are valid borrowed
+    // byte ranges that do not overlap the fresh allocation.
+    unsafe {
+        if a_len > 0 {
+            ptr::copy_nonoverlapping((*a).data, data, a_len);
+        }
+        ptr::copy_nonoverlapping((*b).data, data.add(a_len), b_len);
+    }
+    alloc_str_obj(total, cap, data)
 }
 
 /// Allocate an owned heap string with initial refcount 1 (empty strings reuse immortal singleton).
@@ -284,9 +446,10 @@ pub unsafe fn release_str_ptr(p: *const VeyxonStrObj) {
         fence(Ordering::Acquire);
         // SAFETY: Strong refcount just dropped to 0, so we hold unique ownership.
         let owned = unsafe { Box::from_raw(p as *mut VeyxonStrObj) };
-        if !owned.data.is_null() && owned.len > 0 {
-            // SAFETY: Allocated from `String::into_bytes().into_boxed_slice()` with `owned.len`.
-            let slice_ptr = ptr::slice_from_raw_parts_mut(owned.data as *mut u8, owned.len);
+        let alloc_size = owned.cap.max(owned.len);
+        if !owned.data.is_null() && alloc_size > 0 {
+            // SAFETY: Buffer was allocated with exactly `alloc_size` bytes.
+            let slice_ptr = ptr::slice_from_raw_parts_mut(owned.data as *mut u8, alloc_size);
             let _ = unsafe { Box::from_raw(slice_ptr) };
         }
         record_free();

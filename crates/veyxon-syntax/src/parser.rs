@@ -640,6 +640,15 @@ impl Parser {
             return None;
         }
         self.advance(); // ')'
+        let return_ty = if matches!(self.peek().kind, TokenKind::Arrow) {
+            self.advance(); // '->'
+            Some(self.parse_type_annotation(
+                "function add(a, b) -> i32",
+                "function names() -> List<String>",
+            )?)
+        } else {
+            None
+        };
         self.expect_stmt_end("function signature");
         self.skip_newlines();
 
@@ -660,6 +669,7 @@ impl Parser {
         Some(Stmt::Function {
             name,
             params,
+            return_ty,
             body,
             span,
         })
@@ -813,6 +823,21 @@ impl Parser {
         if matches!(self.peek().kind, TokenKind::Minus) {
             let span = self.advance().span;
             let expr = self.parse_unary()?;
+            // Fold the sign into integer literals so the i64 minimum
+            // (-9223372036854775808) is representable: its magnitude alone
+            // is out of i64 range.
+            if let Expr::Int {
+                value,
+                span: lit_span,
+            } = &expr
+            {
+                if !value.starts_with('-') {
+                    return Some(Expr::Int {
+                        value: format!("-{}", value),
+                        span: *lit_span,
+                    });
+                }
+            }
             return Some(Expr::Unary {
                 op: UnaryOp::Neg,
                 expr: Box::new(expr),

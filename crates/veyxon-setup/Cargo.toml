@@ -8,3 +8,14 @@ publish = false
 [[bin]]
 name = "veyxon-setup"
 path = "src/main.rs"
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:egui_extras", "dep:rfd"]
+
+[dependencies]
+eframe = { version = "0.32", optional = true, default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+egui_extras = { version = "0.32", optional = true, default-features = false, features = ["svg"] }
+# Native folder picker for the Options screen (Windows IFileDialog;
+# xdg-portal on Linux). Local dialog only: no network, no telemetry.
+rfd = { version = "0.15", optional = true }

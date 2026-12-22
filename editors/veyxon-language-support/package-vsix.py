@@ -11,6 +11,7 @@ CONTENT_TYPES_XML = """<?xml version="1.0" encoding="utf-8"?>
   <Default Extension=".json" ContentType="application/json"/>
   <Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".svg" ContentType="image/svg+xml"/>
+  <Default Extension=".png" ContentType="image/png"/>
   <Default Extension=".md" ContentType="text/markdown"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Override PartName="/extension/LICENSE-MIT" ContentType="text/plain"/>
@@ -53,6 +54,7 @@ def build_vsix(ext_dir: Path, out_file: Path | None = None) -> Path:
         (ext_dir / "package.json", "extension/package.json"),
         (ext_dir / "language-configuration.json", "extension/language-configuration.json"),
         (ext_dir / "README.md", "extension/README.md"),
+        (ext_dir / "icon.png", "extension/icon.png"),
         (repo_root / "ASSET_PROVENANCE.md", "extension/ASSET_PROVENANCE.md"),
         (repo_root / "LICENSE-MIT", "extension/LICENSE-MIT"),
         (repo_root / "LICENSE-APACHE", "extension/LICENSE-APACHE"),

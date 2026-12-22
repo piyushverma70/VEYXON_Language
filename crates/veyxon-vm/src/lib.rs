@@ -14,7 +14,7 @@ pub use bytecode::{
 pub use compiler::compile_ir;
 pub use disasm::format_bytecode;
 pub use validate::validate_bytecode;
-pub use vm::{Vm, VmConfig};
+pub use vm::{Vm, VmConfig, DEFAULT_MAX_INSTRUCTIONS};
 
 /// Compile a validated `IrProgram` into validated bytecode.
 pub fn compile_ir_to_bytecode(ir: &IrProgram) -> Result<BytecodeModule, Vec<Diagnostic>> {

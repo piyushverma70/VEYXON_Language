@@ -85,6 +85,7 @@ pub enum Stmt {
     Function {
         name: String,
         params: Vec<Param>,
+        return_ty: Option<TypeAnnotation>,
         body: Vec<Stmt>,
         span: Span,
     },

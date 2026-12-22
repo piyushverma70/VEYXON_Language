@@ -188,6 +188,119 @@ impl FuncBuilder {
         (dest, ty)
     }
 
+    /// Emit a numeric `Convert` when `from` implicitly converts to `to`.
+    fn convert_if_needed(
+        &mut self,
+        id: ValueId,
+        from: IrType,
+        to: IrType,
+        span: Span,
+    ) -> (ValueId, IrType) {
+        if from == to || !from.can_convert_to(to) {
+            return (id, from);
+        }
+        // Nested-list element conversion is handled by expected-type
+        // lowering of the literal itself, not by a scalar Convert.
+        if matches!(from, IrType::List(_)) {
+            return (id, from);
+        }
+        let dest = self.new_value();
+        self.emit(
+            IrInstKind::Convert {
+                dest,
+                src: id,
+                from,
+                to,
+            },
+            span,
+        );
+        (dest, to)
+    }
+
+    /// Best-effort static type of an expression without emitting code.
+    /// Used to pick a unified element type before lowering list literals
+    /// so nested/mixed numeric elements convert correctly.
+    fn peek_type(&self, expr: &Expr) -> Option<IrType> {
+        match expr {
+            Expr::Int { value, .. } => match value.parse::<i64>() {
+                Ok(n) if i32::try_from(n).is_ok() => Some(IrType::I32),
+                Ok(_) => Some(IrType::I64),
+                Err(_) => None,
+            },
+            Expr::Float { .. } => Some(IrType::F64),
+            Expr::Bool { .. } => Some(IrType::Bool),
+            Expr::String { .. } | Expr::InterpolatedString { .. } => Some(IrType::String),
+            Expr::Ident { name, .. } => self.lookup_var(name).map(|v| v.ty),
+            Expr::List { elements, .. } => {
+                if elements.is_empty() {
+                    return None;
+                }
+                let mut unified = self.peek_type(&elements[0])?;
+                for e in &elements[1..] {
+                    let ty = self.peek_type(e)?;
+                    unified = unify_ir_types(unified, ty)?;
+                }
+                IrElemType::from_ir_type(unified).map(IrType::List)
+            }
+            Expr::Index { target, .. } => match self.peek_type(target)? {
+                IrType::List(elem) => Some(elem.to_ir_type()),
+                _ => None,
+            },
+            Expr::Unary { op, expr, .. } => match op {
+                UnaryOp::Not => Some(IrType::Bool),
+                UnaryOp::Neg => self.peek_type(expr),
+            },
+            Expr::Binary {
+                left, op, right, ..
+            } => match op {
+                BinOp::Eq
+                | BinOp::NotEq
+                | BinOp::Lt
+                | BinOp::LtEq
+                | BinOp::Gt
+                | BinOp::GtEq
+                | BinOp::And
+                | BinOp::Or => Some(IrType::Bool),
+                BinOp::Add
+                    if self.peek_type(left) == Some(IrType::String)
+                        && self.peek_type(right) == Some(IrType::String) =>
+                {
+                    Some(IrType::String)
+                }
+                _ => self.peek_type(left)?.promoted(self.peek_type(right)?),
+            },
+            Expr::Call { callee, args, .. } => {
+                if let Some((_, _)) = callee.split_once('.') {
+                    let sig = lookup_signature(callee)?;
+                    return match sig.ret {
+                        Some(StdType::I32) => Some(IrType::I32),
+                        Some(StdType::F64) => Some(IrType::F64),
+                        Some(StdType::String) => Some(IrType::String),
+                        Some(StdType::Bool) => Some(IrType::Bool),
+                        Some(StdType::Unit) => Some(IrType::Unit),
+                        Some(StdType::ListElem) => match self.peek_type(args.first()?)? {
+                            IrType::List(el) => Some(el.to_ir_type()),
+                            _ => None,
+                        },
+                        Some(StdType::MapVal) => match self.peek_type(args.first()?)? {
+                            IrType::Map(_, v) => Some(v.to_ir_type()),
+                            _ => None,
+                        },
+                        None => {
+                            let a = self.peek_type(args.first()?)?;
+                            match args.get(1) {
+                                Some(b) => a.promoted(self.peek_type(b)?),
+                                None => Some(a),
+                            }
+                        }
+                        _ => None,
+                    };
+                }
+                self.func_sigs.get(callee).map(|s| s.return_type)
+            }
+        }
+    }
+
     fn lower_stmts(&mut self, stmts: &[Stmt]) {
         for stmt in stmts {
             if self.is_terminated() {
@@ -310,7 +423,7 @@ impl FuncBuilder {
                                     "Unsupported map type '{}' for IR lowering.",
                                     ann.display_name()
                                 ),
-                                "Use Map<K, V> where K is i32/String/Bool and V is i32/f64/String/Bool.",
+                                "Use Map<K, V> where K is i32/i64/String/Bool and V is a scalar or List<T>.",
                             );
                             return;
                         };
@@ -365,7 +478,7 @@ impl FuncBuilder {
                                     "Unsupported empty list type '{}' for IR lowering.",
                                     ann.display_name()
                                 ),
-                                "Use List<i32>, List<f64>, List<String>, or List<Bool>.",
+                                "Use List<T> where T is a scalar or nested List<T>.",
                             );
                             return;
                         };
@@ -402,8 +515,13 @@ impl FuncBuilder {
                     }
                 }
 
-                let Some((val_id, val_ty)) = self.lower_expr(value) else {
+                let expected_ty = ty.as_ref().and_then(type_from_annotation);
+                let Some((val_id, val_ty)) = self.lower_expr_expected(value, expected_ty) else {
                     return;
+                };
+                let (val_id, val_ty) = match expected_ty {
+                    Some(exp) => self.convert_if_needed(val_id, val_ty, exp, *span),
+                    None => (val_id, val_ty),
                 };
                 if *mutable {
                     let var_ty = if let Some(ann) = ty {
@@ -417,7 +535,7 @@ impl FuncBuilder {
                                         "Unsupported type '{}' for IR lowering.",
                                         ann.display_name()
                                     ),
-                                    "Supported IR types are: i32, f64, String, Bool, Unit, List<T>.",
+                                    "Supported IR types are: i32, i64, f32, f64, String, Bool, Unit, List<T>, Map<K, V>.",
                                 );
                                 return;
                             }
@@ -447,6 +565,8 @@ impl FuncBuilder {
                 } else if ty.is_none() {
                     if let Some(existing) = self.lookup_var(name) {
                         if existing.mutable {
+                            let (val_id, _) =
+                                self.convert_if_needed(val_id, val_ty, existing.ty, *span);
                             self.emit(
                                 IrInstKind::StoreVar {
                                     var: existing.id,
@@ -483,7 +603,7 @@ impl FuncBuilder {
                             "IR001",
                             ann.span,
                             format!("Unsupported type '{}' for IR lowering.", ann.display_name()),
-                            "Supported IR types are: i32, f64, String, Bool, Unit, List<T>.",
+                            "Supported IR types are: i32, i64, f32, f64, String, Bool, Unit, List<T>, Map<K, V>.",
                         );
                         return;
                     };
@@ -535,9 +655,13 @@ impl FuncBuilder {
                 let Some((idx_id, _)) = self.lower_expr(index) else {
                     return;
                 };
-                let Some((val_id, _)) = self.lower_expr(value) else {
+                let Some((val_id, val_ty)) =
+                    self.lower_expr_expected(value, Some(elem_ty.to_ir_type()))
+                else {
                     return;
                 };
+                let (val_id, _) =
+                    self.convert_if_needed(val_id, val_ty, elem_ty.to_ir_type(), *span);
                 self.emit(
                     IrInstKind::IndexSet {
                         var: var.id,
@@ -953,19 +1077,26 @@ impl FuncBuilder {
                     end,
                     inclusive,
                 } => {
-                    let Some((start_id, _)) = self.lower_expr(start) else {
+                    let Some((start_id, start_ty)) = self.lower_expr(start) else {
                         return;
                     };
-                    let Some((end_id, _)) = self.lower_expr(end) else {
+                    let Some((end_id, end_ty)) = self.lower_expr(end) else {
                         return;
                     };
-                    let cur_var = self.new_var("__range_cur".to_string(), true, IrType::I32, *span);
+                    let range_ty = if start_ty == IrType::I64 || end_ty == IrType::I64 {
+                        IrType::I64
+                    } else {
+                        IrType::I32
+                    };
+                    let (start_id, _) = self.convert_if_needed(start_id, start_ty, range_ty, *span);
+                    let (end_id, _) = self.convert_if_needed(end_id, end_ty, range_ty, *span);
+                    let cur_var = self.new_var("__range_cur".to_string(), true, range_ty, *span);
                     self.emit(
                         IrInstKind::DeclVar {
                             var: cur_var,
                             name: "__range_cur".to_string(),
                             mutable: true,
-                            ty: IrType::I32,
+                            ty: range_ty,
                             init: start_id,
                         },
                         *span,
@@ -988,7 +1119,7 @@ impl FuncBuilder {
                         IrInstKind::LoadVar {
                             dest: cur_val,
                             var: cur_var,
-                            ty: IrType::I32,
+                            ty: range_ty,
                         },
                         *span,
                     );
@@ -1021,17 +1152,17 @@ impl FuncBuilder {
                         IrInstKind::LoadVar {
                             dest: iter_val,
                             var: cur_var,
-                            ty: IrType::I32,
+                            ty: range_ty,
                         },
                         *span,
                     );
-                    let loop_var = self.new_var(var_name.clone(), false, IrType::I32, *span);
+                    let loop_var = self.new_var(var_name.clone(), false, range_ty, *span);
                     self.emit(
                         IrInstKind::DeclVar {
                             var: loop_var,
                             name: var_name.clone(),
                             mutable: false,
-                            ty: IrType::I32,
+                            ty: range_ty,
                             init: iter_val,
                         },
                         *span,
@@ -1040,7 +1171,7 @@ impl FuncBuilder {
                         var_name.clone(),
                         LocalVar {
                             id: loop_var,
-                            ty: IrType::I32,
+                            ty: range_ty,
                             mutable: false,
                         },
                     );
@@ -1062,7 +1193,7 @@ impl FuncBuilder {
                         IrInstKind::LoadVar {
                             dest: step_cur,
                             var: cur_var,
-                            ty: IrType::I32,
+                            ty: range_ty,
                         },
                         *span,
                     );
@@ -1085,7 +1216,14 @@ impl FuncBuilder {
                     });
 
                     self.switch_to(inc_bb);
-                    let (one_id, _) = self.emit_const(IrConst::I32(1), *span);
+                    let (one_id, _) = self.emit_const(
+                        if range_ty == IrType::I64 {
+                            IrConst::I64(1)
+                        } else {
+                            IrConst::I32(1)
+                        },
+                        *span,
+                    );
                     let next_cur = self.new_value();
                     self.emit(
                         IrInstKind::Binary {
@@ -1093,7 +1231,7 @@ impl FuncBuilder {
                             op: IrBinOp::Add,
                             left: step_cur,
                             right: one_id,
-                            ty: IrType::I32,
+                            ty: range_ty,
                         },
                         *span,
                     );
@@ -1144,8 +1282,11 @@ impl FuncBuilder {
             }
             Stmt::Return { value, span } => {
                 let ret_val = match value {
-                    Some(expr) => match self.lower_expr(expr) {
-                        Some((v, _)) => Some(v),
+                    Some(expr) => match self.lower_expr_expected(expr, Some(self.return_type)) {
+                        Some((v, v_ty)) => {
+                            let (v, _) = self.convert_if_needed(v, v_ty, self.return_type, *span);
+                            Some(v)
+                        }
                         None => return,
                     },
                     None => None,
@@ -1161,22 +1302,54 @@ impl FuncBuilder {
         }
     }
 
+    /// Lower with an expected type context: empty/nested list literals
+    /// take their element type from the expectation.
+    fn lower_expr_expected(
+        &mut self,
+        expr: &Expr,
+        expected: Option<IrType>,
+    ) -> Option<(ValueId, IrType)> {
+        if let (Some(IrType::List(elem_ty)), Expr::List { elements, span }) = (expected, expr) {
+            let elem_ir_ty = elem_ty.to_ir_type();
+            let mut elem_ids = Vec::with_capacity(elements.len());
+            for elem in elements {
+                let (id, ty) = self.lower_expr_expected(elem, Some(elem_ir_ty))?;
+                let (id, _) = self.convert_if_needed(id, ty, elem_ir_ty, *span);
+                elem_ids.push(id);
+            }
+            let dest = self.new_value();
+            self.emit(
+                IrInstKind::MakeList {
+                    dest,
+                    elem_ty,
+                    elements: elem_ids,
+                },
+                *span,
+            );
+            return Some((dest, IrType::List(elem_ty)));
+        }
+        self.lower_expr(expr)
+    }
+
     fn lower_expr(&mut self, expr: &Expr) -> Option<(ValueId, IrType)> {
         match expr {
             Expr::Int { value, span } => {
-                let n = match value.parse::<i32>() {
+                let n = match value.parse::<i64>() {
                     Ok(v) => v,
                     Err(_) => {
                         self.err(
                             "IR002",
                             *span,
-                            format!("Integer literal '{}' is out of i32 range.", value),
-                            "Use a signed 32-bit integer.",
+                            format!("Integer literal '{}' is out of i64 range.", value),
+                            "Use a signed 64-bit integer.",
                         );
                         return None;
                     }
                 };
-                Some(self.emit_const(IrConst::I32(n), *span))
+                match i32::try_from(n) {
+                    Ok(v) => Some(self.emit_const(IrConst::I32(v), *span)),
+                    Err(_) => Some(self.emit_const(IrConst::I64(n), *span)),
+                }
             }
             Expr::Float { value, span } => {
                 let n = match value.parse::<f64>() {
@@ -1204,10 +1377,25 @@ impl FuncBuilder {
                     );
                     return None;
                 }
+                // Unified element type first (numeric promotion, nested
+                // lists), so elements lower with the right expectation.
+                let mut unified: Option<IrType> = None;
+                for elem in elements {
+                    if let Some(ty) = self.peek_type(elem) {
+                        unified = Some(match unified {
+                            None => ty,
+                            Some(u) => unify_ir_types(u, ty).unwrap_or(u),
+                        });
+                    }
+                }
                 let mut elem_ids = Vec::with_capacity(elements.len());
                 let mut first_elem_ty = None;
                 for elem in elements {
-                    let (id, ty) = self.lower_expr(elem)?;
+                    let (id, ty) = self.lower_expr_expected(elem, unified)?;
+                    let (id, ty) = match unified {
+                        Some(u) => self.convert_if_needed(id, ty, u, *span),
+                        None => (id, ty),
+                    };
                     if first_elem_ty.is_none() {
                         first_elem_ty = IrElemType::from_ir_type(ty);
                     }
@@ -1218,7 +1406,7 @@ impl FuncBuilder {
                         "IR001",
                         *span,
                         "Unsupported list element type for IR lowering.",
-                        "List elements must be i32, f64, String, or Bool.",
+                        "List elements must be i32, i64, f32, f64, String, Bool, or a nested List<T>.",
                     );
                     return None;
                 };
@@ -1343,13 +1531,22 @@ impl FuncBuilder {
                 span,
             } => {
                 let (l_id, l_ty) = self.lower_expr(left)?;
-                let (r_id, _) = self.lower_expr(right)?;
+                let (r_id, r_ty) = self.lower_expr(right)?;
+                // Numeric promotion: convert both operands to the common type.
+                let (l_id, r_id, operand_ty) = match l_ty.promoted(r_ty) {
+                    Some(common) => {
+                        let (l_id, _) = self.convert_if_needed(l_id, l_ty, common, *span);
+                        let (r_id, _) = self.convert_if_needed(r_id, r_ty, common, *span);
+                        (l_id, r_id, common)
+                    }
+                    None => (l_id, r_id, l_ty),
+                };
                 let (ir_op, out_ty) = match op {
-                    BinOp::Add => (IrBinOp::Add, l_ty),
-                    BinOp::Sub => (IrBinOp::Sub, l_ty),
-                    BinOp::Mul => (IrBinOp::Mul, l_ty),
-                    BinOp::Div => (IrBinOp::Div, l_ty),
-                    BinOp::Mod => (IrBinOp::Mod, l_ty),
+                    BinOp::Add => (IrBinOp::Add, operand_ty),
+                    BinOp::Sub => (IrBinOp::Sub, operand_ty),
+                    BinOp::Mul => (IrBinOp::Mul, operand_ty),
+                    BinOp::Div => (IrBinOp::Div, operand_ty),
+                    BinOp::Mod => (IrBinOp::Mod, operand_ty),
                     BinOp::Eq => (IrBinOp::Eq, IrType::Bool),
                     BinOp::NotEq => (IrBinOp::NotEq, IrType::Bool),
                     BinOp::Lt => (IrBinOp::Lt, IrType::Bool),
@@ -1372,10 +1569,29 @@ impl FuncBuilder {
                 Some((dest, out_ty))
             }
             Expr::Call { callee, args, span } => {
+                // Expected argument types (user params; list/map element
+                // types) so nested list literals lower with context.
+                let mut expected_tys: Vec<Option<IrType>> = vec![None; args.len()];
+                if let Some(sig) = self.func_sigs.get(callee) {
+                    for (i, ty) in sig.params.iter().enumerate() {
+                        if i < expected_tys.len() {
+                            expected_tys[i] = Some(*ty);
+                        }
+                    }
+                } else if callee == "list.push" && args.len() == 2 {
+                    if let Some(IrType::List(elem)) = self.peek_type(&args[0]) {
+                        expected_tys[1] = Some(elem.to_ir_type());
+                    }
+                } else if callee == "map.set" && args.len() == 3 {
+                    if let Some(IrType::Map(k, v)) = self.peek_type(&args[0]) {
+                        expected_tys[1] = Some(k.to_ir_type());
+                        expected_tys[2] = Some(v.to_ir_type());
+                    }
+                }
                 let mut arg_ids = Vec::with_capacity(args.len());
                 let mut arg_tys = Vec::with_capacity(args.len());
-                for a in args {
-                    let (id, ty) = self.lower_expr(a)?;
+                for (a, expected) in args.iter().zip(expected_tys.iter()) {
+                    let (id, ty) = self.lower_expr_expected(a, *expected)?;
                     arg_ids.push(id);
                     arg_tys.push(ty);
                 }
@@ -1501,9 +1717,84 @@ impl FuncBuilder {
                         | Some(StdType::AnyList)
                         | Some(StdType::AnyMap)
                         | Some(StdType::AnyTensor)
-                        | Some(StdType::TensorDataList)
-                        | None => arg_tys.first().copied().unwrap_or(IrType::F64),
+                        | Some(StdType::TensorDataList) => {
+                            arg_tys.first().copied().unwrap_or(IrType::F64)
+                        }
+                        None => match (arg_tys.first(), arg_tys.get(1)) {
+                            (Some(a), Some(b)) => a.promoted(*b).unwrap_or(*a),
+                            (Some(a), None) => *a,
+                            _ => IrType::F64,
+                        },
                     };
+                    // Implicit conversions for std calls: numeric promotion
+                    // for matching-arg math, element/value/key widening for
+                    // list/map mutation and lookup.
+                    {
+                        let convert_arg =
+                            |this: &mut Self,
+                             idx: usize,
+                             to: IrType,
+                             arg_ids: &mut Vec<ValueId>,
+                             arg_tys: &mut Vec<IrType>| {
+                                if let (Some(id), Some(ty)) =
+                                    (arg_ids.get(idx).copied(), arg_tys.get(idx).copied())
+                                {
+                                    let (converted, new_ty) =
+                                        this.convert_if_needed(id, ty, to, *span);
+                                    arg_ids[idx] = converted;
+                                    arg_tys[idx] = new_ty;
+                                }
+                            };
+                        match callee.as_str() {
+                            "math.min" | "math.max" | "math.pow" => {
+                                if let (Some(a), Some(b)) =
+                                    (arg_tys.first().copied(), arg_tys.get(1).copied())
+                                {
+                                    if let Some(common) = a.promoted(b) {
+                                        convert_arg(self, 0, common, &mut arg_ids, &mut arg_tys);
+                                        convert_arg(self, 1, common, &mut arg_ids, &mut arg_tys);
+                                    }
+                                }
+                            }
+                            "list.push" => {
+                                if let Some(IrType::List(elem)) = arg_tys.first().copied() {
+                                    let to = elem.to_ir_type();
+                                    // Nested-list element: re-lower is not
+                                    // possible here; scalar conversion only.
+                                    if !matches!(to, IrType::List(_)) {
+                                        convert_arg(self, 1, to, &mut arg_ids, &mut arg_tys);
+                                    }
+                                }
+                            }
+                            "map.set" => {
+                                if let Some(IrType::Map(k, v)) = arg_tys.first().copied() {
+                                    convert_arg(
+                                        self,
+                                        1,
+                                        k.to_ir_type(),
+                                        &mut arg_ids,
+                                        &mut arg_tys,
+                                    );
+                                    let to = v.to_ir_type();
+                                    if !matches!(to, IrType::List(_)) {
+                                        convert_arg(self, 2, to, &mut arg_ids, &mut arg_tys);
+                                    }
+                                }
+                            }
+                            "map.get" | "map.contains" | "map.remove" => {
+                                if let Some(IrType::Map(k, _)) = arg_tys.first().copied() {
+                                    convert_arg(
+                                        self,
+                                        1,
+                                        k.to_ir_type(),
+                                        &mut arg_ids,
+                                        &mut arg_tys,
+                                    );
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
                     let mut_var = if sig.mutates_first_arg {
                         match args.first() {
                             Some(Expr::Ident { name, .. }) => self.lookup_var(name).map(|v| v.id),
@@ -1528,6 +1819,18 @@ impl FuncBuilder {
                     return Some((dest, ret_ty));
                 }
 
+                // Convert arguments to the callee's parameter types.
+                let param_tys = self
+                    .func_sigs
+                    .get(callee)
+                    .map(|s| s.params.clone())
+                    .unwrap_or_default();
+                for (i, (id, ty)) in arg_ids.iter_mut().zip(arg_tys.iter()).enumerate() {
+                    if let Some(&param_ty) = param_tys.get(i) {
+                        let (converted, _) = self.convert_if_needed(*id, *ty, param_ty, *span);
+                        *id = converted;
+                    }
+                }
                 let Some(sig) = self.func_sigs.get(callee) else {
                     self.err(
                         "IR003",
@@ -1694,6 +1997,7 @@ pub fn lower_checked_program_with_files(
                 params,
                 body,
                 span,
+                ..
             } => {
                 let Some(sema_sig) = summary.function_sigs.get(name) else {
                     diagnostics.push(Diagnostic::error(
@@ -1836,9 +2140,24 @@ pub fn lower_checked_program_with_files(
     })
 }
 
+fn unify_ir_types(a: IrType, b: IrType) -> Option<IrType> {
+    if a == b {
+        return Some(a);
+    }
+    match (a, b) {
+        (IrType::List(x), IrType::List(y)) => {
+            let u = unify_ir_types(x.to_ir_type(), y.to_ir_type())?;
+            IrElemType::from_ir_type(u).map(IrType::List)
+        }
+        _ => a.promoted(b),
+    }
+}
+
 fn to_ir_type(ty: &Type) -> Option<IrType> {
     match ty {
         Type::I32 => Some(IrType::I32),
+        Type::I64 => Some(IrType::I64),
+        Type::F32 => Some(IrType::F32),
         Type::F64 => Some(IrType::F64),
         Type::String => Some(IrType::String),
         Type::Bool => Some(IrType::Bool),
@@ -1873,24 +2192,15 @@ fn type_from_annotation(ann: &veyxon_syntax::TypeAnnotation) -> Option<IrType> {
         if ann.type_args.len() != 1 {
             return None;
         }
-        let inner = &ann.type_args[0];
-        if !inner.type_args.is_empty() {
-            return None;
-        }
-        let inner_ty = type_from_name(&inner.name)?;
+        let inner_ty = type_from_annotation(&ann.type_args[0])?;
         return IrElemType::from_ir_type(inner_ty).map(IrType::List);
     }
     if ann.name == "Map" {
         if ann.type_args.len() != 2 {
             return None;
         }
-        let k_ann = &ann.type_args[0];
-        let v_ann = &ann.type_args[1];
-        if !k_ann.type_args.is_empty() || !v_ann.type_args.is_empty() {
-            return None;
-        }
-        let k_ty = type_from_name(&k_ann.name).and_then(IrMapKeyType::from_ir_type)?;
-        let v_ty = type_from_name(&v_ann.name).and_then(IrElemType::from_ir_type)?;
+        let k_ty = type_from_annotation(&ann.type_args[0]).and_then(IrMapKeyType::from_ir_type)?;
+        let v_ty = type_from_annotation(&ann.type_args[1]).and_then(IrElemType::from_ir_type)?;
         return Some(IrType::Map(k_ty, v_ty));
     }
     if !ann.type_args.is_empty() {
@@ -1902,6 +2212,8 @@ fn type_from_annotation(ann: &veyxon_syntax::TypeAnnotation) -> Option<IrType> {
 fn type_from_name(name: &str) -> Option<IrType> {
     match name {
         "i32" => Some(IrType::I32),
+        "i64" => Some(IrType::I64),
+        "f32" => Some(IrType::F32),
         "f64" => Some(IrType::F64),
         "String" => Some(IrType::String),
         "Bool" => Some(IrType::Bool),

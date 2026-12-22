@@ -883,7 +883,7 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
     assert_eq!(stray_err[0].code, "P003");
 
     let sema_cases = [
-        ("nested_list", "xs = [[1]]", "S015"),
+        ("nested_map_list", "xs: List<Map<String, i32>> = []", "S015"),
         (
             "show_unit",
             "use list\nvar xs: List<i32> = [1]\nshow list.push(xs, 2)",
@@ -896,7 +896,7 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
             "S008",
         ),
         ("immutable", "x = 1\nx = 2", "S003"),
-        ("mixed_arith", "x = 1 + 2.5", "S004"),
+        ("mixed_arith_bool", "x = 1 + true", "S004"),
         ("non_bool_if", "if 123\nshow 1\nend", "S004"),
         (
             "tensor_eq",

@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use veyxon_diag::{Diagnostic, Span};
 pub use veyxon_net_crypto::policy::{CliAllowNet, ManifestNetworkSpec, NetworkOp, NetworkPolicy};
-use veyxon_runtime::{MapKey, Value};
+use veyxon_runtime::{promote_numeric_pair, MapKey, Value};
 pub use veyxon_tensor::Dtype as TensorDtypeExport;
 use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
 
@@ -14,7 +14,7 @@ pub enum StdType {
     F64,
     String,
     Bool,
-    Number,         // Accepts either i32 or f64 (matched per call)
+    Number,         // Accepts any numeric type (i32/i64/f32/f64, promoted per call)
     AnyList,        // Accepts List<T>
     AnyMap,         // Accepts Map<K, V>
     ListElem,       // Matches element type of arg 0 List<T>
@@ -550,6 +550,23 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
 }
 
 /// Execute a standard library function call by qualified name under default-deny network policy.
+/// Coerce a lookup key to the map's established key type (e.g. an i32
+/// literal key into a `Map<i64, _>`), matching IR lowering conversion.
+fn coerce_map_key(
+    map: &std::collections::BTreeMap<veyxon_runtime::MapKey, Value>,
+    key_val: &Value,
+) -> Option<veyxon_runtime::MapKey> {
+    if let Some((first_k, _)) = map.iter().next() {
+        if let Some(coerced) = key_val
+            .coerce_to_type_name(first_k.type_name())
+            .and_then(|v| veyxon_runtime::MapKey::from_value(&v))
+        {
+            return Some(coerced);
+        }
+    }
+    veyxon_runtime::MapKey::from_value(key_val)
+}
+
 pub fn call_std(file: &str, callee: &str, args: &[Value], span: Span) -> Result<Value, Diagnostic> {
     call_std_with_dtype(file, callee, args, None, span)
 }
@@ -594,51 +611,69 @@ pub fn call_std_with_policy(
                     "i32::MIN cannot be negated as i32.",
                 )
             }),
+            [Value::Int64(n)] => n.checked_abs().map(Value::Int64).ok_or_else(|| {
+                Diagnostic::error(
+                    "R005",
+                    file,
+                    span,
+                    format!("Integer overflow in 'math.abs({})'.", n),
+                    "i64::MIN cannot be negated as i64.",
+                )
+            }),
+            [Value::Float32(n)] => Ok(Value::Float32(n.abs())),
             [Value::Float(n)] => Ok(Value::Float(n.abs())),
-            _ => err_args(file, span, callee, "1 number (i32 or f64)"),
+            _ => err_args(file, span, callee, "1 number (i32, i64, f32, or f64)"),
         },
-        "math.min" => match &args {
-            [Value::Int(a), Value::Int(b)] => Ok(Value::Int((*a).min(*b))),
-            [Value::Float(a), Value::Float(b)] => Ok(Value::Float(a.min(*b))),
-            _ => err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
-        },
-        "math.max" => match &args {
-            [Value::Int(a), Value::Int(b)] => Ok(Value::Int((*a).max(*b))),
-            [Value::Float(a), Value::Float(b)] => Ok(Value::Float(a.max(*b))),
-            _ => err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
-        },
-        "math.sqrt" => match &args {
-            [Value::Int(n)] => {
-                if *n < 0 {
-                    return Err(Diagnostic::error(
-                        "R005",
-                        file,
-                        span,
-                        format!("Cannot take square root of negative number '{}'.", n),
-                        "Pass a non-negative number to 'math.sqrt'.",
-                    ));
-                }
-                Ok(Value::Float((*n as f64).sqrt()))
+        "math.min" | "math.max" => {
+            let is_min = callee == "math.min";
+            match &args {
+                [a, b] => match promote_numeric_pair(a, b) {
+                    Some((Value::Int(x), Value::Int(y))) => {
+                        Ok(Value::Int(if is_min { x.min(y) } else { x.max(y) }))
+                    }
+                    Some((Value::Int64(x), Value::Int64(y))) => {
+                        Ok(Value::Int64(if is_min { x.min(y) } else { x.max(y) }))
+                    }
+                    Some((Value::Float32(x), Value::Float32(y))) => {
+                        Ok(Value::Float32(if is_min { x.min(y) } else { x.max(y) }))
+                    }
+                    Some((Value::Float(x), Value::Float(y))) => {
+                        Ok(Value::Float(if is_min { x.min(y) } else { x.max(y) }))
+                    }
+                    _ => err_args(file, span, callee, "2 numbers (mixed numerics promote)"),
+                },
+                _ => err_args(file, span, callee, "2 numbers (mixed numerics promote)"),
             }
-            [Value::Float(n)] => {
-                if *n < 0.0 || n.is_nan() {
+        }
+        "math.sqrt" => match &args {
+            [v] if v.is_numeric() => {
+                let n = match v.convert_numeric("f64") {
+                    Some(Value::Float(n)) => n,
+                    _ => unreachable!(),
+                };
+                if n < 0.0 || n.is_nan() {
                     return Err(Diagnostic::error(
                         "R005",
                         file,
                         span,
-                        format!("Cannot take square root of '{}'.", n),
+                        format!("Cannot take square root of '{}'.", v.display_text()),
                         "Pass a non-negative number to 'math.sqrt'.",
                     ));
                 }
                 Ok(Value::Float(n.sqrt()))
             }
-            _ => err_args(file, span, callee, "1 non-negative number (i32 or f64)"),
+            _ => err_args(file, span, callee, "1 non-negative number"),
         },
         "math.pow" => {
             let (base, exp) = match &args {
-                [Value::Int(a), Value::Int(b)] => (*a as f64, *b as f64),
-                [Value::Float(a), Value::Float(b)] => (*a, *b),
-                _ => return err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
+                [a, b] if a.is_numeric() && b.is_numeric() => {
+                    let to_f64 = |v: &Value| match v.convert_numeric("f64") {
+                        Some(Value::Float(n)) => n,
+                        _ => unreachable!(),
+                    };
+                    (to_f64(a), to_f64(b))
+                }
+                _ => return err_args(file, span, callee, "2 numbers (mixed numerics promote)"),
             };
             let result = base.powf(exp);
             if result.is_nan() {
@@ -722,22 +757,32 @@ pub fn call_std_with_policy(
         "list.push" => match &args {
             [Value::List(rc), val] => {
                 let mut items = rc.borrow_mut();
-                if let Some(first) = items.first() {
-                    if first.type_name() != val.type_name() {
-                        return Err(Diagnostic::error(
-                            "R003",
-                            file,
-                            span,
-                            format!(
-                                "Type mismatch in 'list.push': expected '{}', got '{}'.",
-                                first.type_name(),
-                                val.type_name()
-                            ),
-                            "Push an element matching the list's element type.",
-                        ));
-                    }
-                }
-                items.push(val.clone());
+                // Established element type: prefer a non-empty inner list
+                // over an empty one (whose type name is bare "List").
+                let established = items
+                    .iter()
+                    .max_by_key(|v| v.type_name().len())
+                    .map(|v| v.type_name());
+                let val = match established.as_deref() {
+                    Some(first_ty) => match val.coerce_to_type_name(first_ty) {
+                        Some(v) => v,
+                        None => {
+                            return Err(Diagnostic::error(
+                                "R003",
+                                file,
+                                span,
+                                format!(
+                                    "Type mismatch in 'list.push': expected '{}', got '{}'.",
+                                    first_ty,
+                                    val.type_name()
+                                ),
+                                "Push an element matching the list's element type.",
+                            ));
+                        }
+                    },
+                    None => val.clone(),
+                };
+                items.push(val);
                 Ok(Value::Unit)
             }
             _ => err_args(file, span, callee, "a List and a matching element"),
@@ -802,25 +847,44 @@ pub fn call_std_with_policy(
         }
         "map.set" => match &args {
             [Value::Map(rc), key_val, val] => {
-                let Some(key) = MapKey::from_value(key_val) else {
+                let Some(key0) = MapKey::from_value(key_val) else {
                     return Err(Diagnostic::error(
                         "R003",
                         file,
                         span,
                         format!("Unsupported map key type '{}'.", key_val.type_name()),
-                        "Map keys must be i32, String, or Bool.",
+                        "Map keys must be i32, i64, String, or Bool.",
                     ));
                 };
-                if matches!(val, Value::List(_) | Value::Map(_) | Value::Unit) {
+                if matches!(val, Value::Map(_) | Value::Unit | Value::Tensor(_)) {
                     return Err(Diagnostic::error(
                         "R003",
                         file,
                         span,
                         format!("Unsupported map value type '{}'.", val.type_name()),
-                        "Map values must be i32, f64, String, or Bool.",
+                        "Map values must be i32, i64, f32, f64, String, Bool, or List<T>.",
                     ));
                 }
                 let mut map = rc.borrow_mut();
+                // Coerce key/value to the map's established types (e.g.
+                // i32 key into Map<i64, _>, i32 value into Map<_, f64>).
+                let (key, val_owned);
+                let val = if let Some((first_k, first_v)) = map.iter().next() {
+                    key = match key_val
+                        .coerce_to_type_name(first_k.type_name())
+                        .and_then(|v| MapKey::from_value(&v))
+                    {
+                        Some(k) => k,
+                        None => key0,
+                    };
+                    val_owned = val
+                        .coerce_to_type_name(&first_v.type_name())
+                        .unwrap_or_else(|| val.clone());
+                    &val_owned
+                } else {
+                    key = key0;
+                    val
+                };
                 if let Some((first_k, first_v)) = map.iter().next() {
                     if first_k.type_name() != key.type_name() {
                         return Err(Diagnostic::error(
@@ -856,13 +920,13 @@ pub fn call_std_with_policy(
         },
         "map.get" => match &args {
             [Value::Map(rc), key_val] => {
-                let Some(key) = MapKey::from_value(key_val) else {
+                let Some(key) = coerce_map_key(&rc.borrow(), key_val) else {
                     return Err(Diagnostic::error(
                         "R003",
                         file,
                         span,
                         format!("Unsupported map key type '{}'.", key_val.type_name()),
-                        "Map keys must be i32, String, or Bool.",
+                        "Map keys must be i32, i64, String, or Bool.",
                     ));
                 };
                 let map = rc.borrow();
@@ -880,13 +944,13 @@ pub fn call_std_with_policy(
         },
         "map.contains" => match &args {
             [Value::Map(rc), key_val] => {
-                let Some(key) = MapKey::from_value(key_val) else {
+                let Some(key) = coerce_map_key(&rc.borrow(), key_val) else {
                     return Err(Diagnostic::error(
                         "R003",
                         file,
                         span,
                         format!("Unsupported map key type '{}'.", key_val.type_name()),
-                        "Map keys must be i32, String, or Bool.",
+                        "Map keys must be i32, i64, String, or Bool.",
                     ));
                 };
                 Ok(Value::Bool(rc.borrow().contains_key(&key)))
@@ -895,13 +959,13 @@ pub fn call_std_with_policy(
         },
         "map.remove" => match &args {
             [Value::Map(rc), key_val] => {
-                let Some(key) = MapKey::from_value(key_val) else {
+                let Some(key) = coerce_map_key(&rc.borrow(), key_val) else {
                     return Err(Diagnostic::error(
                         "R003",
                         file,
                         span,
                         format!("Unsupported map key type '{}'.", key_val.type_name()),
-                        "Map keys must be i32, String, or Bool.",
+                        "Map keys must be i32, i64, String, or Bool.",
                     ));
                 };
                 Ok(Value::Bool(rc.borrow_mut().remove(&key).is_some()))
@@ -1056,6 +1120,11 @@ pub fn call_std_with_policy(
                 let shape = extract_i64_list(shape_rc, file, span, callee)?;
                 let res = match val {
                     Value::Int(n) => Tensor::full_i32(dtype, &shape, *n),
+                    Value::Int64(n) => match i32::try_from(*n) {
+                        Ok(v) => Tensor::full_i32(dtype, &shape, v),
+                        Err(_) => Tensor::full_f64(dtype, &shape, *n as f64),
+                    },
+                    Value::Float32(n) => Tensor::full_f64(dtype, &shape, f64::from(*n)),
                     Value::Float(n) => Tensor::full_f64(dtype, &shape, *n),
                     _ => {
                         return err_args(
@@ -1094,6 +1163,20 @@ pub fn call_std_with_policy(
                             }
                             kind_known = true;
                             ints.push(*n);
+                        }
+                        Value::Float32(n) => {
+                            if kind_known && !is_float {
+                                return Err(Diagnostic::error(
+                                    "R003",
+                                    file,
+                                    span,
+                                    "Mixed element types in 'tensor.from_list' data.",
+                                    "Use a homogeneous List<i32> or List<f64>.",
+                                ));
+                            }
+                            kind_known = true;
+                            is_float = true;
+                            floats.push(f64::from(*n));
                         }
                         Value::Float(n) => {
                             if kind_known && !is_float {

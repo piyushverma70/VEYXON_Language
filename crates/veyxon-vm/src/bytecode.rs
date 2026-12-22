@@ -77,6 +77,11 @@ pub enum Op {
         dst: Reg,
         src: Reg,
     },
+    Convert {
+        dst: Reg,
+        src: Reg,
+        to: IrType,
+    },
     Not {
         dst: Reg,
         src: Reg,

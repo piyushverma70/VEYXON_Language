@@ -1,5 +1,5 @@
 /// Host ABI version mixed into incremental build fingerprints.
-pub const HOST_ABI_VERSION: &str = "veyxon-wasm-web-host-v3";
+pub const HOST_ABI_VERSION: &str = "veyxon-wasm-web-host-v4";
 
 fn json_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -75,6 +75,22 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
     return sign + "0." + "0".repeat(Number(parts[1]) - 1) + digits;
   }}
 
+  function formatF32(n) {{
+    // Shortest decimal that rounds back to the same f32 (Rust `f32`
+    // Display semantics), so 0.1f32 prints "0.1", not the f64 widening.
+    const v = Math.fround(n);
+    if (Object.is(v, -0)) return "-0.0";
+    if (!Number.isFinite(v)) return formatF64(v);
+    if (Number.isInteger(v)) return formatF64(v);
+    for (let prec = 1; prec <= 9; prec++) {{
+      const text = v.toPrecision(prec);
+      if (Math.fround(Number(text)) === v) {{
+        return formatF64(Number(text));
+      }}
+    }}
+    return formatF64(v);
+  }}
+
   function readUtf8(memoryRef, ptr, len) {{
     if (!memoryRef.memory) {{
       throw new Error("error[R010]: WebAssembly memory export is unavailable.");
@@ -137,6 +153,16 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
   }}
 
   function formatListElem(memoryRef, view, dataPtr, idx, kind) {{
+    if (kind >= 100) {{
+      const listPtr = view.getUint32(dataPtr + idx * 4, true);
+      const len = view.getInt32(listPtr + 4, true);
+      const innerData = view.getUint32(listPtr + 12, true);
+      const parts = [];
+      for (let i = 0; i < len; i++) {{
+        parts.push(formatListElem(memoryRef, view, innerData, i, kind - 100));
+      }}
+      return "[" + parts.join(", ") + "]";
+    }}
     if (kind === 0) {{
       return String(view.getInt32(dataPtr + idx * 4, true));
     }}
@@ -147,6 +173,12 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
       const strPtr = view.getUint32(dataPtr + idx * 4, true);
       const len = view.getInt32(strPtr + 4, true);
       return quoteVeyxonStr(readUtf8(memoryRef, strPtr + 8, len));
+    }}
+    if (kind === 4) {{
+      return view.getBigInt64(dataPtr + idx * 8, true).toString();
+    }}
+    if (kind === 5) {{
+      return formatF32(view.getFloat32(dataPtr + idx * 4, true));
     }}
     return view.getUint8(dataPtr + idx) ? "true" : "false";
   }}
@@ -169,6 +201,12 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
       veyxon: {{
         show_i32(val) {{
           emit(String(val | 0));
+        }},
+        show_i64(val) {{
+          emit(BigInt(val).toString());
+        }},
+        show_f32(val) {{
+          emit(formatF32(val));
         }},
         show_f64(val) {{
           emit(formatF64(val));
@@ -213,6 +251,12 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
         }},
         fmt_i32(val, dstPtr, cap) {{
           return writeUtf8(memoryRef, dstPtr, cap, String(val | 0));
+        }},
+        fmt_i64(val, dstPtr, cap) {{
+          return writeUtf8(memoryRef, dstPtr, cap, BigInt(val).toString());
+        }},
+        fmt_f32(val, dstPtr, cap) {{
+          return writeUtf8(memoryRef, dstPtr, cap, formatF32(val));
         }},
         fmt_f64(val, dstPtr, cap) {{
           return writeUtf8(memoryRef, dstPtr, cap, formatF64(val));

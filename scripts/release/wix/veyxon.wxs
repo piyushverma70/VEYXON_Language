@@ -56,13 +56,13 @@
 
     <DirectoryRef Id="INSTALLFOLDER">
       <Component Id="VeyxonUserPathComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C01">
-        <Condition>MSIINSTALLPERUSER = "1" OR ALLUSERS &lt;&gt; 1</Condition>
+        <Condition>(MSIINSTALLPERUSER = "1" OR ALLUSERS &lt;&gt; 1) AND NOT VEYXON_NOPATH</Condition>
         <RegistryValue Root="HKCU" Key="Software\VEYXON\Installer" Name="UserPath" Type="integer" Value="1" KeyPath="yes" />
         <Environment Id="VeyxonUserPathEnv" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="no" />
       </Component>
 
       <Component Id="VeyxonMachinePathComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C02">
-        <Condition>ALLUSERS = "1" AND NOT MSIINSTALLPERUSER</Condition>
+        <Condition>ALLUSERS = "1" AND NOT MSIINSTALLPERUSER AND NOT VEYXON_NOPATH</Condition>
         <RegistryValue Root="HKLM" Key="Software\VEYXON\Installer" Name="MachinePath" Type="integer" Value="1" KeyPath="yes" />
         <Environment Id="VeyxonMachinePathEnv" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="yes" />
       </Component>
@@ -70,6 +70,7 @@
 
     <DirectoryRef Id="VeyxonMenuFolder">
       <Component Id="VeyxonShortcutsComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C03">
+        <Condition>NOT VEYXON_NOSHORTCUTS</Condition>
         <RegistryValue Root="HKCU" Key="Software\VEYXON\Installer" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
         <Shortcut
           Id="VeyxonPromptShortcut"

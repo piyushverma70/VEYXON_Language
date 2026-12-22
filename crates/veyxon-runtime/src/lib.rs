@@ -107,6 +107,7 @@ impl<T, const IS_MAP: bool> Drop for TrackedCell<T, IS_MAP> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MapKey {
     Int(i32),
+    Int64(i64),
     String(String),
     Bool(bool),
 }
@@ -115,6 +116,7 @@ impl MapKey {
     pub fn from_value(val: &Value) -> Option<Self> {
         match val {
             Value::Int(n) => Some(Self::Int(*n)),
+            Value::Int64(n) => Some(Self::Int64(*n)),
             Value::String(s) => Some(Self::String(s.clone())),
             Value::Bool(b) => Some(Self::Bool(*b)),
             _ => None,
@@ -124,6 +126,7 @@ impl MapKey {
     pub fn to_value(&self) -> Value {
         match self {
             MapKey::Int(n) => Value::Int(*n),
+            MapKey::Int64(n) => Value::Int64(*n),
             MapKey::String(s) => Value::String(s.clone()),
             MapKey::Bool(b) => Value::Bool(*b),
         }
@@ -132,6 +135,7 @@ impl MapKey {
     pub fn type_name(&self) -> &'static str {
         match self {
             MapKey::Int(_) => "i32",
+            MapKey::Int64(_) => "i64",
             MapKey::String(_) => "String",
             MapKey::Bool(_) => "Bool",
         }
@@ -142,6 +146,7 @@ impl fmt::Display for MapKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             MapKey::Int(n) => write!(f, "{}", n),
+            MapKey::Int64(n) => write!(f, "{}", n),
             MapKey::String(s) => write!(f, "{:?}", s),
             MapKey::Bool(b) => write!(f, "{}", b),
         }
@@ -156,6 +161,8 @@ impl fmt::Display for MapKey {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Int(i32),
+    Int64(i64),
+    Float32(f32),
     Float(f64),
     String(String),
     Bool(bool),
@@ -220,6 +227,8 @@ impl Value {
     pub fn type_name(&self) -> String {
         match self {
             Value::Int(_) => "i32".to_string(),
+            Value::Int64(_) => "i64".to_string(),
+            Value::Float32(_) => "f32".to_string(),
             Value::Float(_) => "f64".to_string(),
             Value::String(_) => "String".to_string(),
             Value::Bool(_) => "Bool".to_string(),
@@ -247,6 +256,16 @@ impl Value {
         match self {
             Value::Int(n) => {
                 let _ = write!(out, "{}", n);
+            }
+            Value::Int64(n) => {
+                let _ = write!(out, "{}", n);
+            }
+            Value::Float32(n) => {
+                if n.fract() == 0.0 {
+                    let _ = write!(out, "{:.1}", n);
+                } else {
+                    let _ = write!(out, "{}", n);
+                }
             }
             Value::Float(n) => {
                 if n.fract() == 0.0 {
@@ -333,6 +352,8 @@ impl Value {
         }
         match type_name {
             "i32" => matches!(self, Value::Int(_)),
+            "i64" => matches!(self, Value::Int64(_)),
+            "f32" => matches!(self, Value::Float32(_)),
             "f64" => matches!(self, Value::Float(_)),
             "String" => matches!(self, Value::String(_)),
             "Bool" => matches!(self, Value::Bool(_)),
@@ -340,6 +361,184 @@ impl Value {
             _ => false,
         }
     }
+}
+
+impl Value {
+    /// Numeric rank for promotion: i32 < i64 and f32 < f64, any float
+    /// outranks any int of the "same width class" via `promoted_type_name`.
+    pub fn is_numeric(&self) -> bool {
+        matches!(
+            self,
+            Value::Int(_) | Value::Int64(_) | Value::Float32(_) | Value::Float(_)
+        )
+    }
+
+    /// Convert a numeric value to the named numeric type, if this value is
+    /// numeric. Returns `None` for non-numeric values or target names.
+    /// Conversions follow the language promotion rules (widening, plus
+    /// f64 -> f32 when an explicit f32 annotation demands it).
+    pub fn convert_numeric(&self, target: &str) -> Option<Value> {
+        match (self, target) {
+            (Value::Int(n), "i32") => Some(Value::Int(*n)),
+            (Value::Int(n), "i64") => Some(Value::Int64(i64::from(*n))),
+            (Value::Int(n), "f32") => Some(Value::Float32(*n as f32)),
+            (Value::Int(n), "f64") => Some(Value::Float(f64::from(*n))),
+            (Value::Int64(n), "i64") => Some(Value::Int64(*n)),
+            (Value::Int64(n), "f32") => Some(Value::Float32(*n as f32)),
+            (Value::Int64(n), "f64") => Some(Value::Float(*n as f64)),
+            (Value::Float32(n), "f32") => Some(Value::Float32(*n)),
+            (Value::Float32(n), "f64") => Some(Value::Float(f64::from(*n))),
+            (Value::Float(n), "f32") => Some(Value::Float32(*n as f32)),
+            (Value::Float(n), "f64") => Some(Value::Float(*n)),
+            _ => None,
+        }
+    }
+
+    /// Coerce this value to an annotated type name when the language allows
+    /// an implicit numeric conversion (including nested list elements).
+    /// Returns `None` when no implicit conversion applies.
+    pub fn coerce_to_type_name(&self, type_name: &str) -> Option<Value> {
+        if self.matches_type(type_name) {
+            return Some(self.clone());
+        }
+        // Bare "List" is the type name of an empty list whose element type
+        // is not yet established; any list value fits it.
+        if type_name == "List" && matches!(self, Value::List(_)) {
+            return Some(self.clone());
+        }
+        if let Some(elem) = type_name
+            .strip_prefix("List<")
+            .and_then(|s| s.strip_suffix('>'))
+        {
+            if let Value::List(rc) = self {
+                let mut out = Vec::with_capacity(rc.borrow().len());
+                for item in rc.borrow().iter() {
+                    out.push(item.coerce_to_type_name(elem)?);
+                }
+                return Some(Value::list(out));
+            }
+            return None;
+        }
+        self.convert_numeric(type_name)
+    }
+}
+
+/// Common numeric type name for binary promotion, or `None` if either side
+/// is not numeric. Rules: int+int widens to the wider int, float+float to
+/// the wider float, int+float takes the float operand's type.
+pub fn promoted_numeric_type_name(a: &str, b: &str) -> Option<&'static str> {
+    let rank = |t: &str| match t {
+        "i32" => Some((0, 32)),
+        "i64" => Some((0, 64)),
+        "f32" => Some((1, 32)),
+        "f64" => Some((1, 64)),
+        _ => None,
+    };
+    let (a_float, a_bits) = rank(a)?;
+    let (b_float, b_bits) = rank(b)?;
+    Some(match (a_float.max(b_float), a_bits.max(b_bits)) {
+        (0, 32) => "i32",
+        (0, _) => "i64",
+        (1, 32) => "f32",
+        _ => "f64",
+    })
+}
+
+/// Failure modes of checked numeric arithmetic shared by all engines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArithError {
+    Overflow,
+    DivZero,
+}
+
+/// Promote a numeric pair to their common type. `None` if either side is
+/// not numeric.
+pub fn promote_numeric_pair(l: &Value, r: &Value) -> Option<(Value, Value)> {
+    let common = promoted_numeric_type_name(&l.type_name(), &r.type_name())?;
+    Some((l.convert_numeric(common)?, r.convert_numeric(common)?))
+}
+
+/// Checked arithmetic (`+ - * / %`) with numeric promotion. Integer
+/// overflow and division by zero are errors, never silent wrapping.
+/// `None` means the operands are not both numeric.
+pub fn numeric_arith(op: char, l: &Value, r: &Value) -> Option<Result<Value, ArithError>> {
+    let (l, r) = promote_numeric_pair(l, r)?;
+    macro_rules! checked {
+        ($a:expr, $b:expr) => {
+            match op {
+                '+' => $a.checked_add($b).ok_or(ArithError::Overflow),
+                '-' => $a.checked_sub($b).ok_or(ArithError::Overflow),
+                '*' => $a.checked_mul($b).ok_or(ArithError::Overflow),
+                '/' => {
+                    if $b == 0 {
+                        Err(ArithError::DivZero)
+                    } else {
+                        $a.checked_div($b).ok_or(ArithError::Overflow)
+                    }
+                }
+                '%' => {
+                    if $b == 0 {
+                        Err(ArithError::DivZero)
+                    } else {
+                        $a.checked_rem($b).ok_or(ArithError::Overflow)
+                    }
+                }
+                _ => return None,
+            }
+        };
+    }
+    let result = match (l, r) {
+        (Value::Int(a), Value::Int(b)) => checked!(a, b).map(Value::Int),
+        (Value::Int64(a), Value::Int64(b)) => checked!(a, b).map(Value::Int64),
+        (Value::Float32(a), Value::Float32(b)) => float_arith(op, a, b).map(Value::Float32),
+        (Value::Float(a), Value::Float(b)) => float_arith(op, a, b).map(Value::Float),
+        _ => return None,
+    };
+    Some(result)
+}
+
+fn float_arith<T>(op: char, a: T, b: T) -> Result<T, ArithError>
+where
+    T: Copy + PartialEq + From<i8>,
+    T: std::ops::Add<Output = T> + std::ops::Sub<Output = T> + std::ops::Mul<Output = T>,
+    T: std::ops::Div<Output = T> + std::ops::Rem<Output = T>,
+{
+    if (op == '/' || op == '%') && b == T::from(0) {
+        return Err(ArithError::DivZero);
+    }
+    Ok(match op {
+        '+' => a + b,
+        '-' => a - b,
+        '*' => a * b,
+        '/' => a / b,
+        '%' => a % b,
+        _ => unreachable!("unknown arithmetic op"),
+    })
+}
+
+/// Numeric comparison (`== != < <= > >=`) with promotion.
+pub fn numeric_cmp(op: &str, l: &Value, r: &Value) -> Option<bool> {
+    let (l, r) = promote_numeric_pair(l, r)?;
+    macro_rules! cmp {
+        ($a:expr, $b:expr) => {
+            match op {
+                "==" => $a == $b,
+                "!=" => $a != $b,
+                "<" => $a < $b,
+                "<=" => $a <= $b,
+                ">" => $a > $b,
+                ">=" => $a >= $b,
+                _ => return None,
+            }
+        };
+    }
+    Some(match (l, r) {
+        (Value::Int(a), Value::Int(b)) => cmp!(a, b),
+        (Value::Int64(a), Value::Int64(b)) => cmp!(a, b),
+        (Value::Float32(a), Value::Float32(b)) => cmp!(a, b),
+        (Value::Float(a), Value::Float(b)) => cmp!(a, b),
+        _ => return None,
+    })
 }
 
 impl fmt::Display for Value {
@@ -350,31 +549,45 @@ impl fmt::Display for Value {
 
 fn parse_map_type_str(s: &str) -> Option<(&str, &str)> {
     let inner = s.strip_prefix("Map<")?.strip_suffix('>')?;
-    let (k, v) = inner.split_once(',')?;
-    Some((k.trim(), v.trim()))
+    // Split at the first comma that is not inside nested '<...>'.
+    let mut depth = 0i32;
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' => depth -= 1,
+            ',' if depth == 0 => {
+                return Some((inner[..i].trim(), inner[i + 1..].trim()));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 pub fn is_known_type(name: &str) -> bool {
     if matches!(
         name,
-        "i32"
-            | "f64"
-            | "String"
-            | "Bool"
-            | "Unit"
-            | "List<i32>"
-            | "List<f64>"
-            | "List<String>"
-            | "List<Bool>"
-            | "Tensor<i32>"
-            | "Tensor<f32>"
-            | "Tensor<f64>"
+        "i32" | "i64" | "f32" | "f64" | "String" | "Bool" | "Unit"
     ) {
         return true;
     }
+    if let Some(elem) = name.strip_prefix("List<").and_then(|s| s.strip_suffix('>')) {
+        // List elements: scalars or nested lists (List<List<T>>).
+        return matches!(elem, "i32" | "i64" | "f32" | "f64" | "String" | "Bool")
+            || (elem.starts_with("List<") && is_known_type(elem));
+    }
     if let Some((k, v)) = parse_map_type_str(name) {
-        return matches!(k, "i32" | "String" | "Bool")
-            && matches!(v, "i32" | "f64" | "String" | "Bool");
+        return matches!(k, "i32" | "i64" | "String" | "Bool")
+            && is_known_type(v)
+            && v != "Unit"
+            && !v.starts_with("Map<")
+            && !v.starts_with("Tensor<");
+    }
+    if let Some(dtype) = name
+        .strip_prefix("Tensor<")
+        .and_then(|s| s.strip_suffix('>'))
+    {
+        return matches!(dtype, "i32" | "f32" | "f64");
     }
     false
 }
@@ -392,6 +605,7 @@ pub struct Binding {
 pub struct FunctionValue {
     pub name: String,
     pub params: Vec<Param>,
+    pub return_ty: Option<veyxon_syntax::TypeAnnotation>,
     pub body: Vec<Stmt>,
 }
 
@@ -430,32 +644,37 @@ impl Environment {
         declared_type: Option<String>,
         span: Span,
     ) -> Result<(), Diagnostic> {
-        if let Some(ty) = &declared_type {
+        let value = if let Some(ty) = &declared_type {
             if !is_known_type(ty) {
                 return Err(Diagnostic::error(
                     "R004",
                     &self.file,
                     span,
                     format!("Unknown type '{}'.", ty),
-                    "Supported types are: i32, f64, String, Bool, Unit, List<T>, Map<K, V>, Tensor<i32|f32|f64>.",
+                    "Supported types are: i32, i64, f32, f64, String, Bool, Unit, List<T>, Map<K, V>, Tensor<i32|f32|f64>.",
                 ));
             }
-            if !value.matches_type(ty) {
-                return Err(Diagnostic::error(
-                    "R003",
-                    &self.file,
-                    span,
-                    format!(
-                        "Type mismatch for '{}': expected '{}', got '{}' ({}).",
-                        name,
-                        ty,
-                        value.type_name(),
-                        value.display_text()
-                    ),
-                    format!("Provide a value of type '{}'.", ty),
-                ));
+            match value.coerce_to_type_name(ty) {
+                Some(v) => v,
+                None => {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        &self.file,
+                        span,
+                        format!(
+                            "Type mismatch for '{}': expected '{}', got '{}' ({}).",
+                            name,
+                            ty,
+                            value.type_name(),
+                            value.display_text()
+                        ),
+                        format!("Provide a value of type '{}'.", ty),
+                    ));
+                }
             }
-        }
+        } else {
+            value
+        };
 
         let tracked_type = declared_type.or_else(|| match &value {
             Value::List(rc) if !rc.borrow().is_empty() => Some(value.type_name()),
@@ -503,12 +722,12 @@ impl Environment {
                     .declared_type
                     .clone()
                     .unwrap_or_else(|| binding.value.type_name());
-                let compatible = match expected.as_str() {
-                    "List" => matches!(value, Value::List(_)),
-                    "Map" => matches!(value, Value::Map(_)),
-                    _ => value.matches_type(&expected),
+                let coerced = match expected.as_str() {
+                    "List" => matches!(value, Value::List(_)).then(|| value.clone()),
+                    "Map" => matches!(value, Value::Map(_)).then(|| value.clone()),
+                    _ => value.coerce_to_type_name(&expected),
                 };
-                if !compatible {
+                let Some(value) = coerced else {
                     return Err(Diagnostic::error(
                         "R003",
                         &self.file,
@@ -522,7 +741,7 @@ impl Environment {
                         ),
                         format!("Assign a value of type '{}' to '{}'.", expected, name),
                     ));
-                }
+                };
                 if binding.declared_type.is_none() {
                     let inferred = value.type_name();
                     if (matches!(value, Value::List(_) | Value::Map(_))
@@ -590,13 +809,12 @@ impl Environment {
                         format!("Declare it as mutable using: var {} = ...", name),
                     ));
                 }
-                let expected_elem: Option<&str> = match binding.declared_type.as_deref() {
-                    Some("List<i32>") => Some("i32"),
-                    Some("List<f64>") => Some("f64"),
-                    Some("List<String>") => Some("String"),
-                    Some("List<Bool>") => Some("Bool"),
-                    _ => None,
-                };
+                let expected_elem: Option<String> = binding
+                    .declared_type
+                    .as_deref()
+                    .and_then(|ty| ty.strip_prefix("List<"))
+                    .and_then(|s| s.strip_suffix('>'))
+                    .map(str::to_string);
                 let Value::List(ref rc) = binding.value else {
                     return Err(Diagnostic::error(
                         "R003",
@@ -639,10 +857,9 @@ impl Environment {
                         },
                     ));
                 }
-                let elem_type = expected_elem
-                    .map(str::to_string)
-                    .unwrap_or_else(|| items[idx].type_name());
-                if !new_val.matches_type(&elem_type) {
+                let elem_type = expected_elem.unwrap_or_else(|| items[idx].type_name());
+                let coerced = new_val.coerce_to_type_name(&elem_type);
+                let Some(new_val) = coerced else {
                     return Err(Diagnostic::error(
                         "R003",
                         &self.file,
@@ -655,7 +872,7 @@ impl Environment {
                         ),
                         format!("Assign a value of type '{}'.", elem_type),
                     ));
-                }
+                };
                 items[idx] = new_val;
                 return Ok(());
             }
