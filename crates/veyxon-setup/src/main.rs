@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 static EMBEDDED_MSI: &[u8] = include_bytes!(env!("VEYXON_EMBEDDED_MSI"));
-const IS_STUB: &str = env!("VEYXON_IS_STUB");
+pub(crate) const IS_STUB: &str = env!("VEYXON_IS_STUB");
 pub(crate) const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
 const VSIX_FILENAME: &str = "veyxon-extension-1.0.0.vsix";
 const LEGACY_ARP_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON";

@@ -1,21 +1,43 @@
 //! Graphical installer (egui/eframe), 5-step flow per VEYXON_INSTALLER_GUI_SPEC.md.
 //!
+//! Design follows established language installers: Python's single clear
+//! primary action and plain type hierarchy, VS Code / Inno Setup's
+//! right-aligned Back / Next / Cancel footer, one job per screen.
+//!
+//! Threading rule: the UI thread never blocks. Editor discovery and the
+//! install itself run on worker threads and report back over channels;
+//! the window stays responsive (spinner + animated progress) throughout.
+//!
 //! Privacy (DPDP): this installer collects no personal data, sends no
 //! telemetry, and makes no network calls. Everything happens on this PC.
 
 use crate::editors::{discover_editors, DetectedEditor};
-use crate::{default_install_dir, execute_install, InstallSummary, SetupOptions, VERSION_STR};
+use crate::{
+    default_install_dir, execute_install, InstallSummary, SetupOptions, IS_STUB, VERSION_STR,
+};
 use eframe::egui;
 use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
 
-const NAVY: egui::Color32 = egui::Color32::from_rgb(0x0B, 0x12, 0x26);
-const PANEL: egui::Color32 = egui::Color32::from_rgb(0x11, 0x1B, 0x38);
+// ---- Design tokens -------------------------------------------------------
+const BG: egui::Color32 = egui::Color32::from_rgb(0x0B, 0x12, 0x26);
+const RAIL: egui::Color32 = egui::Color32::from_rgb(0x0E, 0x17, 0x30);
+const CARD: egui::Color32 = egui::Color32::from_rgb(0x13, 0x1E, 0x3D);
+const CARD_HOVER: egui::Color32 = egui::Color32::from_rgb(0x18, 0x26, 0x4C);
+const BORDER: egui::Color32 = egui::Color32::from_rgb(0x2A, 0x3A, 0x5F);
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(0x7C, 0x3A, 0xED);
+const TEXT: egui::Color32 = egui::Color32::from_rgb(0xF1, 0xF5, 0xF9);
 const MUTED: egui::Color32 = egui::Color32::from_rgb(0x94, 0xA3, 0xB8);
-const LOGO_SVG: &[u8] = include_bytes!("../../../assets/brand/veyxon-logo.svg");
+const ERROR: egui::Color32 = egui::Color32::from_rgb(0xF8, 0x71, 0x71);
+const WARN: egui::Color32 = egui::Color32::from_rgb(0xFB, 0xBF, 0x24);
+const SUCCESS: egui::Color32 = egui::Color32::from_rgb(0x34, 0xD3, 0x99);
+
+const MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/veyxon-mark.svg");
 const STEPS: [&str; 5] = ["Welcome", "Options", "Editors", "Install", "Finish"];
+const BTN: egui::Vec2 = egui::vec2(118.0, 36.0);
 
 enum Msg {
+    Editors(Vec<DetectedEditor>),
     Progress(f32, String),
     Done(Result<InstallSummary, String>),
 }
@@ -24,7 +46,8 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("VEYXON Setup")
-            .with_inner_size([880.0, 560.0])
+            .with_inner_size([820.0, 540.0])
+            .with_min_inner_size([820.0, 540.0])
             .with_resizable(false),
         ..Default::default()
     };
@@ -33,6 +56,7 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
         options,
         Box::new(move |cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
+            apply_style(&cc.egui_ctx);
             Ok(Box::new(App::new(opts)))
         }),
     )
@@ -40,20 +64,56 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
     Ok(0)
 }
 
+/// Style is applied once at startup, never rebuilt per frame.
+fn apply_style(ctx: &egui::Context) {
+    let mut style = (*ctx.style()).clone();
+    style.visuals.dark_mode = true;
+    style.visuals.panel_fill = BG;
+    style.visuals.window_fill = BG;
+    style.visuals.override_text_color = Some(TEXT);
+    style.visuals.selection.bg_fill = ACCENT;
+    style.visuals.hyperlink_color = egui::Color32::from_rgb(0x60, 0xA5, 0xFA);
+    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+    style.spacing.button_padding = egui::vec2(14.0, 7.0);
+    for state in [
+        &mut style.visuals.widgets.inactive,
+        &mut style.visuals.widgets.hovered,
+        &mut style.visuals.widgets.active,
+        &mut style.visuals.widgets.open,
+    ] {
+        state.corner_radius = egui::CornerRadius::same(7);
+    }
+    style.visuals.widgets.inactive.weak_bg_fill = CARD;
+    style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, BORDER);
+    style.visuals.widgets.hovered.weak_bg_fill = CARD_HOVER;
+    style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, ACCENT);
+    style.visuals.widgets.active.weak_bg_fill = CARD_HOVER;
+    ctx.set_style(style);
+}
+
 struct App {
     opts: SetupOptions,
     step: usize,
     editors: Vec<DetectedEditor>,
     editor_checked: Vec<bool>,
-    editors_loaded: bool,
+    editors_state: EditorsState,
     progress: f32,
+    shown_progress: f32,
     status: String,
     log: Vec<String>,
     show_log: bool,
     rx: Option<Receiver<Msg>>,
+    installing_since: Option<Instant>,
     summary: Option<InstallSummary>,
     error: Option<String>,
     confirm_cancel: bool,
+}
+
+#[derive(PartialEq)]
+enum EditorsState {
+    NotLoaded,
+    Loading,
+    Loaded,
 }
 
 impl App {
@@ -63,22 +123,57 @@ impl App {
             step: 0,
             editors: Vec::new(),
             editor_checked: Vec::new(),
-            editors_loaded: false,
+            editors_state: EditorsState::NotLoaded,
             progress: 0.0,
+            shown_progress: 0.0,
             status: String::new(),
             log: Vec::new(),
             show_log: false,
             rx: None,
+            installing_since: None,
             summary: None,
             error: None,
             confirm_cancel: false,
         }
     }
 
+    fn busy(&self) -> bool {
+        self.rx.is_some()
+    }
+
+    /// Editor discovery runs editor CLIs, which can take seconds.
+    /// It must never run on the UI thread (that froze the window).
+    fn load_editors_async(&mut self) {
+        if self.editors_state != EditorsState::NotLoaded {
+            return;
+        }
+        self.editors_state = EditorsState::Loading;
+        let (tx, rx) = channel();
+        self.rx = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(Msg::Editors(discover_editors()));
+        });
+    }
+
     fn start_install(&mut self) {
         self.step = 3;
         self.progress = 0.0;
+        self.shown_progress = 0.0;
         self.error = None;
+        self.log.clear();
+        // Preview/stub builds have no embedded MSI: say so instantly and
+        // in plain language instead of spinning into a technical error.
+        if IS_STUB == "1" {
+            self.status = String::new();
+            self.error = Some(
+                "This is a preview build of the installer, so it cannot install \
+                 VEYXON yet. The release setup will install normally."
+                    .to_string(),
+            );
+            return;
+        }
+        self.status = "Preparing...".to_string();
+        self.installing_since = Some(Instant::now());
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let opts = SetupOptions {
@@ -108,11 +203,20 @@ impl App {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
+        if self.busy() {
+            // Keep the spinner/progress animating without a busy loop.
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
         let Some(rx) = &self.rx else { return };
-        ctx.request_repaint();
         let msgs: Vec<Msg> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
         for msg in msgs {
             match msg {
+                Msg::Editors(found) => {
+                    self.editor_checked = vec![true; found.len()];
+                    self.editors = found;
+                    self.editors_state = EditorsState::Loaded;
+                    self.rx = None;
+                }
                 Msg::Progress(f, text) => {
                     self.progress = f;
                     self.status = text.clone();
@@ -121,61 +225,67 @@ impl App {
                 Msg::Done(Ok(summary)) => {
                     self.summary = Some(summary);
                     self.rx = None;
+                    self.installing_since = None;
                     self.step = 4;
                 }
                 Msg::Done(Err(e)) => {
-                    self.error = Some(e);
+                    self.log.push(e.clone());
+                    self.error = Some(friendly_error(&e));
                     self.rx = None;
+                    self.installing_since = None;
                 }
             }
         }
     }
 }
 
+/// Plain-language error for the user; the raw text stays in Details log.
+fn friendly_error(raw: &str) -> String {
+    if raw.contains("exit code 1602") {
+        "Installation was cancelled. Nothing was changed.".to_string()
+    } else if raw.contains("exit code 1618") {
+        "Another installation is already running. Wait for it to finish, then try again."
+            .to_string()
+    } else if raw.contains("exit code 1603") {
+        "Windows could not complete the installation. Try again, or choose \
+         \"Just for me\" which needs no administrator permission."
+            .to_string()
+    } else if raw.contains("msiexec") {
+        "Windows Installer could not be started. Restart the PC and try again.".to_string()
+    } else {
+        "Installation could not be completed. Open Details below for the reason, then try again."
+            .to_string()
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll(ctx);
-        let mut style = (*ctx.style()).clone();
-        style.visuals.dark_mode = true;
-        style.visuals.panel_fill = NAVY;
-        style.visuals.window_fill = NAVY;
-        style.visuals.override_text_color = Some(egui::Color32::WHITE);
-        style.visuals.selection.bg_fill = ACCENT;
-        ctx.set_style(style);
+        // Smooth progress so the bar glides instead of jumping/freezing.
+        if (self.shown_progress - self.progress).abs() > 0.001 {
+            self.shown_progress += (self.progress - self.shown_progress) * 0.12;
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
 
         egui::SidePanel::left("rail")
-            .exact_width(200.0)
-            .frame(egui::Frame::new().fill(PANEL).inner_margin(20.0))
-            .show(ctx, |ui| {
-                ui.add(
-                    egui::Image::from_bytes("bytes://veyxon-logo.svg", LOGO_SVG).max_width(160.0),
-                );
-                ui.add_space(28.0);
-                for (i, name) in STEPS.iter().enumerate() {
-                    let (mark, color) = if i < self.step {
-                        ("✓", ACCENT)
-                    } else if i == self.step {
-                        ("●", egui::Color32::WHITE)
-                    } else {
-                        ("○", MUTED)
-                    };
-                    ui.horizontal(|ui| {
-                        ui.colored_label(color, mark);
-                        ui.colored_label(color, *name);
-                    });
-                    ui.add_space(10.0);
-                }
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.colored_label(MUTED, "Created by Piyush Verma");
-                });
-            });
+            .exact_width(196.0)
+            .frame(egui::Frame::new().fill(RAIL).inner_margin(22.0))
+            .show(ctx, |ui| self.rail(ui));
 
         egui::TopBottomPanel::bottom("nav")
-            .frame(egui::Frame::new().fill(PANEL).inner_margin(14.0))
+            .frame(
+                egui::Frame::new()
+                    .fill(RAIL)
+                    .inner_margin(egui::Margin::symmetric(22, 14)),
+            )
             .show(ctx, |ui| self.nav_bar(ui, ctx));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(NAVY).inner_margin(32.0))
+            .frame(
+                egui::Frame::new()
+                    .fill(BG)
+                    .inner_margin(egui::Margin::symmetric(40, 34)),
+            )
             .show(ctx, |ui| match self.step {
                 0 => self.welcome(ui),
                 1 => self.options(ui),
@@ -191,11 +301,18 @@ impl eframe::App for App {
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
                     ui.label("VEYXON will not be installed. Nothing has been changed yet.");
+                    ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Yes, cancel").clicked() {
+                        if ui
+                            .add_sized(BTN, egui::Button::new("Yes, cancel"))
+                            .clicked()
+                        {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                         }
-                        if ui.button("Keep installing").clicked() {
+                        if ui
+                            .add_sized(BTN, egui::Button::new("Keep installing"))
+                            .clicked()
+                        {
                             self.confirm_cancel = false;
                         }
                     });
@@ -205,71 +322,158 @@ impl eframe::App for App {
 }
 
 impl App {
+    fn rail(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
+                    .fit_to_exact_size(egui::vec2(40.0, 40.0)),
+            );
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new("VEYXON")
+                        .size(16.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.label(egui::RichText::new("Setup").size(12.0).color(MUTED));
+            });
+        });
+        ui.add_space(36.0);
+        for (i, name) in STEPS.iter().enumerate() {
+            let (glyph, color) = if i < self.step {
+                ("✓", SUCCESS)
+            } else if i == self.step {
+                ("●", TEXT)
+            } else {
+                ("○", MUTED)
+            };
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(glyph).size(13.0).color(color));
+                ui.label(egui::RichText::new(*name).size(14.0).color(color).strong());
+            });
+            ui.add_space(14.0);
+        }
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+            ui.label(
+                egui::RichText::new("Created by Piyush Verma")
+                    .size(11.5)
+                    .color(MUTED),
+            );
+        });
+    }
+
+    /// Footer like VS Code / Inno Setup: Back, primary, Cancel grouped right.
     fn nav_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            if self.step > 0 && self.step < 3 && ui.button("Back").clicked() {
-                self.step -= 1;
-            }
-            if self.step < 3 && ui.button("Cancel").clicked() {
-                self.confirm_cancel = true;
-            }
+            ui.label(
+                egui::RichText::new(format!("Step {} of {}", self.step + 1, STEPS.len()))
+                    .size(12.0)
+                    .color(MUTED),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = match self.step {
-                    0 => "Get Started",
-                    1 => "Continue",
-                    2 => "Install",
-                    4 => "Finish",
-                    _ => "",
-                };
-                if self.step == 3 {
-                    ui.add_enabled(false, egui::Button::new("Installing..."));
-                } else if ui
-                    .add(
-                        egui::Button::new(label)
-                            .fill(ACCENT)
-                            .min_size(egui::vec2(140.0, 38.0)),
-                    )
+                // Cancel (rightmost, as in Inno Setup)
+                let can_cancel = self.step < 3 || (self.step == 3 && self.error.is_some());
+                if ui
+                    .add_enabled(can_cancel, egui::Button::new("Cancel").min_size(BTN))
                     .clicked()
                 {
+                    if self.error.is_some() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    } else {
+                        self.confirm_cancel = true;
+                    }
+                }
+                // Primary action
+                let (label, enabled) = match self.step {
+                    0 => ("Get Started", true),
+                    1 => ("Continue", true),
+                    2 => ("Install", self.editors_state == EditorsState::Loaded),
+                    3 if self.error.is_some() => ("Retry", true),
+                    3 => ("Installing...", false),
+                    _ => ("Finish", true),
+                };
+                let primary =
+                    egui::Button::new(egui::RichText::new(label).size(14.5).strong().color(TEXT))
+                        .fill(ACCENT)
+                        .min_size(BTN);
+                let resp = ui.add_enabled(enabled, primary);
+                if resp.hovered() && enabled {
+                    // egui has no fill-on-hover for Button; cursor feedback instead.
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+                if resp.clicked() {
                     match self.step {
                         0 => self.step = 1,
                         1 => {
-                            if !self.editors_loaded {
-                                self.editors = discover_editors();
-                                self.editor_checked = vec![true; self.editors.len()];
-                                self.editors_loaded = true;
-                            }
+                            self.load_editors_async();
                             self.step = 2;
                         }
                         2 => self.start_install(),
+                        3 => self.start_install(),
                         _ => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                     }
+                }
+                // Back
+                let can_back =
+                    (self.step == 1 || self.step == 2) || (self.step == 3 && self.error.is_some());
+                if ui
+                    .add_enabled(can_back, egui::Button::new("Back").min_size(BTN))
+                    .clicked()
+                {
+                    self.error = None;
+                    self.step -= 1;
                 }
             });
         });
     }
 
+    fn title(&self, ui: &mut egui::Ui, text: &str) {
+        ui.label(egui::RichText::new(text).size(24.0).strong().color(TEXT));
+        ui.add_space(6.0);
+    }
+
     fn welcome(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(30.0);
-        ui.add(egui::Image::from_bytes("bytes://veyxon-logo.svg", LOGO_SVG).max_width(340.0));
         ui.add_space(18.0);
-        ui.heading(format!("VEYXON {VERSION_STR}"));
-        ui.label("The easy, fast, strong and secure programming language.");
-        ui.colored_label(MUTED, "Created by Piyush Verma");
-        ui.add_space(24.0);
-        ui.colored_label(
-            MUTED,
-            "Privacy: this installer collects no personal data, sends no \
-             telemetry, and makes no network calls. Everything happens on \
-             this PC, fully offline.",
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
+                    .fit_to_exact_size(egui::vec2(72.0, 72.0)),
+            );
+            ui.add_space(8.0);
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("VEYXON {VERSION_STR}"))
+                        .size(28.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.label(
+                    egui::RichText::new("The easy, fast, strong and secure programming language.")
+                        .size(14.5)
+                        .color(MUTED),
+                );
+                ui.label(
+                    egui::RichText::new("Created by Piyush Verma")
+                        .size(13.0)
+                        .color(MUTED),
+                );
+            });
+        });
+        ui.add_space(34.0);
+        info_card(
+            ui,
+            "Private by design",
+            "This installer collects no personal data, sends no telemetry, and \
+             makes no network calls. Everything happens on this PC, fully offline.",
         );
-        ui.add_space(8.0);
-        ui.colored_label(
-            MUTED,
-            "Note: the installer is currently unsigned, so Windows \
-             SmartScreen may show a warning. Code-signing is planned for a \
-             future release.",
+        ui.add_space(12.0);
+        info_card(
+            ui,
+            "Before you start",
+            "The installer is currently unsigned, so Windows SmartScreen may \
+             show a warning. Code-signing is planned for a future release.",
         );
+        ui.add_space(16.0);
         ui.hyperlink_to(
             "Release notes",
             "https://github.com/piyushverma70/VEYXON_Language/releases",
@@ -277,47 +481,55 @@ impl App {
     }
 
     fn options(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Install options");
-        ui.add_space(14.0);
-        let card = |ui: &mut egui::Ui, selected: bool, title: &str, desc: &str| -> bool {
-            let frame = egui::Frame::new()
-                .fill(PANEL)
-                .stroke(egui::Stroke::new(
-                    if selected { 2.0_f32 } else { 1.0_f32 },
-                    if selected { ACCENT } else { MUTED },
-                ))
-                .corner_radius(10.0)
-                .inner_margin(16.0);
-            let resp = frame
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(egui::RichText::new(title).size(16.0).strong());
-                    ui.colored_label(MUTED, desc);
-                })
-                .response;
-            resp.interact(egui::Sense::click()).clicked()
-        };
-        if card(
+        self.title(ui, "Install options");
+        ui.label(
+            egui::RichText::new("Choose who VEYXON is installed for.")
+                .size(14.0)
+                .color(MUTED),
+        );
+        ui.add_space(18.0);
+        if option_card(
             ui,
             !self.opts.per_machine,
-            "Just for me  (Recommended)",
+            "Just for me",
+            "Recommended",
             "Installs for your user account only. No administrator permission needed.",
         ) {
             self.opts.per_machine = false;
         }
         ui.add_space(10.0);
-        if card(
+        if option_card(
             ui,
             self.opts.per_machine,
             "For everyone",
+            "",
             "Installs in Program Files for all users. Administrator permission required.",
         ) {
             self.opts.per_machine = true;
         }
+        ui.add_space(20.0);
+        ui.label(
+            egui::RichText::new("Install location")
+                .size(13.0)
+                .strong()
+                .color(TEXT),
+        );
+        ui.add_space(4.0);
+        egui::Frame::new()
+            .fill(CARD)
+            .stroke(egui::Stroke::new(1.0_f32, BORDER))
+            .corner_radius(7.0)
+            .inner_margin(egui::Margin::symmetric(12, 9))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    egui::RichText::new(default_install_dir(&self.opts).display().to_string())
+                        .monospace()
+                        .size(12.5)
+                        .color(MUTED),
+                );
+            });
         ui.add_space(16.0);
-        ui.label("Install location:");
-        ui.monospace(default_install_dir(&self.opts).display().to_string());
-        ui.add_space(12.0);
         ui.checkbox(
             &mut self.opts.add_to_path,
             "Add VEYXON to PATH (so `veyxon` works in any terminal)",
@@ -329,128 +541,322 @@ impl App {
     }
 
     fn editors_step(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Editor extension");
-        ui.add_space(10.0);
-        if self.editors.is_empty() {
-            ui.label(
-                "No supported editor found. You can install the extension \
-                 later from the editors folder inside the install location.",
-            );
-            return;
-        }
-        ui.label("Install the VEYXON extension into:");
-        ui.add_space(8.0);
-        for (i, editor) in self.editors.iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.checkbox(&mut self.editor_checked[i], "");
-                ui.vertical(|ui| {
-                    ui.label(format!(
-                        "{}  ({})",
-                        editor.display_name, editor.version_line
-                    ));
-                    ui.colored_label(MUTED, editor.cli_path.display().to_string());
+        self.title(ui, "Editor extension");
+        match self.editors_state {
+            EditorsState::Loading | EditorsState::NotLoaded => {
+                ui.add_space(24.0);
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        egui::RichText::new("Looking for VS Code and Antigravity...")
+                            .size(14.0)
+                            .color(MUTED),
+                    );
                 });
-            });
-            ui.add_space(6.0);
+            }
+            EditorsState::Loaded if self.editors.is_empty() => {
+                ui.label(
+                    egui::RichText::new(
+                        "No supported editor was found on this PC. That is fine — \
+                         VEYXON works from any terminal, and you can install the \
+                         extension later from the editors folder in the install location.",
+                    )
+                    .size(14.0)
+                    .color(MUTED),
+                );
+            }
+            EditorsState::Loaded => {
+                ui.label(
+                    egui::RichText::new("Install the VEYXON extension into:")
+                        .size(14.0)
+                        .color(MUTED),
+                );
+                ui.add_space(14.0);
+                for (i, editor) in self.editors.iter().enumerate() {
+                    egui::Frame::new()
+                        .fill(CARD)
+                        .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                        .corner_radius(9.0)
+                        .inner_margin(egui::Margin::symmetric(14, 11))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.checkbox(&mut self.editor_checked[i], "");
+                                ui.vertical(|ui| {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{}  {}",
+                                            editor.display_name, editor.version_line
+                                        ))
+                                        .size(14.5)
+                                        .strong()
+                                        .color(TEXT),
+                                    );
+                                    ui.label(
+                                        egui::RichText::new(editor.cli_path.display().to_string())
+                                            .size(11.5)
+                                            .color(MUTED),
+                                    );
+                                });
+                            });
+                        });
+                    ui.add_space(8.0);
+                }
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Select all").clicked() {
+                        self.editor_checked.iter_mut().for_each(|c| *c = true);
+                    }
+                    if ui.button("Select none").clicked() {
+                        self.editor_checked.iter_mut().for_each(|c| *c = false);
+                    }
+                });
+                ui.add_space(14.0);
+                ui.label(
+                    egui::RichText::new("Your editor settings and icon theme will not be changed.")
+                        .size(12.5)
+                        .color(MUTED),
+                );
+            }
         }
-        ui.horizontal(|ui| {
-            if ui.button("Select all").clicked() {
-                self.editor_checked.iter_mut().for_each(|c| *c = true);
-            }
-            if ui.button("Select none").clicked() {
-                self.editor_checked.iter_mut().for_each(|c| *c = false);
-            }
-        });
-        ui.add_space(10.0);
-        ui.colored_label(
-            MUTED,
-            "Your editor settings and icon theme will not be changed.",
-        );
     }
 
     fn installing(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Installing VEYXON");
-        ui.add_space(20.0);
-        if let Some(err) = &self.error {
-            ui.colored_label(
-                egui::Color32::from_rgb(0xF8, 0x71, 0x71),
-                "Installation could not be completed.",
-            );
-            ui.label(err.clone());
-            ui.add_space(12.0);
-            if ui.button("Retry").clicked() {
-                self.start_install();
-            }
+        self.title(ui, "Installing VEYXON");
+        ui.add_space(14.0);
+        if let Some(err) = self.error.clone() {
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgb(0x2A, 0x14, 0x1C))
+                .stroke(egui::Stroke::new(1.0_f32, ERROR))
+                .corner_radius(9.0)
+                .inner_margin(16.0)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        egui::RichText::new("Installation could not be completed")
+                            .size(15.5)
+                            .strong()
+                            .color(ERROR),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(err).size(13.5).color(TEXT));
+                });
         } else {
             ui.add(
-                egui::ProgressBar::new(self.progress)
+                egui::ProgressBar::new(self.shown_progress.clamp(0.0, 1.0))
                     .show_percentage()
                     .fill(ACCENT)
-                    .desired_height(18.0),
+                    .desired_height(20.0)
+                    .animate(true),
             );
-            ui.add_space(10.0);
-            ui.label(&self.status);
+            ui.add_space(14.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(egui::RichText::new(&self.status).size(14.0).color(TEXT));
+                if let Some(since) = self.installing_since {
+                    ui.label(
+                        egui::RichText::new(format!("({}s)", since.elapsed().as_secs()))
+                            .size(12.0)
+                            .color(MUTED),
+                    );
+                }
+            });
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new("Please wait — this usually takes under a minute.")
+                    .size(12.5)
+                    .color(MUTED),
+            );
         }
-        ui.add_space(16.0);
-        ui.checkbox(&mut self.show_log, "Details");
-        if self.show_log {
-            egui::ScrollArea::vertical()
-                .max_height(160.0)
-                .show(ui, |ui| {
-                    for line in &self.log {
-                        ui.monospace(line);
-                    }
-                });
-            if ui.button("Copy log").clicked() {
-                ui.ctx().copy_text(self.log.join("\n"));
+        if !self.log.is_empty() {
+            ui.add_space(20.0);
+            ui.checkbox(&mut self.show_log, "Details");
+            if self.show_log {
+                egui::Frame::new()
+                    .fill(CARD)
+                    .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                    .corner_radius(7.0)
+                    .inner_margin(10.0)
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .max_height(130.0)
+                            .show(ui, |ui| {
+                                for line in &self.log {
+                                    ui.label(
+                                        egui::RichText::new(line)
+                                            .monospace()
+                                            .size(11.5)
+                                            .color(MUTED),
+                                    );
+                                }
+                            });
+                    });
+                if ui.button("Copy log").clicked() {
+                    ui.ctx().copy_text(self.log.join("\n"));
+                }
             }
         }
     }
 
     fn finish(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(16.0);
-        ui.colored_label(ACCENT, egui::RichText::new("✓").size(40.0));
-        ui.heading(format!("VEYXON {VERSION_STR} is ready"));
-        ui.colored_label(MUTED, "Created by Piyush Verma");
-        ui.add_space(16.0);
-        if let Some(summary) = &self.summary {
-            ui.label(format!("Installed to: {}", summary.target_dir.display()));
-            ui.label(if self.opts.per_machine {
-                "Scope: For everyone"
-            } else {
-                "Scope: Just for me"
-            });
-            ui.label(if self.opts.add_to_path {
-                "PATH: added"
-            } else {
-                "PATH: not added"
-            });
-            for outcome in &summary.editor_outcomes {
-                if outcome.success {
-                    ui.label(format!("✓ Extension installed in {}", outcome.display_name));
-                } else {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(0xFB, 0xBF, 0x24),
-                        format!(
-                            "⚠ Extension failed in {} — you can install it later from the editors folder.",
-                            outcome.display_name
-                        ),
-                    );
-                }
-            }
-        }
-        ui.add_space(18.0);
-        ui.label("Try it now — open a new terminal and run:");
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.monospace("veyxon --version");
-            if ui.button("Copy").clicked() {
+            ui.label(egui::RichText::new("✓").size(34.0).strong().color(SUCCESS));
+            ui.vertical(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("VEYXON {VERSION_STR} is ready"))
+                        .size(24.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.label(
+                    egui::RichText::new("Created by Piyush Verma")
+                        .size(13.0)
+                        .color(MUTED),
+                );
+            });
+        });
+        ui.add_space(24.0);
+        if let Some(summary) = &self.summary {
+            let rows: Vec<(String, egui::Color32)> = {
+                let mut v = vec![
+                    (
+                        format!("Installed to  {}", summary.target_dir.display()),
+                        TEXT,
+                    ),
+                    (
+                        if self.opts.per_machine {
+                            "Scope  For everyone".into()
+                        } else {
+                            "Scope  Just for me".into()
+                        },
+                        TEXT,
+                    ),
+                    (
+                        if self.opts.add_to_path {
+                            "PATH  Added — `veyxon` works in any new terminal".into()
+                        } else {
+                            "PATH  Not added".into()
+                        },
+                        TEXT,
+                    ),
+                ];
+                for outcome in &summary.editor_outcomes {
+                    if outcome.success {
+                        v.push((
+                            format!("✓  Extension installed in {}", outcome.display_name),
+                            SUCCESS,
+                        ));
+                    } else {
+                        v.push((
+                            format!(
+                                "⚠  Extension could not be installed in {} — install it later from the editors folder.",
+                                outcome.display_name
+                            ),
+                            WARN,
+                        ));
+                    }
+                }
+                v
+            };
+            egui::Frame::new()
+                .fill(CARD)
+                .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                .corner_radius(9.0)
+                .inner_margin(16.0)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    for (line, color) in rows {
+                        ui.label(egui::RichText::new(line).size(13.5).color(color));
+                        ui.add_space(5.0);
+                    }
+                });
+        }
+        ui.add_space(22.0);
+        ui.label(
+            egui::RichText::new("Try it now — open a new terminal and run:")
+                .size(14.0)
+                .color(TEXT),
+        );
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            egui::Frame::new()
+                .fill(CARD)
+                .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                .corner_radius(7.0)
+                .inner_margin(egui::Margin::symmetric(14, 9))
+                .show(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new("veyxon --version")
+                            .monospace()
+                            .size(14.0)
+                            .color(TEXT),
+                    );
+                });
+            if ui
+                .add_sized(egui::vec2(84.0, 36.0), egui::Button::new("Copy"))
+                .clicked()
+            {
                 ui.ctx().copy_text("veyxon --version".to_string());
             }
         });
-        ui.add_space(12.0);
+        ui.add_space(16.0);
         ui.hyperlink_to(
-            "Open Documentation",
+            "Open documentation",
             "https://github.com/piyushverma70/VEYXON_Language",
         );
     }
+}
+
+fn info_card(ui: &mut egui::Ui, heading: &str, body: &str) {
+    egui::Frame::new()
+        .fill(CARD)
+        .stroke(egui::Stroke::new(1.0_f32, BORDER))
+        .corner_radius(9.0)
+        .inner_margin(16.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(heading).size(14.0).strong().color(TEXT));
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(body).size(13.0).color(MUTED));
+        });
+}
+
+fn option_card(ui: &mut egui::Ui, selected: bool, title: &str, badge: &str, desc: &str) -> bool {
+    let frame = egui::Frame::new()
+        .fill(if selected { CARD_HOVER } else { CARD })
+        .stroke(egui::Stroke::new(
+            if selected { 2.0_f32 } else { 1.0_f32 },
+            if selected { ACCENT } else { BORDER },
+        ))
+        .corner_radius(10.0)
+        .inner_margin(egui::Margin::symmetric(18, 14));
+    let resp = frame
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(if selected { "◉" } else { "○" })
+                        .size(16.0)
+                        .color(if selected { ACCENT } else { MUTED }),
+                );
+                ui.label(egui::RichText::new(title).size(16.0).strong().color(TEXT));
+                if !badge.is_empty() {
+                    ui.label(
+                        egui::RichText::new(badge)
+                            .size(11.5)
+                            .strong()
+                            .color(SUCCESS),
+                    );
+                }
+            });
+            ui.add_space(3.0);
+            ui.label(egui::RichText::new(desc).size(13.0).color(MUTED));
+        })
+        .response;
+    let resp = resp.interact(egui::Sense::click());
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp.clicked()
 }
