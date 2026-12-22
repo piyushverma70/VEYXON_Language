@@ -47,6 +47,19 @@ fn d019_hash_comments_and_d015_show() {
 }
 
 #[test]
+fn block_comments_span_lines_and_nest() {
+    let out = run_both(
+        "#= first line\n   second line =#\nshow \"a\"\n#= outer #= inner =# still comment =#\nshow #= inline =# \"b\"\nshow \"c\"\n",
+    );
+    assert_eq!(out, vec!["a", "b", "c"]);
+    // Unclosed block comment is a clear lexer error on both paths.
+    let interp = run_source("conformance.vy", "#= never closed\nshow 1\n")
+        .expect_err("interpreter should reject unclosed block comment");
+    assert_eq!(interp[0].code, "L007");
+    assert!(parse("conformance.vy", "#= never closed\nshow 1\n").is_err());
+}
+
+#[test]
 fn d016_immutable_by_default_var_mutable() {
     let out = run_both("name = \"Piyush\"\nvar age = 22\nage = 23\nshow name\nshow age\n");
     assert_eq!(out, vec!["Piyush", "23"]);

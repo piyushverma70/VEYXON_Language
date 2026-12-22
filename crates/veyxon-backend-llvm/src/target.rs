@@ -354,7 +354,7 @@ pub fn detect_android_arm64_missing_prerequisites(api_level: u32) -> Vec<String>
 
     let Some(ndk_root) = find_android_ndk_root() else {
         missing.push(
-            "Android NDK r30+ was not found (checked ANDROID_NDK_HOME, ANDROID_NDK_ROOT, F:ANDROID_NDK_HOME or ANDROID_NDK_ROOT\\android-ndk-r30)"
+            "Android NDK r30+ was not found (checked ANDROID_NDK_HOME, ANDROID_NDK_ROOT)"
                 .to_string(),
         );
         return missing;

@@ -54,7 +54,7 @@ impl WasmToolchainPaths {
                 entry_file,
                 span,
                 format!("Failed to execute '{}': {}.", llc.display(), e),
-                "Verify LLVM 'llc' installation on F:PATH or PATH.",
+                "Run 'veyxon setup' — it will guide you step by step.",
             )]
         })?;
         let llc_text = String::from_utf8_lossy(&llc_out.stdout);
@@ -142,7 +142,7 @@ impl WasiToolchainPaths {
                 entry_file,
                 span,
                 "Required Rust compiler 'rustc' for WASI 0.2 component linking was not found.",
-                "Ensure 'rustc' is on PATH or F:PATH.",
+                "Run 'veyxon setup' — it will guide you step by step.",
             )]
         })?;
 
@@ -211,6 +211,6 @@ fn missing_wasm_tool(file: &str, span: Span, tool: &str) -> Vec<Diagnostic> {
             "Required WebAssembly toolchain component '{}' was not found.",
             tool
         ),
-        "Ensure LLVM WebAssembly tools (llvm-as, opt, llc, wasm-ld) are installed on PATH or F:PATH.",
+        "Run 'veyxon setup' — it will guide you step by step.",
     )]
 }

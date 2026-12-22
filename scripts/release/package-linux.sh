@@ -43,6 +43,19 @@ cp "${SCRIPT_DIR}/linux-uninstall.sh" "${PKG_ROOT}/uninstall.sh"
 chmod +x "${PKG_ROOT}/install.sh" "${PKG_ROOT}/uninstall.sh"
 cp -a "${REPO_ROOT}/examples" "${PKG_ROOT}/examples"
 
+# Optional bundled tools: when VEYXON_BUNDLE_TOOLS_DIR points at a folder
+# containing llvm/bin and/or mingw/bin, ship it as tools/ inside the install
+# folder so new users need no separate LLVM install and no PATH editing.
+# `veyxon doctor` and native builds look in <install>/tools first.
+if [[ -n "${VEYXON_BUNDLE_TOOLS_DIR:-}" ]]; then
+  if [[ ! -d "${VEYXON_BUNDLE_TOOLS_DIR}" ]]; then
+    echo "error: VEYXON_BUNDLE_TOOLS_DIR does not exist: ${VEYXON_BUNDLE_TOOLS_DIR}" >&2
+    exit 1
+  fi
+  cp -a "${VEYXON_BUNDLE_TOOLS_DIR}" "${PKG_ROOT}/tools"
+  echo "Bundled tools from ${VEYXON_BUNDLE_TOOLS_DIR} into tools/"
+fi
+
 for doc in README.md USER_GUIDE.md INSTALL.md RELEASE_NOTES.md CHANGELOG.md LANGUAGE_SPECIFICATION.md ARCHITECTURE.md NETWORK_RUNTIME_DESIGN.md; do
   if [[ -f "${REPO_ROOT}/${doc}" ]]; then
     cp "${REPO_ROOT}/${doc}" "${PKG_ROOT}/docs/${doc}"
@@ -82,6 +95,10 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   cp -a "${PKG_ROOT}/docs/." "${DEB_STAGE}/usr/share/doc/veyxon/"
   cp "${REPO_ROOT}/LICENSE-MIT" "${REPO_ROOT}/LICENSE-APACHE" "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" "${REPO_ROOT}/ASSET_PROVENANCE.md" "${DEB_STAGE}/usr/share/doc/veyxon/"
   cp -a "${PKG_ROOT}/third-party-notices" "${DEB_STAGE}/usr/share/doc/veyxon/third-party-notices"
+  if [[ -d "${PKG_ROOT}/tools" ]]; then
+    mkdir -p "${DEB_STAGE}/usr/lib/veyxon/tools"
+    cp -a "${PKG_ROOT}/tools/." "${DEB_STAGE}/usr/lib/veyxon/tools/"
+  fi
 
   # Debian policy requires tilde (~) for prerelease versions so 1.0.0~rc.2 < 1.0.0.
   DEB_VER="${RELEASE_VERSION/-rc./~rc.}"

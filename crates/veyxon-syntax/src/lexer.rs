@@ -57,11 +57,67 @@ impl Lexer {
                     self.push_newline(span);
                 }
                 '#' => {
-                    while let Some(c) = self.peek() {
-                        if c == '\n' || c == '\r' {
-                            break;
+                    if self.peek_next() == Some('=') {
+                        // Block comment: #= ... =# (may span lines, may nest).
+                        let start = (self.line, self.col);
+                        self.advance(); // '#'
+                        self.advance(); // '='
+                        let mut depth = 1usize;
+                        let mut saw_newline = false;
+                        while depth > 0 {
+                            match self.peek() {
+                                None => {
+                                    self.diagnostics.push(Diagnostic::error(
+                                        "L007",
+                                        self.file.clone(),
+                                        Span::new(start.0, start.1, 2),
+                                        "Unclosed block comment '#='.",
+                                        "Add a closing '=#' to end the comment.",
+                                    ));
+                                    break;
+                                }
+                                Some('#') if self.peek_next() == Some('=') => {
+                                    self.advance();
+                                    self.advance();
+                                    depth += 1;
+                                }
+                                Some('=') if self.peek_next() == Some('#') => {
+                                    self.advance();
+                                    self.advance();
+                                    depth -= 1;
+                                }
+                                Some('\n') => {
+                                    self.pos += 1;
+                                    self.line += 1;
+                                    self.col = 1;
+                                    saw_newline = true;
+                                }
+                                Some('\r') => {
+                                    self.advance();
+                                    if self.peek() == Some('\n') {
+                                        self.pos += 1;
+                                    }
+                                    self.line += 1;
+                                    self.col = 1;
+                                    saw_newline = true;
+                                }
+                                Some(_) => {
+                                    self.advance();
+                                }
+                            }
                         }
-                        self.advance();
+                        if saw_newline {
+                            // Keep statement separation across the comment.
+                            let span = Span::new(start.0, start.1, 2);
+                            self.push_newline(span);
+                        }
+                    } else {
+                        while let Some(c) = self.peek() {
+                            if c == '\n' || c == '\r' {
+                                break;
+                            }
+                            self.advance();
+                        }
                     }
                 }
                 '"' => self.lex_string(),

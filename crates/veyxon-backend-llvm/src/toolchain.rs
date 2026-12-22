@@ -84,7 +84,7 @@ impl ToolchainPaths {
                 entry_file,
                 span,
                 "llvm-as",
-                "Ensure LLVM tools are available in PATH, /usr/bin, or F:PATH.",
+                "Run 'veyxon setup' — it will guide you step by step. Nothing is downloaded without your consent.",
             )]
         })?;
 
@@ -98,7 +98,7 @@ impl ToolchainPaths {
                 entry_file,
                 span,
                 "opt",
-                "Ensure LLVM tools are available in PATH, /usr/bin, or F:PATH.",
+                "Run 'veyxon setup' — it will guide you step by step. Nothing is downloaded without your consent.",
             )]
         })?;
 
@@ -112,7 +112,7 @@ impl ToolchainPaths {
                 entry_file,
                 span,
                 "llc",
-                "Ensure LLVM tools are available in PATH, /usr/bin, or F:PATH.",
+                "Run 'veyxon setup' — it will guide you step by step. Nothing is downloaded without your consent.",
             )]
         })?;
 
@@ -123,7 +123,7 @@ impl ToolchainPaths {
                     entry_file,
                     span,
                     target.linker_name(),
-                    "Install Android NDK r30+ under F:ANDROID_NDK_HOME or ANDROID_NDK_ROOT or set ANDROID_NDK_HOME.",
+                    "Run 'veyxon setup android' — it will guide you step by step.",
                 )]
             })?;
             let ndk_bin = ndk_root
@@ -171,7 +171,7 @@ impl ToolchainPaths {
                     entry_file,
                     span,
                     target.linker_name(),
-                    "Ensure a compatible C compiler/linker driver is installed in PATH.",
+                    "Run 'veyxon setup' — it will guide you step by step. Nothing is downloaded without your consent.",
                 )]
             })?
         };
@@ -231,11 +231,48 @@ fn missing_tool_diag(file: &str, span: Span, tool: &str, hint: &str) -> Diagnost
     )
 }
 
+/// Directories inside the VEYXON install folder where bundled tools live.
+///
+/// The installer can ship tools under `<install>/tools/` so a new user does
+/// not need to install LLVM/MinGW separately or edit PATH. The `veyxon`
+/// binary usually sits in `<install>/bin/`, so both `<exe_dir>/tools` and
+/// `<exe_dir>/../tools` are checked, including common sub-layouts.
+pub fn bundled_tool_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(exe) = env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            for base in [exe_dir.join("tools"), exe_dir.join("..").join("tools")] {
+                for sub in ["", "bin", "llvm/bin", "mingw/bin", "llvm", "mingw"] {
+                    let dir = if sub.is_empty() {
+                        base.clone()
+                    } else {
+                        base.join(sub)
+                    };
+                    if !dirs.contains(&dir) {
+                        dirs.push(dir);
+                    }
+                }
+            }
+        }
+    }
+    dirs
+}
+
 pub fn find_tool(
     names: &[&str],
     env_dir: Option<&std::ffi::OsStr>,
     fallbacks: &[&Path],
 ) -> Option<PathBuf> {
+    // Bundled tools first: if the installer shipped them, use them and the
+    // user never has to install anything or touch PATH.
+    for dir in bundled_tool_dirs() {
+        for n in names {
+            let p = dir.join(n);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
     if let Some(dir) = env_dir {
         for n in names {
             let p = Path::new(dir).join(n);

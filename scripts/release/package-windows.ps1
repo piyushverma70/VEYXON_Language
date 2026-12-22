@@ -77,6 +77,19 @@ try {
         Copy-Item -Force (Join-Path $PSScriptRoot 'windows-uninstall.ps1') (Join-Path $stage 'uninstall.ps1')
         Copy-Item -Recurse -Force (Join-Path $repoRoot 'examples') (Join-Path $stage 'examples')
 
+        # Optional bundled tools: when VEYXON_BUNDLE_TOOLS_DIR points at a
+        # folder containing llvm\bin and/or mingw\bin, ship it as tools\
+        # inside the install folder so new users need no separate LLVM/MinGW
+        # install and no PATH editing. `veyxon doctor` and native builds look
+        # in <install>\tools first.
+        if ($env:VEYXON_BUNDLE_TOOLS_DIR) {
+            if (-not (Test-Path $env:VEYXON_BUNDLE_TOOLS_DIR)) {
+                throw "VEYXON_BUNDLE_TOOLS_DIR does not exist: $env:VEYXON_BUNDLE_TOOLS_DIR"
+            }
+            Copy-Item -Recurse -Force $env:VEYXON_BUNDLE_TOOLS_DIR (Join-Path $stage 'tools')
+            Write-Host "Bundled tools from $env:VEYXON_BUNDLE_TOOLS_DIR into tools\"
+        }
+
         foreach ($doc in @('README.md', 'USER_GUIDE.md', 'INSTALL.md', 'RELEASE_NOTES.md', 'CHANGELOG.md', 'LANGUAGE_SPECIFICATION.md', 'ARCHITECTURE.md', 'NETWORK_RUNTIME_DESIGN.md')) {
             $p = Join-Path $repoRoot $doc
             if (Test-Path $p) {

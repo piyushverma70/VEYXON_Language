@@ -19,7 +19,7 @@
 
 - **File Extension (`CONFIRMED`, `D-021`):** VEYXON source files use the `.vy` extension (`load_project`, `veyxon-cli`). Other extensions are rejected (`M002`).
 - **Encoding:** Source files are UTF-8 text. `veyxon-lsp` maps UTF-8 offsets accurately to LSP UTF-16 line/character positions.
-- **Comments (`CONFIRMED`, `D-019`):** `#` starts a single-line comment extending to the end of the line.
+- **Comments (`CONFIRMED`, `D-019`):** `#` starts a single-line comment extending to the end of the line. `#= ... =#` is a block comment that may span multiple lines and may nest; an unclosed block comment is error `L007`.
 - **Statement Termination (`PROPOSED`, `PENDING_FOUNDER_APPROVAL`):** Statements are newline-terminated; newlines inside `()`, `[]` continue expressions across lines. Semicolons `;` are not part of the implemented grammar.
 - **Reserved Keywords (`PROPOSED`, `veyxon-syntax/src/token.rs`):**
   `show`, `if`, `else`, `end`, `repeat`, `times`, `while`, `for`, `in`, `break`, `continue`, `function`, `return`, `var`, `use`, `true`, `false`, `and`, `or`, `not`.
