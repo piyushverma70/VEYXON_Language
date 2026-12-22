@@ -202,21 +202,7 @@ pub fn max_budget_bytes() -> usize {
 pub fn configure_budget_from_env() -> Result<Option<usize>, TensorError> {
     let raw = match std::env::var("VEYXON_TENSOR_BUDGET_BYTES") {
         Ok(text) => Some(text),
-        Err(std::env::VarError::NotPresent) => match std::env::var("VYRON_TENSOR_BUDGET_BYTES") {
-            Ok(text) => {
-                eprintln!(
-                    "warning: 'VYRON_TENSOR_BUDGET_BYTES' is deprecated; use 'VEYXON_TENSOR_BUDGET_BYTES' instead."
-                );
-                Some(text)
-            }
-            Err(std::env::VarError::NotPresent) => None,
-            Err(_) => {
-                return Err(err_shape(
-                    "VYRON_TENSOR_BUDGET_BYTES is not valid UTF-8.",
-                    "Set VEYXON_TENSOR_BUDGET_BYTES to a positive byte count.",
-                ))
-            }
-        },
+        Err(std::env::VarError::NotPresent) => None,
         Err(_) => {
             return Err(err_shape(
                 "VEYXON_TENSOR_BUDGET_BYTES is not valid UTF-8.",

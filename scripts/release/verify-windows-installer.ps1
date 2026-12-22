@@ -171,13 +171,6 @@ function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipN
     if ($LASTEXITCODE -ne 0 -or $ver -notmatch 'veyxon 1\.0\.0') {
         throw "[$Label] Unexpected --version output: '$ver'"
     }
-    $legacyShim = Join-Path $InstallRoot 'bin\vyron.exe'
-    if (Test-Path $legacyShim) {
-        $lver = (& cmd /c "`"$legacyShim`" --version 2>nul") -join ''
-        if ($LASTEXITCODE -ne 0 -or $lver -notmatch 'veyxon 1\.0\.0') {
-            throw "[$Label] Deprecated vyron.exe shim failed: '$lver'"
-        }
-    }
 
     $work = Join-Path $env:TEMP ("veyxon-work-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $work | Out-Null

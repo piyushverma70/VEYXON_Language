@@ -8,9 +8,6 @@ license.workspace = true
 name = "veyxon"
 path = "src/main.rs"
 
-[[bin]]
-name = "vyron"
-path = "src/bin/vyron.rs"
 
 [dependencies]
 veyxon-diag = { path = "../veyxon-diag" }

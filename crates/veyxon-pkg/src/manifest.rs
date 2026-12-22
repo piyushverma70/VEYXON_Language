@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PkgError, PkgResult};
 
 pub const MANIFEST_FILE: &str = "veyxon.toml";
-pub const LEGACY_MANIFEST_FILE: &str = "vyron.toml";
 pub const SUPPORTED_EDITION: &str = "1";
 
 pub const RESERVED_STD_MODULES: &[&str] = &[
@@ -215,20 +214,7 @@ impl Manifest {
     }
 
     pub fn load_from_dir(dir: &Path) -> PkgResult<Self> {
-        let primary = dir.join(MANIFEST_FILE);
-        let legacy = dir.join(LEGACY_MANIFEST_FILE);
-        let path = if primary.is_file() {
-            primary
-        } else if legacy.is_file() {
-            eprintln!(
-                "warning: legacy manifest '{}' is deprecated; rename it to '{}'.",
-                legacy.display(),
-                MANIFEST_FILE
-            );
-            legacy
-        } else {
-            primary
-        };
+        let path = dir.join(MANIFEST_FILE);
         let raw = fs::read_to_string(&path).map_err(|e| {
             PkgError::new(
                 "PKG003",
@@ -414,17 +400,11 @@ impl DependencySpec {
 
 pub fn init_manifest(dir: &Path, explicit_name: Option<&str>) -> PkgResult<Manifest> {
     let manifest_path = dir.join(MANIFEST_FILE);
-    let legacy_path = dir.join(LEGACY_MANIFEST_FILE);
-    if manifest_path.exists() || legacy_path.exists() {
-        let existing = if manifest_path.exists() {
-            manifest_path
-        } else {
-            legacy_path
-        };
+    if manifest_path.exists() {
         return Err(PkgError::new(
             "PKG004",
-            format!("Manifest '{}' already exists.", existing.display()),
-            "Edit the existing veyxon.toml (or migrate vyron.toml) or run 'veyxon pkg add' directly.",
+            format!("Manifest '{}' already exists.", manifest_path.display()),
+            "Edit the existing veyxon.toml or run 'veyxon pkg add' directly.",
         ));
     }
 
@@ -530,7 +510,7 @@ pub fn find_manifest_dir(start: &Path) -> Option<PathBuf> {
     };
     let mut cur = fs::canonicalize(start_dir).ok()?;
     loop {
-        if cur.join(MANIFEST_FILE).is_file() || cur.join(LEGACY_MANIFEST_FILE).is_file() {
+        if cur.join(MANIFEST_FILE).is_file() {
             return Some(cur);
         }
         if !cur.pop() {
