@@ -977,36 +977,3 @@ fn rejects_malicious_archives_traversal_absolute_drive_symlink_duplicate_and_zip
     let leftover = fs::read_dir(&staging).map(|it| it.count()).unwrap_or(0);
     assert_eq!(leftover, 0);
 }
-
-#[test]
-fn deprecated_vyron_manifest_and_lockfile_fallback_works() {
-    let tmp = TempDir::new("legacy_vyron_compat");
-    fs::write(
-        tmp.path.join("vyron.toml"),
-        "[package]\nname = \"legacy_app\"\nversion = \"0.1.0\"\nedition = \"1\"\n",
-    )
-    .unwrap();
-    fs::write(
-        tmp.path.join("vyron.lock"),
-        "version = 1\nroot_dependencies = []\n",
-    )
-    .unwrap();
-
-    assert_eq!(
-        veyxon_pkg::find_manifest_dir(&tmp.path).unwrap(),
-        fs::canonicalize(&tmp.path).unwrap()
-    );
-    let m = Manifest::load_from_dir(&tmp.path).unwrap();
-    assert_eq!(m.package.name, "legacy_app");
-    let lock = veyxon_pkg::Lockfile::load_from_dir(&tmp.path).unwrap();
-    assert_eq!(lock.version, 1);
-
-    // Primary veyxon.toml overrides vyron.toml when both exist.
-    fs::write(
-        tmp.path.join("veyxon.toml"),
-        "[package]\nname = \"veyxon_app\"\nversion = \"0.1.0\"\nedition = \"1\"\n",
-    )
-    .unwrap();
-    let m2 = Manifest::load_from_dir(&tmp.path).unwrap();
-    assert_eq!(m2.package.name, "veyxon_app");
-}

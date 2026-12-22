@@ -6,8 +6,8 @@ import path from "node:path";
 
 const extDir = import.meta.dirname;
 const repoRoot = path.resolve(extDir, "..", "..");
-const veyxonExe = process.env.VEYXON_EXE || process.env.VYRON_EXE
-  ? (process.env.VEYXON_EXE || process.env.VYRON_EXE)
+const veyxonExe = process.env.VEYXON_EXE
+  ? process.env.VEYXON_EXE
   : path.join(repoRoot, "target", "release", process.platform === "win32" ? "veyxon.exe" : "veyxon");
 console.log("Using veyxon executable:", veyxonExe);
 
@@ -293,9 +293,6 @@ assert.equal(exitCode2, 0);
     assert.equal(resolvedExisting.source, "veyxon.serverPath");
     assert.equal(resolvedExisting.exists, true);
 
-    const resolvedLegacyCfg = extMod.resolveServerCommand("", '"C:\\Legacy\\vyron.exe"');
-    assert.equal(resolvedLegacyCfg.command, "C:\\Legacy\\vyron.exe");
-    assert.equal(resolvedLegacyCfg.source, "vyron.serverPath (deprecated)");
 
     const resolvedFallback = extMod.resolveServerCommand("  ");
     assert.ok(typeof resolvedFallback.command === "string" && resolvedFallback.command.length > 0);

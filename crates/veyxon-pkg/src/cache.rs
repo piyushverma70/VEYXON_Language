@@ -10,7 +10,6 @@ use crate::crypto::{sha256_dir_all, sha256_file, sha256_tree_metadata, validate_
 use crate::error::{PkgError, PkgResult};
 
 pub const CACHE_ENV_VAR: &str = "VEYXON_PKG_CACHE";
-pub const LEGACY_CACHE_ENV_VAR: &str = "VYRON_PKG_CACHE";
 
 struct CacheEntryLock(PathBuf);
 
@@ -511,16 +510,6 @@ pub fn resolve_cache_dir() -> PkgResult<PathBuf> {
     if let Ok(explicit) = env::var(CACHE_ENV_VAR) {
         let trimmed = explicit.trim();
         if !trimmed.is_empty() {
-            return Ok(PathBuf::from(trimmed));
-        }
-    }
-    if let Ok(legacy) = env::var(LEGACY_CACHE_ENV_VAR) {
-        let trimmed = legacy.trim();
-        if !trimmed.is_empty() {
-            eprintln!(
-                "warning: '{}' is deprecated; use '{}' instead.",
-                LEGACY_CACHE_ENV_VAR, CACHE_ENV_VAR
-            );
             return Ok(PathBuf::from(trimmed));
         }
     }

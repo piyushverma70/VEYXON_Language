@@ -539,9 +539,7 @@ fn resolve_or_build_wasi_rlib(
     rustc_version: &str,
 ) -> Result<PathBuf, Vec<Diagnostic>> {
     let span = Span::new(1, 1, 1);
-    if let Some(env_path) =
-        std::env::var_os("VEYXON_WASI_RT_LIB").or_else(|| std::env::var_os("VYRON_WASI_RT_LIB"))
-    {
+    if let Some(env_path) = std::env::var_os("VEYXON_WASI_RT_LIB") {
         let p = PathBuf::from(env_path);
         if p.is_file() {
             return Ok(p);

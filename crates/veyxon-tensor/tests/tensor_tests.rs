@@ -329,14 +329,4 @@ fn shared_arc_clone_and_aggregate_accounting_rollback() {
     assert_eq!(live_bytes(), 0);
     assert_eq!(live_tensor_count(), 0);
     reset_default_budget();
-
-    // Verify deprecated VYRON_TENSOR_BUDGET_BYTES fallback
-    std::env::remove_var("VEYXON_TENSOR_BUDGET_BYTES");
-    std::env::set_var("VYRON_TENSOR_BUDGET_BYTES", "128");
-    assert_eq!(
-        veyxon_tensor::configure_budget_from_env().unwrap(),
-        Some(128)
-    );
-    std::env::remove_var("VYRON_TENSOR_BUDGET_BYTES");
-    reset_default_budget();
 }

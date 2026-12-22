@@ -10,10 +10,6 @@ pub const POLICY_ENV: &str = "VEYXON_NET_POLICY";
 pub const ALLOW_ENV: &str = "VEYXON_NET_ALLOW";
 pub const DENY_ENV: &str = "VEYXON_NET_DENY";
 pub const BLOCK_PRIVATE_ENV: &str = "VEYXON_NET_BLOCK_PRIVATE";
-pub const LEGACY_POLICY_ENV: &str = "VYRON_NET_POLICY";
-pub const LEGACY_ALLOW_ENV: &str = "VYRON_NET_ALLOW";
-pub const LEGACY_DENY_ENV: &str = "VYRON_NET_DENY";
-pub const LEGACY_BLOCK_PRIVATE_ENV: &str = "VYRON_NET_BLOCK_PRIVATE";
 
 pub(crate) type DnsLookup<'a> = dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync + 'a;
 
@@ -401,7 +397,7 @@ impl NetworkPolicy {
                 "Rebuild the executable with 'veyxon build'.",
             ));
         };
-        if header != "VEYXON_NET_POLICY_V1" && header != "VYRON_NET_POLICY_V1" {
+        if header != "VEYXON_NET_POLICY_V1" {
             return Err(config_error(
                 "Invalid embedded network policy header.",
                 "Rebuild the executable with 'veyxon build'.",
@@ -810,20 +806,6 @@ fn env_opt(name: &str) -> Result<Option<String>, NetCryptoError> {
     }
 }
 
-fn env_opt_with_legacy(primary: &str, legacy: &str) -> Result<Option<String>, NetCryptoError> {
-    if let Some(v) = env_opt(primary)? {
-        return Ok(Some(v));
-    }
-    if let Some(v) = env_opt(legacy)? {
-        eprintln!(
-            "warning: environment variable '{}' is deprecated; use '{}' instead.",
-            legacy, primary
-        );
-        return Ok(Some(v));
-    }
-    Ok(None)
-}
-
 fn parse_port(raw: &str, var_name: &str) -> Result<u16, NetCryptoError> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
         return Err(config_error(
@@ -1051,7 +1033,7 @@ fn load_policy_config_with_wildcards(
     allow_bare_star: bool,
 ) -> Result<PolicyConfig, NetCryptoError> {
     let mut deny_all = false;
-    if let Some(raw) = env_opt_with_legacy(POLICY_ENV, LEGACY_POLICY_ENV)? {
+    if let Some(raw) = env_opt(POLICY_ENV)? {
         let value = raw.trim();
         if value.is_empty() || value.eq_ignore_ascii_case("allow") {
             deny_all = false;
@@ -1068,16 +1050,16 @@ fn load_policy_config_with_wildcards(
         }
     }
 
-    let allow = match env_opt_with_legacy(ALLOW_ENV, LEGACY_ALLOW_ENV)? {
+    let allow = match env_opt(ALLOW_ENV)? {
         Some(raw) => parse_list_with_wildcards(ALLOW_ENV, &raw, allow_wildcards, allow_bare_star)?,
         None => Vec::new(),
     };
-    let deny = match env_opt_with_legacy(DENY_ENV, LEGACY_DENY_ENV)? {
+    let deny = match env_opt(DENY_ENV)? {
         Some(raw) => parse_list_with_wildcards(DENY_ENV, &raw, allow_wildcards, allow_bare_star)?,
         None => Vec::new(),
     };
 
-    let block_private = match env_opt_with_legacy(BLOCK_PRIVATE_ENV, LEGACY_BLOCK_PRIVATE_ENV)? {
+    let block_private = match env_opt(BLOCK_PRIVATE_ENV)? {
         None => false,
         Some(raw) => {
             let value = raw.trim();
@@ -1412,16 +1394,7 @@ mod tests {
     use std::sync::Arc;
 
     fn clean_env() {
-        for var in [
-            POLICY_ENV,
-            ALLOW_ENV,
-            DENY_ENV,
-            BLOCK_PRIVATE_ENV,
-            LEGACY_POLICY_ENV,
-            LEGACY_ALLOW_ENV,
-            LEGACY_DENY_ENV,
-            LEGACY_BLOCK_PRIVATE_ENV,
-        ] {
+        for var in [POLICY_ENV, ALLOW_ENV, DENY_ENV, BLOCK_PRIVATE_ENV] {
             env::remove_var(var);
         }
     }
@@ -1758,23 +1731,5 @@ mod tests {
             assert_eq!(calls.load(Ordering::SeqCst), 1);
             assert_eq!(addrs[0].port(), 8443);
         });
-    }
-
-    #[test]
-    fn deprecated_vyron_env_and_wire_header_fallback_works() {
-        with_env(
-            &[
-                (LEGACY_ALLOW_ENV, "example.com"),
-                (LEGACY_DENY_ENV, "blocked.example.com"),
-            ],
-            || {
-                check_host_policy("example.com", Some(443)).unwrap();
-                assert!(check_host_policy("blocked.example.com", Some(443)).is_err());
-            },
-        );
-
-        let legacy_wire = "VYRON_NET_POLICY_V1\npolicy=deny\nallow_private=0\nallow_dns=0\nallow_http=0\nallow_tcp=0\nallow_udp=0\nallow_redirects=0\nallow_wildcards=0\nallow_any_public=0\nallow=\ndeny=\n";
-        let decoded = NetworkPolicy::decode_wire(legacy_wire).unwrap();
-        assert!(decoded.check_operation(NetworkOp::Http).is_err());
     }
 }

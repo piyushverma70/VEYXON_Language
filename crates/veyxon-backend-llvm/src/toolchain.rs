@@ -67,7 +67,7 @@ impl ToolchainPaths {
             }
         }
 
-        let llvm_bin_env = env::var_os("VEYXON_LLVM_BIN").or_else(|| env::var_os("VYRON_LLVM_BIN"));
+        let llvm_bin_env = env::var_os("VEYXON_LLVM_BIN");
         let llvm_as = find_tool(
             &[
                 "llvm-as.exe",
@@ -163,9 +163,7 @@ impl ToolchainPaths {
 
             find_tool(
                 linker_names,
-                env::var_os("VEYXON_MINGW_BIN")
-                    .or_else(|| env::var_os("VYRON_MINGW_BIN"))
-                    .as_deref(),
+                env::var_os("VEYXON_MINGW_BIN").as_deref(),
                 linker_fallbacks,
             )
             .ok_or_else(|| {
@@ -275,20 +273,20 @@ fn find_or_build_rt_lib(
     android_ndk_bin: Option<&Path>,
 ) -> Result<PathBuf, Vec<Diagnostic>> {
     let target_env_vars = match target {
-        BuildTarget::LinuxX64 => Some(("VEYXON_LINUX_RT_LIB", "VYRON_LINUX_RT_LIB")),
-        BuildTarget::WindowsX64 => Some(("VEYXON_WINDOWS_RT_LIB", "VYRON_WINDOWS_RT_LIB")),
-        BuildTarget::AndroidArm64 => Some(("VEYXON_ANDROID_RT_LIB", "VYRON_ANDROID_RT_LIB")),
+        BuildTarget::LinuxX64 => Some("VEYXON_LINUX_RT_LIB"),
+        BuildTarget::WindowsX64 => Some("VEYXON_WINDOWS_RT_LIB"),
+        BuildTarget::AndroidArm64 => Some("VEYXON_ANDROID_RT_LIB"),
         _ => None,
     };
-    if let Some((var, legacy)) = target_env_vars {
-        if let Some(p) = env::var_os(var).or_else(|| env::var_os(legacy)) {
+    if let Some(var) = target_env_vars {
+        if let Some(p) = env::var_os(var) {
             let pb = PathBuf::from(p);
             if pb.is_file() {
                 return Ok(pb);
             }
         }
     }
-    if let Some(p) = env::var_os("VEYXON_RT_LIB").or_else(|| env::var_os("VYRON_RT_LIB")) {
+    if let Some(p) = env::var_os("VEYXON_RT_LIB") {
         let pb = PathBuf::from(p);
         if pb.is_file() {
             return Ok(pb);

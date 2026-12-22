@@ -733,8 +733,6 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
       return instance;
     }},
   }};
-  // Deprecated VYRON compatibility alias
-  root.VyronWasm = root.VeyxonWasm;
 
   const hasCjs = typeof module !== "undefined" && module.exports && typeof require === "function";
   if (hasCjs) {{

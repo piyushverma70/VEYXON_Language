@@ -272,7 +272,6 @@ pub const DEFAULT_ANDROID_API_LEVEL: u32 = 21;
 
 pub fn default_android_api_level() -> u32 {
     env::var("VEYXON_ANDROID_API")
-        .or_else(|_| env::var("VYRON_ANDROID_API"))
         .ok()
         .and_then(|v| v.trim().parse::<u32>().ok())
         .filter(|&api| api >= 21)
@@ -381,7 +380,6 @@ pub fn detect_android_arm64_missing_prerequisites(api_level: u32) -> Vec<String>
     }
 
     let has_android_rt = env::var_os("VEYXON_ANDROID_RT_LIB")
-        .or_else(|| env::var_os("VYRON_ANDROID_RT_LIB"))
         .map(PathBuf::from)
         .is_some_and(|p| p.is_file());
     if !has_android_rt {
@@ -424,7 +422,6 @@ pub fn detect_windows_x64_missing_prerequisites() -> Vec<String> {
         );
     }
     let has_win_rt = env::var_os("VEYXON_WINDOWS_RT_LIB")
-        .or_else(|| env::var_os("VYRON_WINDOWS_RT_LIB"))
         .map(PathBuf::from)
         .is_some_and(|p| p.is_file());
     if !has_win_rt {
@@ -479,7 +476,6 @@ pub fn detect_linux_x64_missing_prerequisites() -> Vec<String> {
 
     // 2. Check Linux C runtime sysroot (glibc/musl + crt1.o/libc.so).
     let has_linux_sysroot = env::var_os("VEYXON_LINUX_SYSROOT")
-        .or_else(|| env::var_os("VYRON_LINUX_SYSROOT"))
         .map(PathBuf::from)
         .is_some_and(|p| p.join("lib").is_dir() || p.join("usr/lib").is_dir());
     if !has_linux_sysroot {

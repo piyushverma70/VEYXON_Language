@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use veyxon_interp::Interpreter;
-use veyxon_net_crypto::policy::{
-    CliAllowNet, ManifestNetworkSpec, NetworkPolicy, ALLOW_ENV, LEGACY_ALLOW_ENV,
-};
+use veyxon_net_crypto::policy::{CliAllowNet, ManifestNetworkSpec, NetworkPolicy, ALLOW_ENV};
 use veyxon_syntax::Stmt;
 
 mod pkg_cmd;
@@ -283,22 +281,7 @@ fn resolve_execution_policy(
     } else if intersect_runtime_env {
         let env_allow = match env::var(ALLOW_ENV) {
             Ok(v) => Some(v),
-            Err(env::VarError::NotPresent) => match env::var(LEGACY_ALLOW_ENV) {
-                Ok(v) => {
-                    eprintln!(
-                        "warning: environment variable '{}' is deprecated; use '{}' instead.",
-                        LEGACY_ALLOW_ENV, ALLOW_ENV
-                    );
-                    Some(v)
-                }
-                Err(env::VarError::NotPresent) => None,
-                Err(env::VarError::NotUnicode(_)) => {
-                    return Err(format!(
-                        "error[R024]: Environment variable {} is not valid UTF-8.",
-                        LEGACY_ALLOW_ENV
-                    ));
-                }
-            },
+            Err(env::VarError::NotPresent) => None,
             Err(env::VarError::NotUnicode(_)) => {
                 return Err(format!(
                     "error[R024]: Environment variable {} is not valid UTF-8.",
