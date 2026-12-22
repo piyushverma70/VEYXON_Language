@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::lists::{ListStorage, NativeElemTag, VeyxonListBox};
+use crate::lists::{ListHandle, ListStorage, NativeElemTag, VeyxonListBox};
 use crate::mem::{
     alloc_fatal, fatal_runtime_error, ffi_guard, str_from_raw, str_ref, try_reserve_vec_exact,
-    write_f64_fmt, ArcBox, StrHandle, VeyxonStrObj,
+    write_f32_fmt, write_f64_fmt, ArcBox, StrHandle, VeyxonStrObj,
 };
 use crate::strings::VeyxonStrBuilder;
 
@@ -16,6 +16,7 @@ pub enum NativeKeyTag {
     I32 = 0,
     String = 1,
     Bool = 2,
+    I64 = 3,
 }
 
 impl NativeKeyTag {
@@ -24,6 +25,7 @@ impl NativeKeyTag {
             0 => Some(Self::I32),
             1 => Some(Self::String),
             2 => Some(Self::Bool),
+            3 => Some(Self::I64),
             _ => None,
         }
     }
@@ -32,9 +34,12 @@ impl NativeKeyTag {
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeMapVal {
     I32(i32),
+    I64(i64),
+    F32(f32),
     F64(f64),
     Bool(bool),
     Str(StrHandle),
+    List(ListHandle),
 }
 
 impl NativeMapVal {
@@ -43,6 +48,8 @@ impl NativeMapVal {
     unsafe fn from_raw(tag: NativeElemTag, raw: u64) -> Self {
         match tag {
             NativeElemTag::I32 => Self::I32(raw as i32),
+            NativeElemTag::I64 => Self::I64(raw as i64),
+            NativeElemTag::F32 => Self::F32(f32::from_bits(raw as u32)),
             NativeElemTag::F64 => Self::F64(f64::from_bits(raw)),
             NativeElemTag::Bool => Self::Bool(raw != 0),
             NativeElemTag::String => {
@@ -50,15 +57,23 @@ impl NativeMapVal {
                 let h = unsafe { StrHandle::from_borrowed(raw as usize as *const VeyxonStrObj) };
                 Self::Str(h)
             }
+            NativeElemTag::List => {
+                // SAFETY: Valid borrowed list pointer in `raw`.
+                let h = unsafe { ListHandle::from_borrowed(raw as usize as *mut VeyxonListBox) };
+                Self::List(h)
+            }
         }
     }
 
     fn to_raw_ret(&self) -> u64 {
         match self {
             NativeMapVal::I32(n) => (*n as u32) as u64,
+            NativeMapVal::I64(n) => *n as u64,
+            NativeMapVal::F32(n) => u64::from(n.to_bits()),
             NativeMapVal::F64(n) => n.to_bits(),
             NativeMapVal::Bool(b) => u64::from(*b),
             NativeMapVal::Str(h) => h.clone().into_raw() as usize as u64,
+            NativeMapVal::List(h) => h.clone().into_raw() as usize as u64,
         }
     }
 
@@ -67,11 +82,16 @@ impl NativeMapVal {
             NativeMapVal::I32(n) => {
                 let _ = write!(out, "{}", n);
             }
+            NativeMapVal::I64(n) => {
+                let _ = write!(out, "{}", n);
+            }
+            NativeMapVal::F32(n) => write_f32_fmt(out, *n),
             NativeMapVal::F64(n) => write_f64_fmt(out, *n),
             NativeMapVal::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             NativeMapVal::Str(s) => {
                 let _ = write!(out, "{:?}", s.as_str());
             }
+            NativeMapVal::List(h) => out.push_str(&h.storage().format_display()),
         }
     }
 }
@@ -79,6 +99,7 @@ impl NativeMapVal {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MapEntries {
     I32(BTreeMap<i32, NativeMapVal>),
+    I64(BTreeMap<i64, NativeMapVal>),
     Str(BTreeMap<String, NativeMapVal>),
     Bool(BTreeMap<bool, NativeMapVal>),
 }
@@ -87,6 +108,7 @@ impl MapEntries {
     fn new(key_tag: NativeKeyTag) -> Self {
         match key_tag {
             NativeKeyTag::I32 => Self::I32(BTreeMap::new()),
+            NativeKeyTag::I64 => Self::I64(BTreeMap::new()),
             NativeKeyTag::String => Self::Str(BTreeMap::new()),
             NativeKeyTag::Bool => Self::Bool(BTreeMap::new()),
         }
@@ -95,6 +117,7 @@ impl MapEntries {
     fn len(&self) -> usize {
         match self {
             Self::I32(m) => m.len(),
+            Self::I64(m) => m.len(),
             Self::Str(m) => m.len(),
             Self::Bool(m) => m.len(),
         }
@@ -113,6 +136,15 @@ impl MapStorage {
         let mut out = String::from("{");
         match &self.entries {
             MapEntries::I32(m) => {
+                for (i, (k, v)) in m.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    let _ = write!(out, "{}: ", k);
+                    v.write_display(&mut out);
+                }
+            }
+            MapEntries::I64(m) => {
                 for (i, (k, v)) in m.iter().enumerate() {
                     if i > 0 {
                         out.push_str(", ");
@@ -229,6 +261,9 @@ pub unsafe extern "C" fn veyxon_rt_map_set(
             MapEntries::I32(m) => {
                 m.insert(key_raw as i32, val);
             }
+            MapEntries::I64(m) => {
+                m.insert(key_raw as i64, val);
+            }
             MapEntries::Bool(m) => {
                 m.insert(key_raw != 0, val);
             }
@@ -267,6 +302,13 @@ pub unsafe extern "C" fn veyxon_rt_map_get(
         let (found, missing_disp) = match &storage.entries {
             MapEntries::I32(m) => {
                 let k = key_raw as i32;
+                match m.get(&k) {
+                    Some(v) => (Some(v.to_raw_ret()), String::new()),
+                    None => (None, k.to_string()),
+                }
+            }
+            MapEntries::I64(m) => {
+                let k = key_raw as i64;
                 match m.get(&k) {
                     Some(v) => (Some(v.to_raw_ret()), String::new()),
                     None => (None, k.to_string()),
@@ -314,6 +356,7 @@ pub unsafe extern "C" fn veyxon_rt_map_contains(map: *const VeyxonMapBox, key_ra
         let storage = unsafe { ArcBox::borrow(map) };
         let present = match &storage.entries {
             MapEntries::I32(m) => m.contains_key(&(key_raw as i32)),
+            MapEntries::I64(m) => m.contains_key(&(key_raw as i64)),
             MapEntries::Bool(m) => m.contains_key(&(key_raw != 0)),
             MapEntries::Str(m) => {
                 // SAFETY: Caller passes valid borrowed `VeyxonStrObj` pointer packed in `key_raw`.
@@ -339,6 +382,7 @@ pub unsafe extern "C" fn veyxon_rt_map_remove(slot: *mut *mut VeyxonMapBox, key_
         let map = unsafe { ArcBox::ensure_unique(slot_ref) };
         let removed = match &mut map.entries {
             MapEntries::I32(m) => m.remove(&(key_raw as i32)).is_some(),
+            MapEntries::I64(m) => m.remove(&(key_raw as i64)).is_some(),
             MapEntries::Bool(m) => m.remove(&(key_raw != 0)).is_some(),
             MapEntries::Str(m) => {
                 // SAFETY: Caller passes valid borrowed `VeyxonStrObj` pointer packed in `key_raw`.
@@ -399,6 +443,14 @@ pub unsafe extern "C" fn veyxon_rt_map_keys(map: *const VeyxonMapBox) -> *mut Ve
                 out.extend(m.keys().copied());
                 ListStorage::I32(out)
             }
+            MapEntries::I64(m) => {
+                let mut out = Vec::new();
+                if !try_reserve_vec_exact(&mut out, m.len()) {
+                    alloc_fatal();
+                }
+                out.extend(m.keys().copied());
+                ListStorage::I64(out)
+            }
             MapEntries::Bool(m) => {
                 let mut out = Vec::new();
                 if !try_reserve_vec_exact(&mut out, m.len()) {
@@ -458,6 +510,28 @@ pub unsafe extern "C" fn veyxon_rt_map_values(map: *const VeyxonMapBox) -> *mut 
                     }));
                     ListStorage::F64(out)
                 }
+                NativeElemTag::I64 => {
+                    let mut out = Vec::new();
+                    if !try_reserve_vec_exact(&mut out, len) {
+                        alloc_fatal();
+                    }
+                    out.extend(vals.filter_map(|v| match v {
+                        NativeMapVal::I64(n) => Some(*n),
+                        _ => None,
+                    }));
+                    ListStorage::I64(out)
+                }
+                NativeElemTag::F32 => {
+                    let mut out = Vec::new();
+                    if !try_reserve_vec_exact(&mut out, len) {
+                        alloc_fatal();
+                    }
+                    out.extend(vals.filter_map(|v| match v {
+                        NativeMapVal::F32(n) => Some(*n),
+                        _ => None,
+                    }));
+                    ListStorage::F32(out)
+                }
                 NativeElemTag::Bool => {
                     let mut out = Vec::new();
                     if !try_reserve_vec_exact(&mut out, len) {
@@ -468,6 +542,18 @@ pub unsafe extern "C" fn veyxon_rt_map_values(map: *const VeyxonMapBox) -> *mut 
                         _ => None,
                     }));
                     ListStorage::Bool(out)
+                }
+                NativeElemTag::List => {
+                    let mut out = Vec::new();
+                    if !try_reserve_vec_exact(&mut out, len) {
+                        alloc_fatal();
+                    }
+                    for v in vals {
+                        if let NativeMapVal::List(h) = v {
+                            out.push(h.clone());
+                        }
+                    }
+                    ListStorage::List(out)
                 }
                 NativeElemTag::String => {
                     let mut out = Vec::new();
@@ -485,6 +571,7 @@ pub unsafe extern "C" fn veyxon_rt_map_values(map: *const VeyxonMapBox) -> *mut 
         }
         let list = match &storage.entries {
             MapEntries::I32(m) => collect_vals(m.len(), storage.val_tag, m.values()),
+            MapEntries::I64(m) => collect_vals(m.len(), storage.val_tag, m.values()),
             MapEntries::Str(m) => collect_vals(m.len(), storage.val_tag, m.values()),
             MapEntries::Bool(m) => collect_vals(m.len(), storage.val_tag, m.values()),
         };

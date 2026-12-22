@@ -103,16 +103,19 @@ pub fn validate_bytecode(module: &BytecodeModule) -> Result<(), Vec<Diagnostic>>
     }
 
     for constant in &module.constants {
-        if let IrConst::F64(n) = constant {
-            if !n.is_finite() {
-                diagnostics.push(Diagnostic::error(
-                    "VM101",
-                    file,
-                    Span::new(1, 1, 1),
-                    format!("Invalid non-finite floating-point constant '{}'.", n),
-                    "Only finite f64 constants are valid bytecode constants.",
-                ));
-            }
+        let non_finite = match constant {
+            IrConst::F64(n) => !n.is_finite(),
+            IrConst::F32(n) => !n.is_finite(),
+            _ => false,
+        };
+        if non_finite {
+            diagnostics.push(Diagnostic::error(
+                "VM101",
+                file,
+                Span::new(1, 1, 1),
+                format!("Invalid non-finite floating-point constant '{}'.", constant),
+                "Only finite floating-point constants are valid bytecode constants.",
+            ));
         }
     }
 
@@ -329,7 +332,10 @@ fn validate_function(
                     ));
                 }
             }
-            Op::Move { dst, src } | Op::Neg { dst, src } | Op::Not { dst, src } => {
+            Op::Move { dst, src }
+            | Op::Neg { dst, src }
+            | Op::Not { dst, src }
+            | Op::Convert { dst, src, .. } => {
                 check_reg(*dst, span, diagnostics);
                 check_reg(*src, span, diagnostics);
             }
@@ -766,11 +772,14 @@ fn validate_step(
     match op {
         Op::LoadConst { dst, k } => {
             if let Some(constant) = module.constants.get(k.0 as usize) {
-                if let IrConst::F64(n) = constant {
-                    if !n.is_finite() {
-                        set_poisoned(state, func, *dst);
-                        return vec![];
-                    }
+                let non_finite = match constant {
+                    IrConst::F64(n) => !n.is_finite(),
+                    IrConst::F32(n) => !n.is_finite(),
+                    _ => false,
+                };
+                if non_finite {
+                    set_poisoned(state, func, *dst);
+                    return vec![];
                 }
                 set_known(state, func, *dst, constant.ty());
             } else {
@@ -819,7 +828,7 @@ fn validate_step(
         }
         Op::Neg { dst, src } => {
             if let Some(ty) = read_reg(state, func, *src, file, span, diagnostics) {
-                if matches!(ty, IrType::I32 | IrType::F64) {
+                if ty.is_numeric() {
                     set_known(state, func, *dst, ty);
                 } else {
                     push_once(
@@ -829,7 +838,7 @@ fn validate_step(
                             file,
                             span,
                             format!(
-                                "Neg requires i32 or f64 operand, found '{}' in '{}'.",
+                                "Neg requires a numeric operand, found '{}' in '{}'.",
                                 ty, func.name
                             ),
                             "Use unary negation only with numeric values.",
@@ -839,6 +848,31 @@ fn validate_step(
                 }
             } else {
                 set_poisoned(state, func, *dst);
+            }
+            vec![]
+        }
+        Op::Convert { dst, src, to } => {
+            match read_reg(state, func, *src, file, span, diagnostics) {
+                Some(ty) if ty.can_convert_to(*to) && ty != *to => {
+                    set_known(state, func, *dst, *to);
+                }
+                Some(ty) => {
+                    push_once(
+                        diagnostics,
+                        Diagnostic::error(
+                            "VM105",
+                            file,
+                            span,
+                            format!(
+                                "Invalid numeric conversion '{}' -> '{}' in '{}'.",
+                                ty, to, func.name
+                            ),
+                            "Convert only between numeric types with an implicit conversion.",
+                        ),
+                    );
+                    set_poisoned(state, func, *dst);
+                }
+                None => set_poisoned(state, func, *dst),
             }
             vec![]
         }
@@ -877,7 +911,7 @@ fn validate_step(
             match (left, right) {
                 (Some(lt), Some(rt)) => {
                     let is_add = matches!(op, Op::Add { .. });
-                    let numeric = matches!(lt, IrType::I32 | IrType::F64);
+                    let numeric = lt.is_numeric();
                     let valid = lt == rt && (numeric || (is_add && lt == IrType::String));
                     if !valid {
                         push_once(
@@ -910,6 +944,8 @@ fn validate_step(
                     let comparable = matches!(
                         lt,
                         IrType::I32
+                            | IrType::I64
+                            | IrType::F32
                             | IrType::F64
                             | IrType::String
                             | IrType::Bool
@@ -947,7 +983,7 @@ fn validate_step(
             let right = read_reg(state, func, *b, file, span, diagnostics);
             match (left, right) {
                 (Some(lt), Some(rt)) => {
-                    if lt != rt || !matches!(lt, IrType::I32 | IrType::F64) {
+                    if lt != rt || !lt.is_numeric() {
                         push_once(
                             diagnostics,
                             Diagnostic::error(
@@ -958,7 +994,7 @@ fn validate_step(
                                     "Ordering comparison requires matching numeric types, found '{}' and '{}' in '{}'.",
                                     lt, rt, func.name
                                 ),
-                                "Use i32 or f64 operands of the same type.",
+                                "Use numeric operands of the same type (mixed numerics promote before the VM).",
                             ),
                         );
                         set_poisoned(state, func, *dst);

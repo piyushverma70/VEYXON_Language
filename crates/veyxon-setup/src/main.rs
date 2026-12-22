@@ -1,6 +1,16 @@
 //! VEYXON self-contained Windows MSI bootstrapper and optional IDE integration wizard.
 
+// GUI subsystem on Windows: double-clicking the setup shows no console
+// window flash. When launched from a terminal with CLI arguments we
+// re-attach to the parent console (see `attach_parent_console`) so
+// --help / silent / error output still appears there.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg_attr(not(feature = "gui"), allow(dead_code))] // Welcome-screen only
+mod detect;
 mod editors;
+#[cfg(feature = "gui")]
+mod gui;
 
 use editors::{discover_editors, install_vsix_into_editor, DetectedEditor};
 use std::env;
@@ -10,13 +20,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 static EMBEDDED_MSI: &[u8] = include_bytes!(env!("VEYXON_EMBEDDED_MSI"));
-const IS_STUB: &str = env!("VEYXON_IS_STUB");
-const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
+pub(crate) const IS_STUB: &str = env!("VEYXON_IS_STUB");
+pub(crate) const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
 const VSIX_FILENAME: &str = "veyxon-extension-1.0.0.vsix";
 const LEGACY_ARP_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum SetupAction {
+pub(crate) enum SetupAction {
     Install,
     Uninstall,
     Repair,
@@ -25,13 +35,15 @@ enum SetupAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct SetupOptions {
-    action: SetupAction,
-    silent: bool,
-    passive: bool,
-    per_machine: bool,
-    install_dir: Option<String>,
-    install_editors: Option<bool>,
+pub(crate) struct SetupOptions {
+    pub action: SetupAction,
+    pub silent: bool,
+    pub passive: bool,
+    pub per_machine: bool,
+    pub install_dir: Option<String>,
+    pub install_editors: Option<bool>,
+    pub add_to_path: bool,
+    pub create_shortcuts: bool,
 }
 
 fn parse_args<I, S>(args: I) -> Result<SetupOptions, String>
@@ -46,6 +58,8 @@ where
         per_machine: false,
         install_dir: None,
         install_editors: None,
+        add_to_path: true,
+        create_shortcuts: true,
     };
 
     let raw: Vec<String> = args.into_iter().map(|s| s.as_ref().to_string()).collect();
@@ -128,6 +142,12 @@ fn build_msiexec_args(msi_path: &Path, opts: &SetupOptions) -> Vec<String> {
             args.push("ALLUSERS=2".to_string());
             args.push("MSIINSTALLPERUSER=1".to_string());
         }
+        if !opts.add_to_path {
+            args.push("VEYXON_NOPATH=1".to_string());
+        }
+        if !opts.create_shortcuts {
+            args.push("VEYXON_NOSHORTCUTS=1".to_string());
+        }
         if let Some(dir) = &opts.install_dir {
             if !dir.trim().is_empty() {
                 args.push(format!("INSTALLFOLDER={}", dir));
@@ -137,21 +157,28 @@ fn build_msiexec_args(msi_path: &Path, opts: &SetupOptions) -> Vec<String> {
     args
 }
 
-fn default_install_dir(opts: &SetupOptions) -> PathBuf {
+pub(crate) fn default_install_dir(opts: &SetupOptions) -> PathBuf {
     if let Some(dir) = &opts.install_dir {
         return PathBuf::from(dir);
     }
     if opts.per_machine {
-        PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string()))
-            .join("VEYXON")
+        per_machine_install_dir()
     } else {
-        PathBuf::from(
-            env::var("LOCALAPPDATA")
-                .unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
-        )
-        .join("Programs")
-        .join("VEYXON")
+        per_user_install_dir()
     }
+}
+
+pub(crate) fn per_machine_install_dir() -> PathBuf {
+    PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string()))
+        .join("VEYXON")
+}
+
+pub(crate) fn per_user_install_dir() -> PathBuf {
+    PathBuf::from(
+        env::var("LOCALAPPDATA").unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
+    )
+    .join("Programs")
+    .join("VEYXON")
 }
 
 fn is_msi_success(code: i32) -> bool {
@@ -237,6 +264,95 @@ fn print_help() {
     );
 }
 
+pub(crate) struct InstallSummary {
+    pub target_dir: PathBuf,
+    pub editor_outcomes: Vec<editors::InstallOutcome>,
+}
+
+/// Runs the embedded MSI, then installs the VSIX into `selected_editors`.
+/// Progress is reported as (fraction 0.0..=1.0, plain-language message).
+/// No network access, no telemetry, no personal data collection.
+pub(crate) fn execute_install(
+    opts: &SetupOptions,
+    selected_editors: &[DetectedEditor],
+    progress: &mut dyn FnMut(f32, &str),
+) -> Result<InstallSummary, String> {
+    if IS_STUB == "1" {
+        return Err(
+            "This binary was compiled without an embedded MSI (VEYXON_IS_STUB=1); build via scripts/release/package-windows.ps1."
+                .to_string(),
+        );
+    }
+    progress(0.05, "Preparing installer...");
+    let temp_dir = env::temp_dir().join(format!(
+        "veyxon-setup-{}-{}",
+        std::process::id(),
+        VERSION_STR.replace(['/', '\\', ' '], "_")
+    ));
+    fs::create_dir_all(&temp_dir).map_err(|e| {
+        format!(
+            "failed to create temp directory '{}': {}",
+            temp_dir.display(),
+            e
+        )
+    })?;
+    let msi_file = temp_dir.join(format!("veyxon-{}-windows-x64.msi", VERSION_STR));
+    fs::write(&msi_file, EMBEDDED_MSI)
+        .map_err(|e| format!("failed to extract embedded MSI: {}", e))?;
+
+    let target_dir = default_install_dir(opts);
+    if opts.action == SetupAction::Install {
+        cleanup_legacy_rc1_manifest(&target_dir);
+    }
+    progress(
+        0.15,
+        match opts.action {
+            SetupAction::Repair => "Repairing VEYXON CLI...",
+            SetupAction::Uninstall => "Removing VEYXON CLI...",
+            _ => "Installing VEYXON CLI...",
+        },
+    );
+    let msi_args = build_msiexec_args(&msi_file, opts);
+    let status = Command::new("msiexec.exe")
+        .args(&msi_args)
+        .status()
+        .map_err(|e| format!("failed to invoke msiexec.exe: {}", e))?;
+    let _ = fs::remove_dir_all(&temp_dir);
+    let code = status.code().unwrap_or(1);
+    if !is_msi_success(code) {
+        return Err(format!(
+            "Windows Installer (msiexec.exe) failed with exit code {}",
+            code
+        ));
+    }
+    progress(
+        0.7,
+        match opts.action {
+            SetupAction::Repair => "VEYXON CLI repaired.",
+            SetupAction::Uninstall => "VEYXON CLI removed.",
+            _ => "VEYXON CLI installed.",
+        },
+    );
+
+    let mut editor_outcomes = Vec::new();
+    if opts.action == SetupAction::Install && !selected_editors.is_empty() {
+        let vsix_path = target_dir.join("editors").join(VSIX_FILENAME);
+        let total = selected_editors.len() as f32;
+        for (i, editor) in selected_editors.iter().enumerate() {
+            progress(
+                0.7 + 0.25 * (i as f32 / total),
+                &format!("Installing extension into {}...", editor.display_name),
+            );
+            editor_outcomes.push(install_vsix_into_editor(editor, &vsix_path));
+        }
+    }
+    progress(1.0, "Done.");
+    Ok(InstallSummary {
+        target_dir,
+        editor_outcomes,
+    })
+}
+
 fn run_setup() -> Result<i32, String> {
     let mut opts = parse_args(env::args().skip(1))?;
     if opts.action == SetupAction::Help {
@@ -259,14 +375,17 @@ fn run_setup() -> Result<i32, String> {
         }
         return Ok(0);
     }
-    if IS_STUB == "1" {
-        return Err(
-            "This binary was compiled without an embedded MSI (VEYXON_IS_STUB=1); build via scripts/release/package-windows.ps1."
-                .to_string(),
-        );
-    }
-
     let interactive = !opts.silent && !opts.passive && io::stdin().is_terminal();
+    #[cfg(feature = "gui")]
+    if !opts.silent
+        && !opts.passive
+        && opts.action == SetupAction::Install
+        && opts.install_dir.is_none()
+        && !opts.per_machine
+        && opts.install_editors.is_none()
+    {
+        return gui::run_gui(opts);
+    }
     if interactive
         && opts.action == SetupAction::Install
         && !opts.per_machine
@@ -283,110 +402,100 @@ fn run_setup() -> Result<i32, String> {
         }
     }
 
-    let temp_dir = env::temp_dir().join(format!(
-        "veyxon-setup-{}-{}",
-        std::process::id(),
-        VERSION_STR.replace(['/', '\\', ' '], "_")
-    ));
-    fs::create_dir_all(&temp_dir).map_err(|e| {
-        format!(
-            "failed to create temp directory '{}': {}",
-            temp_dir.display(),
-            e
-        )
-    })?;
-    let msi_file = temp_dir.join(format!("veyxon-{}-windows-x64.msi", VERSION_STR));
-    fs::write(&msi_file, EMBEDDED_MSI)
-        .map_err(|e| format!("failed to extract embedded MSI: {}", e))?;
-
-    let target_dir = default_install_dir(&opts);
-    if opts.action == SetupAction::Install {
-        cleanup_legacy_rc1_manifest(&target_dir);
-    }
-
-    let msi_args = build_msiexec_args(&msi_file, &opts);
-    if interactive {
-        println!("Running Windows Installer ({})...", msi_file.display());
-    }
-    let status = Command::new("msiexec.exe")
-        .args(&msi_args)
-        .status()
-        .map_err(|e| format!("failed to invoke msiexec.exe: {}", e))?;
-    let _ = fs::remove_dir_all(&temp_dir);
-
-    let code = status.code().unwrap_or(1);
-    if !is_msi_success(code) {
-        return Err(format!(
-            "Windows Installer (msiexec.exe) failed with exit code {}",
-            code
-        ));
-    }
-
-    if opts.action != SetupAction::Install {
+    let selected: Vec<DetectedEditor> =
+        if opts.action == SetupAction::Install && opts.install_editors == Some(true) {
+            discover_editors()
+        } else {
+            Vec::new()
+        };
+    let summary = execute_install(&opts, &selected, &mut |_, msg| {
         if interactive {
-            println!("VEYXON operation completed successfully.");
+            println!("{}", msg);
         }
-        return Ok(0);
-    }
+    })?;
 
-    let installed_exe = target_dir.join("bin").join("veyxon.exe");
-    let vsix_path = target_dir.join("editors").join(VSIX_FILENAME);
-
-    let should_offer_editors = match opts.install_editors {
-        Some(v) => v,
-        None => interactive,
-    };
-
-    if should_offer_editors && vsix_path.is_file() {
-        let detected = discover_editors();
-        if detected.is_empty() {
-            if interactive {
+    if opts.action == SetupAction::Install && opts.install_editors.is_none() && interactive {
+        // Terminal flow: offer editors after install, as in 1.0.0.
+        let vsix_path = summary.target_dir.join("editors").join(VSIX_FILENAME);
+        if vsix_path.is_file() {
+            let detected = discover_editors();
+            if detected.is_empty() {
                 println!(
                     "No supported VS Code or Antigravity IDE installation detected. Combined VSIX saved at:\n  {}",
                     vsix_path.display()
                 );
-            }
-        } else {
-            let selected = if opts.install_editors == Some(true) {
-                (0..detected.len()).collect()
             } else {
-                select_editors_interactively(&detected)
-            };
-            for idx in selected {
-                let outcome = install_vsix_into_editor(&detected[idx], &vsix_path);
-                if outcome.success {
-                    println!(
-                        "[OK] {} ({}) — {}",
-                        outcome.display_name,
-                        outcome.cli_path.display(),
-                        outcome.detail
-                    );
-                } else {
-                    eprintln!(
-                        "[WARN] {} ({}) failed — {}",
-                        outcome.display_name,
-                        outcome.cli_path.display(),
-                        outcome.detail
-                    );
+                for idx in select_editors_interactively(&detected) {
+                    let outcome = install_vsix_into_editor(&detected[idx], &vsix_path);
+                    if outcome.success {
+                        println!("[OK] {} — {}", outcome.display_name, outcome.detail);
+                    } else {
+                        eprintln!(
+                            "[WARN] {} failed — {}",
+                            outcome.display_name, outcome.detail
+                        );
+                    }
                 }
             }
         }
     }
-
+    for outcome in &summary.editor_outcomes {
+        if outcome.success {
+            println!("[OK] {} — {}", outcome.display_name, outcome.detail);
+        } else {
+            eprintln!(
+                "[WARN] {} failed — {}",
+                outcome.display_name, outcome.detail
+            );
+        }
+    }
     if interactive {
         println!();
+        let installed_exe = summary.target_dir.join("bin").join("veyxon.exe");
         if installed_exe.is_file() {
             println!("Installed CLI: {}", installed_exe.display());
         }
-        println!("Combined VSIX: {}", vsix_path.display());
+        println!(
+            "Combined VSIX: {}",
+            summary
+                .target_dir
+                .join("editors")
+                .join(VSIX_FILENAME)
+                .display()
+        );
         println!("Open a new PowerShell window and run: veyxon --version");
         let _ = prompt_line("Press Enter to close...");
     }
-
     Ok(0)
 }
 
+/// With `windows_subsystem = "windows"` there is no console by default.
+/// If the user passed CLI arguments (terminal / silent / script use),
+/// attach to the parent process console so println!/eprintln! and the
+/// interactive prompts work exactly as before. No arguments = pure GUI
+/// launch = no console window, no flash. Failure (no parent console,
+/// e.g. silent run from a service) is harmless and ignored.
+#[cfg(windows)]
+fn attach_parent_console_if_cli() {
+    if env::args_os().len() <= 1 {
+        return;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = 0xFFFF_FFFF;
+    extern "system" {
+        fn AttachConsole(dw_process_id: u32) -> i32;
+    }
+    // SAFETY: plain Win32 call; must run before any stdio use so the
+    // standard handles resolve to the attached console.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
+#[cfg(not(windows))]
+fn attach_parent_console_if_cli() {}
+
 fn main() -> ExitCode {
+    attach_parent_console_if_cli();
     match run_setup() {
         Ok(0) => ExitCode::SUCCESS,
         Ok(code) => ExitCode::from((code & 0xff) as u8),

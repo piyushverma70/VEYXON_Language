@@ -101,8 +101,8 @@ fn check_invalid_arithmetic_and_comparisons() {
     let arith = check_source("a.vy", "x = \"hi\" - 1").expect_err("invalid subtraction");
     assert_eq!(arith[0].code, "S004");
 
-    let mix = check_source("m.vy", "x = 1 + 2.5").expect_err("mixed numeric");
-    assert_eq!(mix[0].code, "S004");
+    // v1.1.0: int-to-float promotion makes mixed numeric arithmetic valid.
+    check_source("m.vy", "x = 1 + 2.5").expect("mixed numeric promotes");
 
     let cmp = check_source("c.vy", "if \"a\" < \"b\"\nshow 1\nend")
         .expect_err("string ordering comparison");
@@ -265,10 +265,20 @@ fn check_lists_types_indexing_mutability_and_errors() {
     let empty = check_source("emp.vy", "x = []").expect_err("empty untyped list must fail");
     assert_eq!(empty[0].code, "S016");
 
-    // Nested list rejected
-    let nested = check_source("nest.vy", "x: List<List<i32>> = []")
-        .expect_err("nested list must be rejected");
-    assert_eq!(nested[0].code, "S015");
+    // Nested lists are supported (v1.1.0)
+    assert!(
+        check_source("nest.vy", "x: List<List<i32>> = [[1, 2], [3]]")
+            .expect("nested list should pass")
+            .is_fully_resolved()
+    );
+    assert!(check_source("nest2.vy", "x = [[1], [2, 3]]")
+        .expect("inferred nested list should pass")
+        .is_fully_resolved());
+
+    // List of maps remains rejected
+    let nested_map = check_source("nestmap.vy", "x: List<Map<String, i32>> = []")
+        .expect_err("list of maps must be rejected");
+    assert_eq!(nested_map[0].code, "S015");
 
     // Invalid index type rejected
     let bad_idx =

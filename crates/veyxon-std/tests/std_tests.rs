@@ -80,11 +80,10 @@ fn math_functions_and_edge_cases() {
             .code,
         "R005"
     );
+    // v1.1.0: int-to-float promotion makes mixed numeric args valid.
     assert_eq!(
-        call_std("t.vy", "math.min", &[Value::Int(1), Value::Float(2.0)], s)
-            .unwrap_err()
-            .code,
-        "R003"
+        call_std("t.vy", "math.min", &[Value::Int(1), Value::Float(2.0)], s).unwrap(),
+        Value::Float(1.0)
     );
 }
 

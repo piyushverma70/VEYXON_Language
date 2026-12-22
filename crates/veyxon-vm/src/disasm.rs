@@ -49,6 +49,9 @@ pub fn format_bytecode(module: &BytecodeModule) -> String {
                     }
                 }
                 Op::Neg { dst, src } => format!("NEG         {}, {}", dst, src),
+                Op::Convert { dst, src, to } => {
+                    format!("CONVERT     {}, {} -> {}", dst, src, to)
+                }
                 Op::Not { dst, src } => format!("NOT         {}, {}", dst, src),
                 Op::Add { dst, a, b } => format!("ADD         {}, {}, {}", dst, a, b),
                 Op::Sub { dst, a, b } => format!("SUB         {}, {}, {}", dst, a, b),

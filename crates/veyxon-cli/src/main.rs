@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use veyxon_interp::Interpreter;
-use veyxon_net_crypto::policy::{
-    CliAllowNet, ManifestNetworkSpec, NetworkPolicy, ALLOW_ENV, LEGACY_ALLOW_ENV,
-};
+use veyxon_net_crypto::policy::{CliAllowNet, ManifestNetworkSpec, NetworkPolicy, ALLOW_ENV};
 use veyxon_syntax::Stmt;
 
+mod doctor;
 mod pkg_cmd;
+mod preview;
+mod setup_cmd;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -50,6 +51,18 @@ fn main() {
         }
         "build" => {
             run_build(&args[2..]);
+            return;
+        }
+        "doctor" => {
+            doctor::run_doctor(&args[2..]);
+            return;
+        }
+        "setup" => {
+            setup_cmd::run_setup(&args[2..]);
+            return;
+        }
+        "preview" => {
+            preview::run_preview(&args[2..]);
             return;
         }
         "test" => {
@@ -283,22 +296,7 @@ fn resolve_execution_policy(
     } else if intersect_runtime_env {
         let env_allow = match env::var(ALLOW_ENV) {
             Ok(v) => Some(v),
-            Err(env::VarError::NotPresent) => match env::var(LEGACY_ALLOW_ENV) {
-                Ok(v) => {
-                    eprintln!(
-                        "warning: environment variable '{}' is deprecated; use '{}' instead.",
-                        LEGACY_ALLOW_ENV, ALLOW_ENV
-                    );
-                    Some(v)
-                }
-                Err(env::VarError::NotPresent) => None,
-                Err(env::VarError::NotUnicode(_)) => {
-                    return Err(format!(
-                        "error[R024]: Environment variable {} is not valid UTF-8.",
-                        LEGACY_ALLOW_ENV
-                    ));
-                }
-            },
+            Err(env::VarError::NotPresent) => None,
             Err(env::VarError::NotUnicode(_)) => {
                 return Err(format!(
                     "error[R024]: Environment variable {} is not valid UTF-8.",
@@ -1029,6 +1027,11 @@ fn print_usage() {
         "  veyxon vm <file.vy>        Execute a VEYXON program in the VM (--allow-net[=HOSTS])"
     );
     eprintln!("  veyxon test <path>       Run '*_test.vy' tests in a file or directory (--allow-net[=HOSTS])");
+    eprintln!("  veyxon preview <file.vy> Build browser WASM, serve it locally and open the browser (--port, --no-open)");
+    eprintln!(
+        "  veyxon doctor            Check CLI version, PATH, compiler tools and target readiness"
+    );
+    eprintln!("  veyxon setup [target]    Guided optional toolchain setup (native, wasm, wasi, android; --yes, --dry-run)");
     eprintln!("  veyxon repl              Start interactive REPL");
     eprintln!("  veyxon lsp               Start Language Server Protocol server over stdio");
     eprintln!(

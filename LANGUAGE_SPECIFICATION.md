@@ -38,12 +38,12 @@
 - **Functions (`CONFIRMED`, `D-020`):**
   - Declared with `function name(param1, param2)` (optional `: Type` annotations per parameter) and closed with `end`.
   - Values are returned explicitly with `return <expr>` (or bare `return` / falling off the end for `Unit`).
-  - Explicit return type syntax (e.g., `-> i32`) is not yet implemented (`OPEN`, `Q-014`/`Q-016`).
+  - Optional explicit return type annotation: `function add(a, b) -> i32`. Return values are checked against it (`S010`/`R003`); a non-`Unit` annotated function must return a value. Numeric returns widen implicitly (e.g. `i32` value for `-> f64`).
 - **Control Flow (`PROPOSED`):**
   - Conditionals: `if <bool_expr> ... [else if <bool_expr> ...]* [else ...] end` (`P-012`).
   - Counted loops: `repeat <i32_expr> times ... end` (negative/zero counts execute 0 iterations).
   - While loops: `while <bool_expr> ... end` (`P-017`).
-  - For loops: `for <ident> in <list_expr> ... end` and integer ranges `for <ident> in <start>..<end>` (half-open) or `<start>..=<end>` (inclusive) (`P-017`). Loop variables are immutable (`S003`) and scoped to the loop body.
+  - For loops: `for <ident> in <list_expr> ... end` and integer ranges `for <ident> in <start>..<end>` (half-open/exclusive) or `<start>..=<end>` (inclusive) (`P-017`). Range bounds may be `i32` or `i64` (mixed bounds promote to `i64`); empty/reversed ranges run zero iterations. Loop variables are immutable (`S003`) and scoped to the loop body.
   - Loop control: `break` and `continue` target the nearest enclosing `repeat`/`while`/`for` loop.
 
 ---
@@ -54,12 +54,12 @@ From **lowest** to **highest** precedence (`veyxon-syntax/src/parser.rs`):
 1. Logical OR: `or` (short-circuit, `Bool -> Bool -> Bool`)
 2. Logical AND: `and` (short-circuit, `Bool -> Bool -> Bool`)
 3. Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=` (return `Bool`; ordering `<`/`<=`/`>`/`>=` apply to numeric types)
-4. Additive: `+`, `-` (`i32`, `f64`; `+` also concatenates `String + String`)
-5. Multiplicative: `*`, `/`, `%` (`i32`, `f64`)
+4. Additive: `+`, `-` (numeric; `+` also concatenates `String + String`)
+5. Multiplicative: `*`, `/`, `%` (numeric)
 6. Unary: `-` (numeric negation), `not` (`Bool` negation)
 7. Postfix & Primary: calls `f(...)`, member calls `mod.fn(...)`, indexing `xs[i]`, literals, identifiers, `(...)`, `[...]`
 
-No implicit lossy coercions (`P-003`): `String + i32` is rejected (`S004`/`R003`); use `"{x}"` interpolation instead.
+Numeric promotion: int+int widens to the wider int, float+float to the wider float, and int+float takes the float operand's type (so `price * 2` works for `price: f64`). Comparisons/equality promote the same way. No implicit lossy coercions (`P-003`): `String + i32` is rejected (`S004`/`R003`); use `"{x}"` interpolation instead.
 
 ---
 
@@ -69,16 +69,18 @@ No implicit lossy coercions (`P-003`): `String + i32` is rejected (`S004`/`R003`
   - Static typing with automatic type inference and optional `name: Type` annotations.
   - `i32` is a signed 32-bit integer only and rejects strings and decimals at check time.
 - **Implemented Primitive Types (`PROPOSED`):**
-  - `i32` (default integer literal type, checked arithmetic: overflow `R005`, div/mod by zero `R006`)
+  - `i32` (default integer literal type when it fits, checked arithmetic: overflow `R005`, div/mod by zero `R006`)
+  - `i64` (integer literals beyond `i32` range infer `i64`; checked arithmetic, overflow `R005`)
+  - `f32` (scalar single-precision float, e.g. `x: f32 = 1.5`; decimal literals are `f64` and narrow only where an `f32` type is expected)
   - `f64` (default decimal literal type, IEEE-754)
   - `Bool` (`true`, `false`)
   - `String` (UTF-8)
   - `Unit` (functions without a return value)
-  - *(Sized `i8`/`i16`/`i64`/`u8`–`u64`, scalar `f32`, `Char`, `Bytes`, and `Option<T>`/`Result<T, E>` are **not** yet implemented; `OPEN`.)*
+  - *(Other sized types `i8`/`i16`/`u8`–`u64`, `Char`, `Bytes`, and `Option<T>`/`Result<T, E>` are **not** yet implemented; `OPEN`.)*
 - **Implemented Composite Types (`PROPOSED`):**
-  - `List<T>` where `T` in `{i32, f64, String, Bool}` (`P-016`/`P-018`). Empty `[]` requires `List<T>` annotation (`S016`). Zero-based `i32` indexing; out-of-bounds traps with `R013`.
-  - `Map<K, V>` where `K` in `{i32, String, Bool}` and `V` in `{i32, f64, String, Bool}` (`P-018`). Deterministic sorted key order (`BTreeMap`). Empty maps require `var m: Map<K, V> = map.new()` (`S016`). Missing `map.get` traps with `R016`.
-  - Nested collections (`List<List<T>>`, `Map<K, List<V>>`, etc.) are rejected (`S015`, `Q-020`).
+  - `List<T>` where `T` in `{i32, i64, f32, f64, String, Bool}` or a nested `List<T>` (`P-016`/`P-018`). Empty `[]` requires `List<T>` annotation (`S016`). Zero-based `i32` indexing; out-of-bounds traps with `R013`.
+  - `Map<K, V>` where `K` in `{i32, i64, String, Bool}` and `V` is a scalar or `List<T>` (`P-018`). Deterministic sorted key order (`BTreeMap`). Empty maps require `var m: Map<K, V> = map.new()` (`S016`). Missing `map.get` traps with `R016`.
+  - Nested lists (`List<List<T>>`, any depth) and list map values (`Map<K, List<V>>`) are supported. Lists/maps of maps or tensors remain rejected (`S015`).
   - `Tensor<i32>`, `Tensor<f32>`, `Tensor<f64>` (`P-031`): rank 1–8 contiguous row-major tensors (`use tensor`), max 512 MiB per tensor.
 - **Function Inference (`PROPOSED`, `P-015`):**
   - `veyxon-sema` infers unannotated parameter and return types via bounded fixpoint propagation from call sites and bodies. Conflicting call-site types emit `S014`. Uncalled unannotated functions whose parameter or return types cannot be inferred are rejected statically with `S019` across `check`, `run`, `vm`, and `build` (and `veyxon-ir` independently enforces `IR001` on unresolved types).

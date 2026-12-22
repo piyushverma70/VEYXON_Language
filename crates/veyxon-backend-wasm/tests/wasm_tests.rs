@@ -1663,3 +1663,42 @@ show "{r}"
     let _ = release_wasm;
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn wasm_v110_i64_f32_nested_lists_promotion_parity() {
+    assert_three_way_wasm_parity(
+        "v110",
+        "v110.vy",
+        r#"
+function add(a, b) -> i32
+    return a + b
+end
+show add(10, 20)
+big: i64 = 5000000000
+show big + 1
+small: f32 = 0.1
+show small
+price: f64 = 9.5
+show price * 2
+grid = [[1, 2], [3, 4]]
+show grid
+show grid[1][0]
+use list
+var typed: List<List<i32>> = [[], [7]]
+list.push(typed, [8, 9])
+show typed
+use map
+var m: Map<i64, List<i32>> = map.new()
+map.set(m, 5000000000, [1, 2])
+map.set(m, 7, [3])
+show map.get(m, 7)
+show m
+var total = 0
+for i in 1..=10
+    total = total + i
+end
+show total
+show "big={big} small={small}"
+"#,
+    );
+}

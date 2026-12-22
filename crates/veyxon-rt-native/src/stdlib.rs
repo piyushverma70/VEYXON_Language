@@ -37,6 +37,36 @@ pub unsafe extern "C" fn veyxon_rt_math_abs_i32(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_math_abs_i64(
+    n: i64,
+    file_ptr: *const u8,
+    file_len: usize,
+    line: u32,
+    col: u32,
+) -> i64 {
+    ffi_guard(|| match n.checked_abs() {
+        Some(v) => v,
+        None => {
+            // SAFETY: Valid diagnostic slice.
+            let file = unsafe { str_from_raw(file_ptr, file_len) };
+            fatal_runtime_error(
+                "R005",
+                &file,
+                line,
+                col,
+                &format!("Integer overflow in 'math.abs({})'.", n),
+                "i64::MIN cannot be negated as i64.",
+            );
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn veyxon_rt_math_abs_f32(n: f32) -> f32 {
+    n.abs()
+}
+
+#[no_mangle]
 pub extern "C" fn veyxon_rt_math_abs_f64(n: f64) -> f64 {
     n.abs()
 }
@@ -59,6 +89,56 @@ pub extern "C" fn veyxon_rt_math_max_i32(a: i32, b: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn veyxon_rt_math_max_f64(a: f64, b: f64) -> f64 {
     a.max(b)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_math_sqrt_i64(
+    n: i64,
+    file_ptr: *const u8,
+    file_len: usize,
+    line: u32,
+    col: u32,
+) -> f64 {
+    ffi_guard(|| {
+        if n < 0 {
+            // SAFETY: Valid diagnostic slice.
+            let file = unsafe { str_from_raw(file_ptr, file_len) };
+            fatal_runtime_error(
+                "R005",
+                &file,
+                line,
+                col,
+                &format!("Cannot take square root of negative number '{}'.", n),
+                "Pass a non-negative number to 'math.sqrt'.",
+            );
+        }
+        (n as f64).sqrt()
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_math_sqrt_f32(
+    n: f32,
+    file_ptr: *const u8,
+    file_len: usize,
+    line: u32,
+    col: u32,
+) -> f64 {
+    ffi_guard(|| {
+        if n < 0.0 || n.is_nan() {
+            // SAFETY: Valid diagnostic slice.
+            let file = unsafe { str_from_raw(file_ptr, file_len) };
+            fatal_runtime_error(
+                "R005",
+                &file,
+                line,
+                col,
+                &format!("Cannot take square root of '{}'.", n),
+                "Pass a non-negative number to 'math.sqrt'.",
+            );
+        }
+        f64::from(n).sqrt()
+    })
 }
 
 #[no_mangle]

@@ -443,14 +443,3 @@ fn cli_android_arm64_embeds_manifest_policy() {
 
     let _ = fs::remove_dir_all(&dir);
 }
-
-#[test]
-fn deprecated_vyron_cli_wrapper_forwards_to_veyxon() {
-    let vyron_exe = PathBuf::from(env!("CARGO_BIN_EXE_vyron"));
-    let out = Command::new(&vyron_exe).arg("--version").output().unwrap();
-    assert!(out.status.success());
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stdout.contains("veyxon 1.0.0"), "stdout was: {}", stdout);
-    assert!(stderr.contains("deprecated"), "stderr was: {}", stderr);
-}

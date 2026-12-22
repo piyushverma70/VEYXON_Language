@@ -1,8 +1,8 @@
 //! Native homogeneous `List<T>` runtime with ARC + Copy-on-Write.
 
 use crate::mem::{
-    alloc_fatal, fatal_runtime_error, ffi_guard, format_f64, str_from_raw, try_reserve_vec_exact,
-    ArcBox, StrHandle, VeyxonStrObj,
+    alloc_fatal, fatal_runtime_error, ffi_guard, format_f32, format_f64, str_from_raw,
+    try_reserve_vec_exact, ArcBox, StrHandle, VeyxonStrObj,
 };
 use crate::strings::VeyxonStrBuilder;
 
@@ -13,6 +13,10 @@ pub enum NativeElemTag {
     F64 = 1,
     Bool = 2,
     String = 3,
+    I64 = 4,
+    F32 = 5,
+    /// Nested list element (`List<List<T>>`); payload is a list pointer.
+    List = 6,
 }
 
 impl NativeElemTag {
@@ -22,6 +26,9 @@ impl NativeElemTag {
             1 => Some(Self::F64),
             2 => Some(Self::Bool),
             3 => Some(Self::String),
+            4 => Some(Self::I64),
+            5 => Some(Self::F32),
+            6 => Some(Self::List),
             _ => None,
         }
     }
@@ -30,9 +37,66 @@ impl NativeElemTag {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ListStorage {
     I32(Vec<i32>),
+    I64(Vec<i64>),
+    F32(Vec<f32>),
     F64(Vec<f64>),
     Bool(Vec<bool>),
     Str(Vec<StrHandle>),
+    List(Vec<ListHandle>),
+}
+
+/// Owned ARC handle to a nested list, mirroring `StrHandle` semantics.
+pub struct ListHandle(*mut VeyxonListBox);
+
+impl ListHandle {
+    /// # Safety
+    /// `p` must be a valid live `VeyxonListBox` pointer (or null, treated
+    /// as an empty i32 list); its refcount will be incremented.
+    pub unsafe fn from_borrowed(p: *mut VeyxonListBox) -> Self {
+        if p.is_null() {
+            return Self(ArcBox::into_raw(ListStorage::I32(Vec::new())));
+        }
+        // SAFETY: Caller guarantees `p` is live.
+        unsafe { ArcBox::retain(p) };
+        Self(p)
+    }
+
+    pub fn into_raw(self) -> *mut VeyxonListBox {
+        let md = std::mem::ManuallyDrop::new(self);
+        md.0
+    }
+
+    pub fn storage(&self) -> &ListStorage {
+        // SAFETY: Handle owns a strong reference while alive.
+        unsafe { ArcBox::borrow(self.0) }
+    }
+}
+
+impl Clone for ListHandle {
+    fn clone(&self) -> Self {
+        // SAFETY: `self.0` is live for `&self`.
+        unsafe { ArcBox::retain(self.0) };
+        Self(self.0)
+    }
+}
+
+impl Drop for ListHandle {
+    fn drop(&mut self) {
+        // SAFETY: Releases this handle's owned reference.
+        unsafe { ArcBox::release(self.0) };
+    }
+}
+
+impl std::fmt::Debug for ListHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ListHandle({})", self.storage().format_display())
+    }
+}
+
+impl PartialEq for ListHandle {
+    fn eq(&self, other: &Self) -> bool {
+        self.storage() == other.storage()
+    }
 }
 
 impl ListStorage {
@@ -47,9 +111,12 @@ impl ListStorage {
         }
         match tag {
             NativeElemTag::I32 => Ok(Self::I32(empty_with_cap(cap)?)),
+            NativeElemTag::I64 => Ok(Self::I64(empty_with_cap(cap)?)),
+            NativeElemTag::F32 => Ok(Self::F32(empty_with_cap(cap)?)),
             NativeElemTag::F64 => Ok(Self::F64(empty_with_cap(cap)?)),
             NativeElemTag::Bool => Ok(Self::Bool(empty_with_cap(cap)?)),
             NativeElemTag::String => Ok(Self::Str(empty_with_cap(cap)?)),
+            NativeElemTag::List => Ok(Self::List(empty_with_cap(cap)?)),
         }
     }
 
@@ -60,9 +127,12 @@ impl ListStorage {
     pub fn len(&self) -> usize {
         match self {
             ListStorage::I32(v) => v.len(),
+            ListStorage::I64(v) => v.len(),
+            ListStorage::F32(v) => v.len(),
             ListStorage::F64(v) => v.len(),
             ListStorage::Bool(v) => v.len(),
             ListStorage::Str(v) => v.len(),
+            ListStorage::List(v) => v.len(),
         }
     }
 
@@ -72,6 +142,16 @@ impl ListStorage {
             ListStorage::I32(v) => {
                 for n in v {
                     parts.push(n.to_string());
+                }
+            }
+            ListStorage::I64(v) => {
+                for n in v {
+                    parts.push(n.to_string());
+                }
+            }
+            ListStorage::F32(v) => {
+                for n in v {
+                    parts.push(format_f32(*n));
                 }
             }
             ListStorage::F64(v) => {
@@ -87,6 +167,11 @@ impl ListStorage {
             ListStorage::Str(v) => {
                 for s in v {
                     parts.push(format!("{:?}", s.as_str()));
+                }
+            }
+            ListStorage::List(v) => {
+                for inner in v {
+                    parts.push(inner.storage().format_display());
                 }
             }
         }
@@ -121,6 +206,26 @@ impl ListStorage {
                 let h = unsafe { StrHandle::from_borrowed(raw as usize as *const VeyxonStrObj) };
                 v.push(h);
             }
+            ListStorage::I64(v) => {
+                if !try_reserve_vec_exact(v, 1) {
+                    return false;
+                }
+                v.push(raw as i64);
+            }
+            ListStorage::F32(v) => {
+                if !try_reserve_vec_exact(v, 1) {
+                    return false;
+                }
+                v.push(f32::from_bits(raw as u32));
+            }
+            ListStorage::List(v) => {
+                if !try_reserve_vec_exact(v, 1) {
+                    return false;
+                }
+                // SAFETY: Caller passes valid borrowed list pointer packed in `raw`.
+                let h = unsafe { ListHandle::from_borrowed(raw as usize as *mut VeyxonListBox) };
+                v.push(h);
+            }
         }
         true
     }
@@ -128,20 +233,29 @@ impl ListStorage {
     fn get_raw(&self, idx: usize) -> u64 {
         match self {
             ListStorage::I32(v) => (v[idx] as u32) as u64,
+            ListStorage::I64(v) => v[idx] as u64,
+            ListStorage::F32(v) => u64::from(v[idx].to_bits()),
             ListStorage::F64(v) => v[idx].to_bits(),
             ListStorage::Bool(v) => u64::from(v[idx]),
             ListStorage::Str(v) => v[idx].clone().into_raw() as usize as u64,
+            ListStorage::List(v) => v[idx].clone().into_raw() as usize as u64,
         }
     }
 
     fn set_raw(&mut self, idx: usize, raw: u64) {
         match self {
             ListStorage::I32(v) => v[idx] = raw as i32,
+            ListStorage::I64(v) => v[idx] = raw as i64,
+            ListStorage::F32(v) => v[idx] = f32::from_bits(raw as u32),
             ListStorage::F64(v) => v[idx] = f64::from_bits(raw),
             ListStorage::Bool(v) => v[idx] = raw != 0,
             ListStorage::Str(v) => {
                 // SAFETY: Caller passes valid borrowed `VeyxonStrObj` pointer packed in `raw`.
                 v[idx] = unsafe { StrHandle::from_borrowed(raw as usize as *const VeyxonStrObj) };
+            }
+            ListStorage::List(v) => {
+                // SAFETY: Caller passes valid borrowed list pointer packed in `raw`.
+                v[idx] = unsafe { ListHandle::from_borrowed(raw as usize as *mut VeyxonListBox) };
             }
         }
     }
@@ -149,18 +263,24 @@ impl ListStorage {
     fn pop_raw(&mut self) -> Option<u64> {
         match self {
             ListStorage::I32(v) => v.pop().map(|x| (x as u32) as u64),
+            ListStorage::I64(v) => v.pop().map(|x| x as u64),
+            ListStorage::F32(v) => v.pop().map(|x| u64::from(x.to_bits())),
             ListStorage::F64(v) => v.pop().map(f64::to_bits),
             ListStorage::Bool(v) => v.pop().map(u64::from),
             ListStorage::Str(v) => v.pop().map(|h| h.into_raw() as usize as u64),
+            ListStorage::List(v) => v.pop().map(|h| h.into_raw() as usize as u64),
         }
     }
 
     fn remove_raw(&mut self, idx: usize) -> u64 {
         match self {
             ListStorage::I32(v) => (v.remove(idx) as u32) as u64,
+            ListStorage::I64(v) => v.remove(idx) as u64,
+            ListStorage::F32(v) => u64::from(v.remove(idx).to_bits()),
             ListStorage::F64(v) => v.remove(idx).to_bits(),
             ListStorage::Bool(v) => u64::from(v.remove(idx)),
             ListStorage::Str(v) => v.remove(idx).into_raw() as usize as u64,
+            ListStorage::List(v) => v.remove(idx).into_raw() as usize as u64,
         }
     }
 }

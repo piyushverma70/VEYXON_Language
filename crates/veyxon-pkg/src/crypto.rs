@@ -252,12 +252,7 @@ fn collect_dir_files(
         let path = entry.path();
         let file_name = entry.file_name();
         let name = file_name.to_string_lossy();
-        if !include_tool_dirs
-            && (name == ".veyxon-build"
-                || name == ".vyron-build"
-                || name == ".git"
-                || name == "target")
-        {
+        if !include_tool_dirs && (name == ".veyxon-build" || name == ".git" || name == "target") {
             continue;
         }
         let meta = fs::symlink_metadata(&path).map_err(|e| {

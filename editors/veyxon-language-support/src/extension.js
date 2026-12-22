@@ -27,24 +27,15 @@ function findInPath(exeName) {
   return null;
 }
 
-function resolveServerCommand(configuredRaw, legacyConfiguredRaw) {
+function resolveServerCommand(configuredRaw) {
   const configured = stripQuotes(configuredRaw);
   if (configured.length > 0) {
     return { command: configured, source: "veyxon.serverPath", exists: fs.existsSync(configured) || !path.isAbsolute(configured) };
-  }
-  const legacyConfigured = stripQuotes(legacyConfiguredRaw);
-  if (legacyConfigured.length > 0) {
-    return { command: legacyConfigured, source: "vyron.serverPath (deprecated)", exists: fs.existsSync(legacyConfigured) || !path.isAbsolute(legacyConfigured) };
   }
   const exeName = process.platform === "win32" ? "veyxon.exe" : "veyxon";
   const onPath = findInPath(exeName);
   if (onPath) {
     return { command: onPath, source: "PATH", exists: true };
-  }
-  const legacyExeName = process.platform === "win32" ? "vyron.exe" : "vyron";
-  const legacyOnPath = findInPath(legacyExeName);
-  if (legacyOnPath) {
-    return { command: legacyOnPath, source: "PATH (deprecated vyron)", exists: true };
   }
   const standardCandidates =
     process.platform === "win32"
@@ -55,15 +46,11 @@ function resolveServerCommand(configuredRaw, legacyConfiguredRaw) {
           process.env.ProgramFiles
             ? path.join(process.env.ProgramFiles, "VEYXON", "bin", "veyxon.exe")
             : null,
-          process.env.LOCALAPPDATA
-            ? path.join(process.env.LOCALAPPDATA, "Programs", "VYRON", "bin", "vyron.exe")
-            : null,
         ]
       : [
           path.join(os.homedir(), ".local", "veyxon", "bin", "veyxon"),
           "/usr/local/bin/veyxon",
           "/usr/bin/veyxon",
-          path.join(os.homedir(), ".local", "vyron", "bin", "vyron"),
         ];
   for (const cand of standardCandidates) {
     if (cand && fs.existsSync(cand)) {
@@ -240,8 +227,7 @@ async function activate(context) {
   context.subscriptions.push(outputChannel, diagnostics);
 
   const cfg = vscode.workspace.getConfiguration("veyxon");
-  const legacyCfg = vscode.workspace.getConfiguration("vyron");
-  const resolved = resolveServerCommand(cfg.get("serverPath"), legacyCfg.get("serverPath"));
+  const resolved = resolveServerCommand(cfg.get("serverPath"));
   outputChannel.appendLine(
     `[veyxon-lsp] Resolved CLI '${resolved.command}' via ${resolved.source} (found=${resolved.exists})`
   );

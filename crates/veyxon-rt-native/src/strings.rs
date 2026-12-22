@@ -4,8 +4,9 @@ use std::cell::RefCell;
 use std::slice;
 
 use crate::mem::{
-    alloc_fatal, alloc_heap_str_bytes, bytes_from_raw, empty_str_ptr, fatal_runtime_error,
-    ffi_guard, release_str_ptr, retain_str_ptr, str_from_raw, str_ref, write_f64_fmt, VeyxonStrObj,
+    alloc_fatal, alloc_heap_str_bytes, bytes_from_raw, concat_str_objs, empty_str_ptr,
+    fatal_runtime_error, ffi_guard, release_str_ptr, retain_str_ptr, str_from_raw, str_ref,
+    write_f32_fmt, write_f64_fmt, VeyxonStrObj,
 };
 
 pub struct VeyxonStrBuilder {
@@ -54,15 +55,6 @@ fn try_map_case(text: &str, upper: bool) -> Option<String> {
     Some(out)
 }
 
-fn try_concat(a: &str, b: &str) -> Option<String> {
-    let total = a.len().checked_add(b.len())?;
-    let mut out = String::new();
-    out.try_reserve_exact(total).ok()?;
-    out.push_str(a);
-    out.push_str(b);
-    Some(out)
-}
-
 #[no_mangle]
 pub unsafe extern "C" fn veyxon_rt_str_retain(s: *const VeyxonStrObj) {
     // SAFETY: Caller upholds valid or null `VeyxonStrObj`.
@@ -104,16 +96,10 @@ pub unsafe extern "C" fn veyxon_rt_str_concat(
     b: *const VeyxonStrObj,
 ) -> *const VeyxonStrObj {
     ffi_guard(|| {
+        // Single-allocation concat with growth capacity; uniquely-owned
+        // left operands extend in place (see `concat_str_objs`).
         // SAFETY: Borrowed inputs valid for duration of call.
-        let sa = unsafe { str_ref(a) };
-        let sb = unsafe { str_ref(b) };
-        if sa.is_empty() && sb.is_empty() {
-            return empty_str_ptr();
-        }
-        match try_concat(&sa, &sb) {
-            Some(out) => alloc_heap_str_bytes(out.as_bytes()),
-            None => alloc_fatal(),
-        }
+        unsafe { concat_str_objs(a, b) }
     })
 }
 
@@ -252,6 +238,35 @@ pub unsafe extern "C" fn veyxon_rt_sb_push_i32(sb: *mut VeyxonStrBuilder, v: i32
                 alloc_fatal();
             }
             let _ = write!(buf, "{}", v);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_sb_push_i64(sb: *mut VeyxonStrBuilder, v: i64) {
+    ffi_guard(|| {
+        if !sb.is_null() {
+            use std::fmt::Write;
+            // SAFETY: Exclusive builder access. An i64 formats in at most 20 bytes.
+            let buf = unsafe { &mut (*sb).buf };
+            if buf.try_reserve(24).is_err() {
+                alloc_fatal();
+            }
+            let _ = write!(buf, "{}", v);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_sb_push_f32(sb: *mut VeyxonStrBuilder, v: f32) {
+    ffi_guard(|| {
+        if !sb.is_null() {
+            // SAFETY: Exclusive builder access.
+            let buf = unsafe { &mut (*sb).buf };
+            if buf.try_reserve(32).is_err() {
+                alloc_fatal();
+            }
+            write_f32_fmt(buf, v);
         }
     });
 }

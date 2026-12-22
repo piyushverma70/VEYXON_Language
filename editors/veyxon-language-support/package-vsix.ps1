@@ -22,6 +22,7 @@ try {
     Copy-Item -Path (Join-Path $extDir 'package.json') -Destination $payload
     Copy-Item -Path (Join-Path $extDir 'language-configuration.json') -Destination $payload
     Copy-Item -Path (Join-Path $extDir 'README.md') -Destination $payload
+    Copy-Item -Path (Join-Path $extDir 'icon.png') -Destination $payload
     $repoRoot = (Resolve-Path (Join-Path $extDir '..\..')).Path
     foreach ($rootFile in @('ASSET_PROVENANCE.md', 'LICENSE-MIT', 'LICENSE-APACHE')) {
         $p = Join-Path $repoRoot $rootFile
@@ -43,6 +44,7 @@ try {
   <Default Extension=".json" ContentType="application/json"/>
   <Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".svg" ContentType="image/svg+xml"/>
+  <Default Extension=".png" ContentType="image/png"/>
   <Default Extension=".md" ContentType="text/markdown"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Override PartName="/extension/LICENSE-MIT" ContentType="text/plain"/>

@@ -18,7 +18,7 @@ pub struct WasmToolchainPaths {
 impl WasmToolchainPaths {
     pub fn discover(entry_file: &str) -> Result<Self, Vec<Diagnostic>> {
         let span = Span::new(1, 1, 1);
-        let env_dir = env::var_os("VEYXON_LLVM_BIN").or_else(|| env::var_os("VYRON_LLVM_BIN"));
+        let env_dir = env::var_os("VEYXON_LLVM_BIN");
         let fallbacks = [Path::new("/usr/bin"), Path::new("/usr/bin")];
 
         let llvm_as = find_tool(

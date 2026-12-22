@@ -178,6 +178,17 @@ pub fn format_f64(n: f64) -> String {
     }
 }
 
+pub fn format_f32(n: f32) -> String {
+    if n == 0.0 && n.is_sign_negative() {
+        return "-0.0".to_string();
+    }
+    if n.is_finite() && n.fract() == 0.0 {
+        format!("{:.1}", n)
+    } else {
+        format!("{}", n)
+    }
+}
+
 /// Entrypoint runner for the generated WASI component `main()`.
 ///
 /// # Safety
@@ -219,6 +230,16 @@ fn write_line_inner(s: &str) {
 #[no_mangle]
 pub extern "C" fn veyxon_host_show_i32(val: i32) {
     wasi_guard(|| write_line(&val.to_string()));
+}
+
+#[no_mangle]
+pub extern "C" fn veyxon_host_show_i64(val: i64) {
+    wasi_guard(|| write_line(&val.to_string()));
+}
+
+#[no_mangle]
+pub extern "C" fn veyxon_host_show_f32(val: f32) {
+    wasi_guard(|| write_line(&format_f32(val)));
 }
 
 #[no_mangle]
@@ -266,6 +287,34 @@ unsafe fn write_fmt_buf(dst: *mut u8, cap: i32, text: &str) -> i32 {
 pub unsafe extern "C" fn veyxon_host_fmt_i32(val: i32, dst: *mut u8, cap: i32) -> i32 {
     wasi_guard(|| {
         let s = val.to_string();
+        // SAFETY: `dst` and `cap` are validated in `write_fmt_buf`.
+        unsafe { write_fmt_buf(dst, cap, &s) }
+    })
+}
+
+/// Format an `i64` into `dst` (up to `cap` bytes), returning byte count written.
+///
+/// # Safety
+///
+/// `dst` must be writable for at least `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_host_fmt_i64(val: i64, dst: *mut u8, cap: i32) -> i32 {
+    wasi_guard(|| {
+        let s = val.to_string();
+        // SAFETY: `dst` and `cap` are validated in `write_fmt_buf`.
+        unsafe { write_fmt_buf(dst, cap, &s) }
+    })
+}
+
+/// Format an `f32` into `dst` (up to `cap` bytes), returning byte count written.
+///
+/// # Safety
+///
+/// `dst` must be writable for at least `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_host_fmt_f32(val: f32, dst: *mut u8, cap: i32) -> i32 {
+    wasi_guard(|| {
+        let s = format_f32(val);
         // SAFETY: `dst` and `cap` are validated in `write_fmt_buf`.
         unsafe { write_fmt_buf(dst, cap, &s) }
     })
@@ -363,6 +412,21 @@ pub unsafe extern "C" fn veyxon_host_str_lower_alloc(
 }
 
 unsafe fn format_list_elem(data: *const u8, idx: usize, elem_kind: i32) -> String {
+    if elem_kind >= 100 {
+        // Nested list element: 32-bit pointer to inner list header.
+        let p = unsafe { data.add(idx * 4) as *const u32 };
+        let list_addr = unsafe { p.read_unaligned() } as usize;
+        let (len, inner_data) = unsafe { list_len_and_data(list_addr as *const u8) };
+        let mut out = String::from("[");
+        for i in 0..len {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            out.push_str(&unsafe { format_list_elem(inner_data, i, elem_kind - 100) });
+        }
+        out.push(']');
+        return out;
+    }
     match elem_kind {
         0 => {
             // i32 (4 bytes)
@@ -389,6 +453,18 @@ unsafe fn format_list_elem(data: *const u8, idx: usize, elem_kind: i32) -> Strin
                 let sbytes = unsafe { read_utf8_bytes(str_ptr.add(8), slen) };
                 format!("{:?}", String::from_utf8_lossy(sbytes))
             }
+        }
+        4 => {
+            // i64 (8 bytes)
+            let p = unsafe { data.add(idx * 8) as *const i64 };
+            let v = unsafe { p.read_unaligned() };
+            v.to_string()
+        }
+        5 => {
+            // f32 (4 bytes)
+            let p = unsafe { data.add(idx * 4) as *const f32 };
+            let v = unsafe { p.read_unaligned() };
+            format_f32(v)
         }
         _ => {
             // Bool (1 byte)

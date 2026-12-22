@@ -20,6 +20,8 @@ pub struct LlvmModule {
 pub fn llvm_type_name(ty: IrType) -> Option<&'static str> {
     match ty {
         IrType::I32 => Some("i32"),
+        IrType::I64 => Some("i64"),
+        IrType::F32 => Some("float"),
         IrType::F64 => Some("double"),
         IrType::Bool => Some("i1"),
         IrType::String | IrType::List(_) | IrType::Map(_, _) | IrType::Tensor(_) => Some("ptr"),
@@ -33,6 +35,9 @@ fn elem_tag(el: IrElemType) -> u8 {
         IrElemType::F64 => 1,
         IrElemType::Bool => 2,
         IrElemType::String => 3,
+        IrElemType::I64 => 4,
+        IrElemType::F32 => 5,
+        IrElemType::NestedList { .. } => 6,
     }
 }
 
@@ -41,6 +46,7 @@ fn key_tag(k: IrMapKeyType) -> u8 {
         IrMapKeyType::I32 => 0,
         IrMapKeyType::String => 1,
         IrMapKeyType::Bool => 2,
+        IrMapKeyType::I64 => 3,
     }
 }
 
@@ -56,6 +62,8 @@ struct DwarfBuilder {
     dwarf_ver_id: u32,
     dbg_ver_id: u32,
     ty_i32: u32,
+    ty_i64: u32,
+    ty_f32: u32,
     ty_f64: u32,
     ty_bool: u32,
     ty_ptr: u32,
@@ -67,13 +75,15 @@ struct DwarfBuilder {
 impl DwarfBuilder {
     fn new(entry_file: &str) -> Self {
         let mut b = Self {
-            next_id: 9,
-            defs: vec![String::new(); 9],
+            next_id: 11,
+            defs: vec![String::new(); 11],
             cu_id: 0,
             empty_tuple_id: 2,
             dwarf_ver_id: 3,
             dbg_ver_id: 4,
             ty_i32: 5,
+            ty_i64: 9,
+            ty_f32: 10,
             ty_f64: 6,
             ty_bool: 7,
             ty_ptr: 8,
@@ -103,6 +113,10 @@ impl DwarfBuilder {
             "!7 = !DIBasicType(name: \"Bool\", size: 8, encoding: DW_ATE_boolean)".to_string();
         b.defs[8] = "!8 = !DIBasicType(name: \"veyxon_ptr\", size: 64, encoding: DW_ATE_address)"
             .to_string();
+        b.defs[9] =
+            "!9 = !DIBasicType(name: \"i64\", size: 64, encoding: DW_ATE_signed)".to_string();
+        b.defs[10] =
+            "!10 = !DIBasicType(name: \"f32\", size: 32, encoding: DW_ATE_float)".to_string();
         b
     }
 
@@ -116,6 +130,8 @@ impl DwarfBuilder {
     fn di_type(&self, ty: IrType) -> Option<u32> {
         match ty {
             IrType::I32 => Some(self.ty_i32),
+            IrType::I64 => Some(self.ty_i64),
+            IrType::F32 => Some(self.ty_f32),
             IrType::F64 => Some(self.ty_f64),
             IrType::Bool => Some(self.ty_bool),
             IrType::String | IrType::List(_) | IrType::Map(_, _) | IrType::Tensor(_) => {
@@ -286,9 +302,15 @@ struct Codegen<'a> {
     needs_sadd_ovf: bool,
     needs_ssub_ovf: bool,
     needs_smul_ovf: bool,
+    needs_sadd_ovf_i64: bool,
+    needs_ssub_ovf_i64: bool,
+    needs_smul_ovf_i64: bool,
     needs_fabs_f64: bool,
+    needs_fabs_f32: bool,
     needs_minnum_f64: bool,
+    needs_minnum_f32: bool,
     needs_maxnum_f64: bool,
+    needs_maxnum_f32: bool,
     needs_sqrt_f64: bool,
     func_symbols: HashMap<FuncId, (String, IrType)>,
     dbg: Option<DwarfBuilder>,
@@ -323,9 +345,15 @@ impl<'a> Codegen<'a> {
             needs_sadd_ovf: false,
             needs_ssub_ovf: false,
             needs_smul_ovf: false,
+            needs_sadd_ovf_i64: false,
+            needs_ssub_ovf_i64: false,
+            needs_smul_ovf_i64: false,
             needs_fabs_f64: false,
+            needs_fabs_f32: false,
             needs_minnum_f64: false,
+            needs_minnum_f32: false,
             needs_maxnum_f64: false,
+            needs_maxnum_f32: false,
             needs_sqrt_f64: false,
             func_symbols,
             dbg: if debug_info {
@@ -459,12 +487,20 @@ impl<'a> Codegen<'a> {
                 let _ = writeln!(out, "  {} = zext i1 {} to i64", t, val_reg);
                 t
             }
+            IrType::I64 => val_reg.to_string(),
+            IrType::F32 => {
+                let t = self.fresh_tmp("pk_f32");
+                let t2 = self.fresh_tmp("pk_f32w");
+                let _ = writeln!(out, "  {} = bitcast float {} to i32", t, val_reg);
+                let _ = writeln!(out, "  {} = zext i32 {} to i64", t2, t);
+                t2
+            }
             IrType::F64 => {
                 let t = self.fresh_tmp("pk_f64");
                 let _ = writeln!(out, "  {} = bitcast double {} to i64", t, val_reg);
                 t
             }
-            IrType::String | IrType::Tensor(_) => {
+            IrType::String | IrType::List(_) | IrType::Map(_, _) | IrType::Tensor(_) => {
                 let t = self.fresh_tmp("pk_str");
                 let _ = writeln!(out, "  {} = ptrtoint ptr {} to i64", t, val_reg);
                 t
@@ -481,10 +517,19 @@ impl<'a> Codegen<'a> {
             IrType::Bool => {
                 let _ = writeln!(out, "  {} = trunc i64 {} to i1", dest_reg, raw_reg);
             }
+            IrType::I64 => {
+                let _ = writeln!(out, "  {} = add i64 {}, 0", dest_reg, raw_reg);
+            }
+            IrType::F32 => {
+                // Truncation to i32 needs a temp name distinct from dest.
+                let tmp = format!("{}.trunc", dest_reg);
+                let _ = writeln!(out, "  {} = trunc i64 {} to i32", tmp, raw_reg);
+                let _ = writeln!(out, "  {} = bitcast i32 {} to float", dest_reg, tmp);
+            }
             IrType::F64 => {
                 let _ = writeln!(out, "  {} = bitcast i64 {} to double", dest_reg, raw_reg);
             }
-            IrType::String | IrType::Tensor(_) => {
+            IrType::String | IrType::List(_) | IrType::Map(_, _) | IrType::Tensor(_) => {
                 let _ = writeln!(out, "  {} = inttoptr i64 {} to ptr", dest_reg, raw_reg);
             }
             _ => {}
@@ -660,6 +705,13 @@ impl<'a> Codegen<'a> {
                         IrConst::I32(n) => {
                             let _ = writeln!(out, "  %v{} = add i32 0, {}", dest.0, n);
                         }
+                        IrConst::I64(n) => {
+                            let _ = writeln!(out, "  %v{} = add i64 0, {}", dest.0, n);
+                        }
+                        IrConst::F32(n) => {
+                            let bits = n.to_bits();
+                            let _ = writeln!(out, "  %v{} = bitcast i32 {} to float", dest.0, bits);
+                        }
                         IrConst::F64(n) => {
                             let bits = n.to_bits();
                             let _ =
@@ -683,6 +735,38 @@ impl<'a> Codegen<'a> {
                         }
                         IrConst::Unit => {}
                     },
+                    IrInstKind::Convert {
+                        dest,
+                        src,
+                        from,
+                        to,
+                    } => {
+                        let instr = match (*from, *to) {
+                            (IrType::I32, IrType::I64) => "sext i32 %v{} to i64",
+                            (IrType::I32, IrType::F32) => "sitofp i32 %v{} to float",
+                            (IrType::I32, IrType::F64) => "sitofp i32 %v{} to double",
+                            (IrType::I64, IrType::F32) => "sitofp i64 %v{} to float",
+                            (IrType::I64, IrType::F64) => "sitofp i64 %v{} to double",
+                            (IrType::F32, IrType::F64) => "fpext float %v{} to double",
+                            (IrType::F64, IrType::F32) => "fptrunc double %v{} to float",
+                            _ => {
+                                self.err(
+                                    "LLVM001",
+                                    span,
+                                    format!(
+                                        "Unsupported conversion from '{}' to '{}' in native backend.",
+                                        from, to
+                                    ),
+                                    "Check types or execute with the interpreter/VM.",
+                                );
+                                ""
+                            }
+                        };
+                        if !instr.is_empty() {
+                            let body = instr.replacen("%v{}", &format!("%v{}", src.0), 1);
+                            let _ = writeln!(out, "  %v{} = {}", dest.0, body);
+                        }
+                    }
                     IrInstKind::DeclVar { var, ty, init, .. } => {
                         self.check_heap_same_block(*init, bb.id, &val_types, &val_def_block, span);
                         if let Some(lty) = llvm_type_name(*ty) {
@@ -752,6 +836,28 @@ impl<'a> Codegen<'a> {
                             let _ = writeln!(out, "{}:", ok_bb);
                             let _ = writeln!(out, "  %v{} = sub i32 0, %v{}", dest.0, operand.0);
                         }
+                        (IrUnaryOp::Neg, IrType::I64) => {
+                            let is_min = self.fresh_tmp("neg_min");
+                            let trap_bb = self.fresh_block("neg_trap");
+                            let ok_bb = self.fresh_block("neg_ok");
+                            let _ = writeln!(
+                                out,
+                                "  {} = icmp eq i64 %v{}, -9223372036854775808",
+                                is_min, operand.0
+                            );
+                            let _ = writeln!(
+                                out,
+                                "  br i1 {}, label %{}, label %{}",
+                                is_min, trap_bb, ok_bb
+                            );
+                            let _ = writeln!(out, "{}:", trap_bb);
+                            self.emit_overflow_trap(&mut out, &entry_file_arg, span, "neg");
+                            let _ = writeln!(out, "{}:", ok_bb);
+                            let _ = writeln!(out, "  %v{} = sub i64 0, %v{}", dest.0, operand.0);
+                        }
+                        (IrUnaryOp::Neg, IrType::F32) => {
+                            let _ = writeln!(out, "  %v{} = fneg float %v{}", dest.0, operand.0);
+                        }
                         (IrUnaryOp::Neg, IrType::F64) => {
                             let _ = writeln!(out, "  %v{} = fneg double %v{}", dest.0, operand.0);
                         }
@@ -820,6 +926,20 @@ impl<'a> Codegen<'a> {
                                             let _ = writeln!(
                                                 out,
                                                 "  call void @veyxon_rt_sb_push_i32(ptr {}, i32 %v{})",
+                                                sb, v.0
+                                            );
+                                        }
+                                        IrType::I64 => {
+                                            let _ = writeln!(
+                                                out,
+                                                "  call void @veyxon_rt_sb_push_i64(ptr {}, i64 %v{})",
+                                                sb, v.0
+                                            );
+                                        }
+                                        IrType::F32 => {
+                                            let _ = writeln!(
+                                                out,
+                                                "  call void @veyxon_rt_sb_push_f32(ptr {}, float %v{})",
                                                 sb, v.0
                                             );
                                         }
@@ -1070,6 +1190,20 @@ impl<'a> Codegen<'a> {
                                     value.0
                                 );
                             }
+                            IrType::I64 => {
+                                let _ = writeln!(
+                                    out,
+                                    "  call void @veyxon_rt_show_i64(i64 %v{})",
+                                    value.0
+                                );
+                            }
+                            IrType::F32 => {
+                                let _ = writeln!(
+                                    out,
+                                    "  call void @veyxon_rt_show_f32(float %v{})",
+                                    value.0
+                                );
+                            }
                             IrType::F64 => {
                                 let _ = writeln!(
                                     out,
@@ -1278,7 +1412,19 @@ impl<'a> Codegen<'a> {
 
         match qualified.as_str() {
             "math.abs" => match arg_types.first().copied() {
-                Some(IrType::I32) => {
+                Some(IrType::I32 | IrType::I64) => {
+                    let aty = arg_types[0];
+                    let ty = llvm_type_name(aty).unwrap();
+                    let min_lit = if aty == IrType::I64 {
+                        "-9223372036854775808"
+                    } else {
+                        "-2147483648"
+                    };
+                    let rt_fn = if aty == IrType::I64 {
+                        "@veyxon_rt_math_abs_i64"
+                    } else {
+                        "@veyxon_rt_math_abs_i32"
+                    };
                     let is_min = self.fresh_tmp("absmin");
                     let trap_bb = self.fresh_block("abs_trap");
                     let ok_bb = self.fresh_block("abs_ok");
@@ -1286,8 +1432,8 @@ impl<'a> Codegen<'a> {
                     let is_neg = self.fresh_tmp("abslt");
                     let _ = writeln!(
                         out,
-                        "  {} = icmp eq i32 %v{}, -2147483648",
-                        is_min, args[0].0
+                        "  {} = icmp eq {} %v{}, {}",
+                        is_min, ty, args[0].0, min_lit
                     );
                     let _ = writeln!(
                         out,
@@ -1297,17 +1443,25 @@ impl<'a> Codegen<'a> {
                     let _ = writeln!(out, "{}:", trap_bb);
                     let _ = writeln!(
                         out,
-                        "  %_unused_abs_{} = call i32 @veyxon_rt_math_abs_i32(i32 %v{}, {}, i64 {}, i32 {}, i32 {})",
-                        dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                        "  %_unused_abs_{} = call {} {}({} %v{}, {}, i64 {}, i32 {}, i32 {})",
+                        dest.0, ty, rt_fn, ty, args[0].0, f_ptr, f_len, span.line, span.column
                     );
                     let _ = writeln!(out, "  unreachable");
                     let _ = writeln!(out, "{}:", ok_bb);
-                    let _ = writeln!(out, "  {} = sub i32 0, %v{}", neg, args[0].0);
-                    let _ = writeln!(out, "  {} = icmp slt i32 %v{}, 0", is_neg, args[0].0);
+                    let _ = writeln!(out, "  {} = sub {} 0, %v{}", neg, ty, args[0].0);
+                    let _ = writeln!(out, "  {} = icmp slt {} %v{}, 0", is_neg, ty, args[0].0);
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, i32 {}, i32 %v{}",
-                        dest.0, is_neg, neg, args[0].0
+                        "  %v{} = select i1 {}, {} {}, {} %v{}",
+                        dest.0, is_neg, ty, neg, ty, args[0].0
+                    );
+                }
+                Some(IrType::F32) => {
+                    self.needs_fabs_f32 = true;
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call float @llvm.fabs.f32(float %v{})",
+                        dest.0, args[0].0
                     );
                 }
                 Some(IrType::F64) => {
@@ -1321,17 +1475,26 @@ impl<'a> Codegen<'a> {
                 _ => self.unsupported_std(span, &qualified),
             },
             "math.min" => match arg_types.first().copied() {
-                Some(IrType::I32) => {
+                Some(IrType::I32 | IrType::I64) => {
+                    let ty = llvm_type_name(arg_types[0]).unwrap();
                     let cmp = self.fresh_tmp("mincmp");
                     let _ = writeln!(
                         out,
-                        "  {} = icmp slt i32 %v{}, %v{}",
-                        cmp, args[0].0, args[1].0
+                        "  {} = icmp slt {} %v{}, %v{}",
+                        cmp, ty, args[0].0, args[1].0
                     );
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, i32 %v{}, i32 %v{}",
-                        dest.0, cmp, args[0].0, args[1].0
+                        "  %v{} = select i1 {}, {} %v{}, {} %v{}",
+                        dest.0, cmp, ty, args[0].0, ty, args[1].0
+                    );
+                }
+                Some(IrType::F32) => {
+                    self.needs_minnum_f32 = true;
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call float @llvm.minnum.f32(float %v{}, float %v{})",
+                        dest.0, args[0].0, args[1].0
                     );
                 }
                 Some(IrType::F64) => {
@@ -1345,17 +1508,26 @@ impl<'a> Codegen<'a> {
                 _ => self.unsupported_std(span, &qualified),
             },
             "math.max" => match arg_types.first().copied() {
-                Some(IrType::I32) => {
+                Some(IrType::I32 | IrType::I64) => {
+                    let ty = llvm_type_name(arg_types[0]).unwrap();
                     let cmp = self.fresh_tmp("maxcmp");
                     let _ = writeln!(
                         out,
-                        "  {} = icmp sgt i32 %v{}, %v{}",
-                        cmp, args[0].0, args[1].0
+                        "  {} = icmp sgt {} %v{}, %v{}",
+                        cmp, ty, args[0].0, args[1].0
                     );
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, i32 %v{}, i32 %v{}",
-                        dest.0, cmp, args[0].0, args[1].0
+                        "  %v{} = select i1 {}, {} %v{}, {} %v{}",
+                        dest.0, cmp, ty, args[0].0, ty, args[1].0
+                    );
+                }
+                Some(IrType::F32) => {
+                    self.needs_maxnum_f32 = true;
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call float @llvm.maxnum.f32(float %v{}, float %v{})",
+                        dest.0, args[0].0, args[1].0
                     );
                 }
                 Some(IrType::F64) => {
@@ -1369,13 +1541,20 @@ impl<'a> Codegen<'a> {
                 _ => self.unsupported_std(span, &qualified),
             },
             "math.sqrt" => match arg_types.first().copied() {
-                Some(IrType::I32) => {
+                Some(IrType::I32 | IrType::I64) => {
+                    let aty = arg_types[0];
+                    let ty = llvm_type_name(aty).unwrap();
+                    let rt_fn = if aty == IrType::I64 {
+                        "@veyxon_rt_math_sqrt_i64"
+                    } else {
+                        "@veyxon_rt_math_sqrt_i32"
+                    };
                     self.needs_sqrt_f64 = true;
                     let is_neg = self.fresh_tmp("sqneg");
                     let trap_bb = self.fresh_block("sqrt_trap");
                     let ok_bb = self.fresh_block("sqrt_ok");
                     let flt = self.fresh_tmp("sqflt");
-                    let _ = writeln!(out, "  {} = icmp slt i32 %v{}, 0", is_neg, args[0].0);
+                    let _ = writeln!(out, "  {} = icmp slt {} %v{}, 0", is_neg, ty, args[0].0);
                     let _ = writeln!(
                         out,
                         "  br i1 {}, label %{}, label %{}",
@@ -1384,16 +1563,43 @@ impl<'a> Codegen<'a> {
                     let _ = writeln!(out, "{}:", trap_bb);
                     let _ = writeln!(
                         out,
-                        "  %_unused_sqi_{} = call double @veyxon_rt_math_sqrt_i32(i32 %v{}, {}, i64 {}, i32 {}, i32 {})",
-                        dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                        "  %_unused_sqi_{} = call double {}({} %v{}, {}, i64 {}, i32 {}, i32 {})",
+                        dest.0, rt_fn, ty, args[0].0, f_ptr, f_len, span.line, span.column
                     );
                     let _ = writeln!(out, "  unreachable");
                     let _ = writeln!(out, "{}:", ok_bb);
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", flt, args[0].0);
+                    let _ = writeln!(out, "  {} = sitofp {} %v{} to double", flt, ty, args[0].0);
                     let _ = writeln!(
                         out,
                         "  %v{} = call double @llvm.sqrt.f64(double {})",
                         dest.0, flt
+                    );
+                }
+                Some(IrType::F32) => {
+                    self.needs_sqrt_f64 = true;
+                    let bad = self.fresh_tmp("sqbad");
+                    let trap_bb = self.fresh_block("sqrt_trap");
+                    let ok_bb = self.fresh_block("sqrt_ok");
+                    let widened = self.fresh_tmp("sqw");
+                    let _ = writeln!(
+                        out,
+                        "  {} = fcmp ult float %v{}, 0x00000000",
+                        bad, args[0].0
+                    );
+                    let _ = writeln!(out, "  br i1 {}, label %{}, label %{}", bad, trap_bb, ok_bb);
+                    let _ = writeln!(out, "{}:", trap_bb);
+                    let _ = writeln!(
+                        out,
+                        "  %_unused_sqf32_{} = call double @veyxon_rt_math_sqrt_f32(float %v{}, {}, i64 {}, i32 {}, i32 {})",
+                        dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                    );
+                    let _ = writeln!(out, "  unreachable");
+                    let _ = writeln!(out, "{}:", ok_bb);
+                    let _ = writeln!(out, "  {} = fpext float %v{} to double", widened, args[0].0);
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call double @llvm.sqrt.f64(double {})",
+                        dest.0, widened
                     );
                 }
                 Some(IrType::F64) => {
@@ -1424,11 +1630,24 @@ impl<'a> Codegen<'a> {
                 _ => self.unsupported_std(span, &qualified),
             },
             "math.pow" => match arg_types.first().copied() {
-                Some(IrType::I32) => {
+                Some(IrType::I32 | IrType::I64) => {
+                    let ty = llvm_type_name(arg_types[0]).unwrap();
+                    let ty2 = llvm_type_name(arg_types[1]).unwrap();
                     let b = self.fresh_tmp("pbase");
                     let e = self.fresh_tmp("pexp");
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", b, args[0].0);
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", e, args[1].0);
+                    let _ = writeln!(out, "  {} = sitofp {} %v{} to double", b, ty, args[0].0);
+                    let _ = writeln!(out, "  {} = sitofp {} %v{} to double", e, ty2, args[1].0);
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call double @veyxon_rt_math_pow_f64(double {}, double {}, {}, i64 {}, i32 {}, i32 {})",
+                        dest.0, b, e, f_ptr, f_len, span.line, span.column
+                    );
+                }
+                Some(IrType::F32) => {
+                    let b = self.fresh_tmp("pbase");
+                    let e = self.fresh_tmp("pexp");
+                    let _ = writeln!(out, "  {} = fpext float %v{} to double", b, args[0].0);
+                    let _ = writeln!(out, "  {} = fpext float %v{} to double", e, args[1].0);
                     let _ = writeln!(
                         out,
                         "  %v{} = call double @veyxon_rt_math_pow_f64(double {}, double {}, {}, i64 {}, i32 {}, i32 {})",
@@ -2035,19 +2254,45 @@ impl<'a> Codegen<'a> {
         span: Span,
     ) -> bool {
         match (operand_ty, op) {
-            (IrType::I32, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+            (IrType::I32 | IrType::I64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
+                let is64 = operand_ty == IrType::I64;
                 let intr = match op {
                     IrBinOp::Add => {
-                        self.needs_sadd_ovf = true;
-                        "@llvm.sadd.with.overflow.i32"
+                        if is64 {
+                            self.needs_sadd_ovf_i64 = true;
+                        } else {
+                            self.needs_sadd_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.sadd.with.overflow.i64"
+                        } else {
+                            "@llvm.sadd.with.overflow.i32"
+                        }
                     }
                     IrBinOp::Sub => {
-                        self.needs_ssub_ovf = true;
-                        "@llvm.ssub.with.overflow.i32"
+                        if is64 {
+                            self.needs_ssub_ovf_i64 = true;
+                        } else {
+                            self.needs_ssub_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.ssub.with.overflow.i64"
+                        } else {
+                            "@llvm.ssub.with.overflow.i32"
+                        }
                     }
                     IrBinOp::Mul => {
-                        self.needs_smul_ovf = true;
-                        "@llvm.smul.with.overflow.i32"
+                        if is64 {
+                            self.needs_smul_ovf_i64 = true;
+                        } else {
+                            self.needs_smul_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.smul.with.overflow.i64"
+                        } else {
+                            "@llvm.smul.with.overflow.i32"
+                        }
                     }
                     _ => unreachable!(),
                 };
@@ -2057,10 +2302,10 @@ impl<'a> Codegen<'a> {
                 let ok_bb = self.fresh_block("ovf_ok");
                 let _ = writeln!(
                     out,
-                    "  {} = call {{ i32, i1 }} {}(i32 %v{}, i32 %v{})",
-                    pair, intr, left.0, right.0
+                    "  {} = call {{ {}, i1 }} {}({} %v{}, {} %v{})",
+                    pair, ty, intr, ty, left.0, ty, right.0
                 );
-                let _ = writeln!(out, "  {} = extractvalue {{ i32, i1 }} {}, 1", bit, pair);
+                let _ = writeln!(out, "  {} = extractvalue {{ {}, i1 }} {}, 1", bit, ty, pair);
                 let _ = writeln!(out, "  br i1 {}, label %{}, label %{}", bit, trap_bb, ok_bb);
                 let _ = writeln!(out, "{}:", trap_bb);
                 let op_name = match op {
@@ -2073,12 +2318,18 @@ impl<'a> Codegen<'a> {
                 let _ = writeln!(out, "{}:", ok_bb);
                 let _ = writeln!(
                     out,
-                    "  %v{} = extractvalue {{ i32, i1 }} {}, 0",
-                    dest.0, pair
+                    "  %v{} = extractvalue {{ {}, i1 }} {}, 0",
+                    dest.0, ty, pair
                 );
                 false
             }
-            (IrType::I32, IrBinOp::Div | IrBinOp::Mod) => {
+            (IrType::I32 | IrType::I64, IrBinOp::Div | IrBinOp::Mod) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
+                let min_lit = if operand_ty == IrType::I64 {
+                    "-9223372036854775808"
+                } else {
+                    "-2147483648"
+                };
                 let is_mod = matches!(op, IrBinOp::Mod);
                 let z_cmp = self.fresh_tmp("is_zero");
                 let z_trap = self.fresh_block("divz_trap");
@@ -2086,7 +2337,7 @@ impl<'a> Codegen<'a> {
                 let ovf_trap = self.fresh_block("div_ovf_trap");
                 let ok_bb = self.fresh_block("div_ok");
 
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, 0", z_cmp, right.0);
+                let _ = writeln!(out, "  {} = icmp eq {} %v{}, 0", z_cmp, ty, right.0);
                 let _ = writeln!(
                     out,
                     "  br i1 {}, label %{}, label %{}",
@@ -2099,8 +2350,12 @@ impl<'a> Codegen<'a> {
                 let l_min = self.fresh_tmp("l_min");
                 let r_neg1 = self.fresh_tmp("r_neg1");
                 let both_ovf = self.fresh_tmp("div_ovf");
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, -2147483648", l_min, left.0);
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, -1", r_neg1, right.0);
+                let _ = writeln!(
+                    out,
+                    "  {} = icmp eq {} %v{}, {}",
+                    l_min, ty, left.0, min_lit
+                );
+                let _ = writeln!(out, "  {} = icmp eq {} %v{}, -1", r_neg1, ty, right.0);
                 let _ = writeln!(out, "  {} = and i1 {}, {}", both_ovf, l_min, r_neg1);
                 let _ = writeln!(
                     out,
@@ -2114,12 +2369,13 @@ impl<'a> Codegen<'a> {
                 let llvm_op = if is_mod { "srem" } else { "sdiv" };
                 let _ = writeln!(
                     out,
-                    "  %v{} = {} i32 %v{}, %v{}",
-                    dest.0, llvm_op, left.0, right.0
+                    "  %v{} = {} {} %v{}, %v{}",
+                    dest.0, llvm_op, ty, left.0, right.0
                 );
                 false
             }
-            (IrType::I32, op) => {
+            (IrType::I32 | IrType::I64, op) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
                 let pred = match op {
                     IrBinOp::Eq => "eq",
                     IrBinOp::NotEq => "ne",
@@ -2131,12 +2387,13 @@ impl<'a> Codegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = icmp {} i32 %v{}, %v{}",
-                    dest.0, pred, left.0, right.0
+                    "  %v{} = icmp {} {} %v{}, %v{}",
+                    dest.0, pred, ty, left.0, right.0
                 );
                 false
             }
-            (IrType::F64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+            (IrType::F32 | IrType::F64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
                 let llvm_op = match op {
                     IrBinOp::Add => "fadd",
                     IrBinOp::Sub => "fsub",
@@ -2145,20 +2402,26 @@ impl<'a> Codegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = {} double %v{}, %v{}",
-                    dest.0, llvm_op, left.0, right.0
+                    "  %v{} = {} {} %v{}, %v{}",
+                    dest.0, llvm_op, ty, left.0, right.0
                 );
                 false
             }
-            (IrType::F64, IrBinOp::Div | IrBinOp::Mod) => {
+            (IrType::F32 | IrType::F64, IrBinOp::Div | IrBinOp::Mod) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
+                let zero_lit = if operand_ty == IrType::F32 {
+                    "0x00000000"
+                } else {
+                    "0x0000000000000000"
+                };
                 let is_mod = matches!(op, IrBinOp::Mod);
                 let z_cmp = self.fresh_tmp("fzero");
                 let z_trap = self.fresh_block("fdivz_trap");
                 let ok_bb = self.fresh_block("fdiv_ok");
                 let _ = writeln!(
                     out,
-                    "  {} = fcmp oeq double %v{}, 0x0000000000000000",
-                    z_cmp, right.0
+                    "  {} = fcmp oeq {} %v{}, {}",
+                    z_cmp, ty, right.0, zero_lit
                 );
                 let _ = writeln!(
                     out,
@@ -2171,12 +2434,13 @@ impl<'a> Codegen<'a> {
                 let llvm_op = if is_mod { "frem" } else { "fdiv" };
                 let _ = writeln!(
                     out,
-                    "  %v{} = {} double %v{}, %v{}",
-                    dest.0, llvm_op, left.0, right.0
+                    "  %v{} = {} {} %v{}, %v{}",
+                    dest.0, llvm_op, ty, left.0, right.0
                 );
                 false
             }
-            (IrType::F64, op) => {
+            (IrType::F32 | IrType::F64, op) => {
+                let ty = llvm_type_name(operand_ty).unwrap();
                 let pred = match op {
                     IrBinOp::Eq => "oeq",
                     IrBinOp::NotEq => "une",
@@ -2188,8 +2452,8 @@ impl<'a> Codegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = fcmp {} double %v{}, %v{}",
-                    dest.0, pred, left.0, right.0
+                    "  %v{} = fcmp {} {} %v{}, %v{}",
+                    dest.0, pred, ty, left.0, right.0
                 );
                 false
             }
@@ -2330,7 +2594,7 @@ pub fn emit_llvm_ir_with_debug_and_policy(
         escape_di_str(&program.entry_file.replace('\\', "/"))
     );
     let _ = writeln!(ir, "target triple = \"{}\"", cg.target_triple);
-    let _ = writeln!(ir, "%VeyxonStrObj = type {{ i64, i64, ptr }}");
+    let _ = writeln!(ir, "%VeyxonStrObj = type {{ i64, i64, i64, ptr }}");
     let _ = writeln!(ir, "%VeyxonErrCtx = type {{ ptr, i64, i32, i32 }}");
     let _ = writeln!(ir, "%VeyxonScalar = type {{ i32, i32, i64 }}\n");
 
@@ -2339,6 +2603,8 @@ pub fn emit_llvm_ir_with_debug_and_policy(
     let _ = writeln!(ir, "declare void @veyxon_rt_init_net_policy(ptr, i64)");
     let _ = writeln!(ir, "declare void @veyxon_rt_shutdown()");
     let _ = writeln!(ir, "declare void @veyxon_rt_show_i32(i32)");
+    let _ = writeln!(ir, "declare void @veyxon_rt_show_i64(i64)");
+    let _ = writeln!(ir, "declare void @veyxon_rt_show_f32(float)");
     let _ = writeln!(ir, "declare void @veyxon_rt_show_f64(double)");
     let _ = writeln!(ir, "declare void @veyxon_rt_show_bool(i8)");
     let _ = writeln!(ir, "declare void @veyxon_rt_show_str(ptr)");
@@ -2396,6 +2662,8 @@ pub fn emit_llvm_ir_with_debug_and_policy(
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_lit(ptr, ptr, i64)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_str(ptr, ptr)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_i32(ptr, i32)");
+    let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_i64(ptr, i64)");
+    let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_f32(ptr, float)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_f64(ptr, double)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_bool(ptr, i8)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_list(ptr, ptr)");
@@ -2447,6 +2715,11 @@ pub fn emit_llvm_ir_with_debug_and_policy(
         ir,
         "declare i32 @veyxon_rt_math_abs_i32(i32, ptr, i64, i32, i32) cold"
     );
+    let _ = writeln!(
+        ir,
+        "declare i64 @veyxon_rt_math_abs_i64(i64, ptr, i64, i32, i32) cold"
+    );
+    let _ = writeln!(ir, "declare float @veyxon_rt_math_abs_f32(float)");
     let _ = writeln!(ir, "declare double @veyxon_rt_math_abs_f64(double)");
     let _ = writeln!(ir, "declare i32 @veyxon_rt_math_min_i32(i32, i32)");
     let _ = writeln!(ir, "declare double @veyxon_rt_math_min_f64(double, double)");
@@ -2455,6 +2728,14 @@ pub fn emit_llvm_ir_with_debug_and_policy(
     let _ = writeln!(
         ir,
         "declare double @veyxon_rt_math_sqrt_i32(i32, ptr, i64, i32, i32) cold"
+    );
+    let _ = writeln!(
+        ir,
+        "declare double @veyxon_rt_math_sqrt_i64(i64, ptr, i64, i32, i32) cold"
+    );
+    let _ = writeln!(
+        ir,
+        "declare double @veyxon_rt_math_sqrt_f32(float, ptr, i64, i32, i32) cold"
     );
     let _ = writeln!(
         ir,
@@ -2547,6 +2828,33 @@ pub fn emit_llvm_ir_with_debug_and_policy(
             "declare {{ i32, i1 }} @llvm.smul.with.overflow.i32(i32, i32)"
         );
     }
+    if cg.needs_sadd_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.sadd.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_ssub_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.ssub.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_smul_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.smul.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_fabs_f32 {
+        let _ = writeln!(ir, "declare float @llvm.fabs.f32(float)");
+    }
+    if cg.needs_minnum_f32 {
+        let _ = writeln!(ir, "declare float @llvm.minnum.f32(float, float)");
+    }
+    if cg.needs_maxnum_f32 {
+        let _ = writeln!(ir, "declare float @llvm.maxnum.f32(float, float)");
+    }
     if cg.needs_fabs_f64 {
         let _ = writeln!(ir, "declare double @llvm.fabs.f64(double)");
     }
@@ -2570,7 +2878,7 @@ pub fn emit_llvm_ir_with_debug_and_policy(
     // Immortal constant empty string object (`rc = -1`).
     let _ = writeln!(
         ir,
-        "@.str_obj_empty = private constant %VeyxonStrObj {{ i64 -1, i64 0, ptr null }}"
+        "@.str_obj_empty = private constant %VeyxonStrObj {{ i64 -1, i64 0, i64 0, ptr null }}"
     );
     for (idx, s) in cg.strings.iter().enumerate() {
         let escaped = escape_llvm_bytes(s.as_bytes());
@@ -2583,7 +2891,7 @@ pub fn emit_llvm_ir_with_debug_and_policy(
         );
         let _ = writeln!(
             ir,
-            "@.str_obj.{} = private constant %VeyxonStrObj {{ i64 -1, i64 {}, ptr @.str.{} }}",
+            "@.str_obj.{} = private constant %VeyxonStrObj {{ i64 -1, i64 {}, i64 0, ptr @.str.{} }}",
             idx,
             s.len(),
             idx

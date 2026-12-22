@@ -11,9 +11,9 @@ use veyxon_syntax::Program;
 
 pub use fmt::format_ir;
 pub use ir::{
-    BlockId, FuncId, IrBasicBlock, IrBinOp, IrConst, IrElemType, IrFunction, IrInst, IrInstKind,
-    IrInterpPart, IrMapKeyType, IrParam, IrProgram, IrTerminator, IrType, IrUnaryOp, IrVarInfo,
-    TensorDtype, ValueId, VarId,
+    BlockId, FuncId, IrBaseElem, IrBasicBlock, IrBinOp, IrConst, IrElemType, IrFunction, IrInst,
+    IrInstKind, IrInterpPart, IrMapKeyType, IrParam, IrProgram, IrTerminator, IrType, IrUnaryOp,
+    IrVarInfo, TensorDtype, ValueId, VarId,
 };
 pub use lower::{lower_checked_program, lower_checked_program_with_files};
 pub use validate::{

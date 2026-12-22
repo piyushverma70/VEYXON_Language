@@ -141,7 +141,10 @@ fn compile_function(
                 }
                 IrInstKind::DeclVar { init, .. } => record_use(*init),
                 IrInstKind::StoreVar { value, .. } => record_use(*value),
-                IrInstKind::Unary { dest, operand, .. } => {
+                IrInstKind::Unary { dest, operand, .. }
+                | IrInstKind::Convert {
+                    dest, src: operand, ..
+                } => {
                     def_block.insert(*dest, bb.id);
                     record_use(*operand);
                 }
@@ -249,6 +252,11 @@ fn compile_function(
                         IrUnaryOp::Neg => Op::Neg { dst, src },
                         IrUnaryOp::Not => Op::Not { dst, src },
                     }
+                }
+                IrInstKind::Convert { dest, src, to, .. } => {
+                    let dst = reg_of(*dest, span)?;
+                    let src = reg_of(*src, span)?;
+                    Op::Convert { dst, src, to: *to }
                 }
                 IrInstKind::Binary {
                     dest,

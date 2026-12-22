@@ -63,6 +63,7 @@ pub enum TokenKind {
     Dot,
     DotDot,
     DotDotEq,
+    Arrow,
 
     // Structure
     Newline,
@@ -148,6 +149,7 @@ impl TokenKind {
             Self::Dot => "'.'",
             Self::DotDot => "'..'",
             Self::DotDotEq => "'..='",
+            Self::Arrow => "'->'",
             Self::Newline => "a new line",
             Self::Eof => "the end of the file",
         }

@@ -13,7 +13,6 @@ use crate::registry::SignatureCheck;
 use crate::resolver::{resolve_dependencies, ResolvedGraph, ResolvedSource};
 
 pub const LOCKFILE_NAME: &str = "veyxon.lock";
-pub const LEGACY_LOCKFILE_NAME: &str = "vyron.lock";
 pub const LOCKFILE_VERSION: u32 = 1;
 
 #[derive(Debug, Clone)]
@@ -117,20 +116,7 @@ impl Lockfile {
     }
 
     pub fn load_from_dir(dir: &Path) -> PkgResult<Self> {
-        let primary = dir.join(LOCKFILE_NAME);
-        let legacy = dir.join(LEGACY_LOCKFILE_NAME);
-        let path = if primary.is_file() {
-            primary
-        } else if legacy.is_file() {
-            eprintln!(
-                "warning: legacy lockfile '{}' is deprecated; run 'veyxon pkg install' to generate '{}'.",
-                legacy.display(),
-                LOCKFILE_NAME
-            );
-            legacy
-        } else {
-            primary
-        };
+        let path = dir.join(LOCKFILE_NAME);
         let raw = fs::read_to_string(&path).map_err(|e| {
             PkgError::new(
                 "PKG013",
