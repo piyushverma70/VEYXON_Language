@@ -73,7 +73,7 @@ pub(crate) fn is_upgrade(existing: Option<&str>, current: &str) -> bool {
 /// HKEY_CURRENT_USER\...\Uninstall\{GUID}
 ///     DisplayName    REG_SZ    VEYXON 1.0.0 - Created by Piyush Verma
 ///     DisplayVersion    REG_SZ    1.0.0
-///     InstallLocation    REG_SZ    C:\Users\...\Programs\VEYXON\
+///     InstallLocation    REG_SZ    C:\Programs\VEYXON\
 /// ```
 #[cfg_attr(not(windows), allow(dead_code))] // used by registry scan + tests
 pub(crate) fn parse_uninstall_dump(dump: &str, per_machine: bool) -> Option<ExistingInstall> {
@@ -198,7 +198,7 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{111
 HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{B6C4E8A1-0000-0000-0000-000000000000}\r\n\
     DisplayName    REG_SZ    VEYXON 1.0.0 - Created by Piyush Verma\r\n\
     DisplayVersion    REG_SZ    1.0.0\r\n\
-    InstallLocation    REG_SZ    C:\\Users\\Test User\\AppData\\Local\\Programs\\VEYXON\\\r\n\
+    InstallLocation    REG_SZ    C:\\Test User\\AppData\\Local\\Programs\\VEYXON\\\r\n\
     UninstallString    REG_SZ    MsiExec.exe /X{GUID}\r\n";
 
     #[test]
@@ -208,7 +208,7 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{B6C
         assert_eq!(
             found.install_dir.as_deref(),
             Some(Path::new(
-                r"C:\Users\Test User\AppData\Local\Programs\VEYXON"
+                r"C:\Test User\AppData\Local\Programs\VEYXON"
             ))
         );
         assert!(!found.per_machine);
