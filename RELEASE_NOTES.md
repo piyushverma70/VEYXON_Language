@@ -1,4 +1,26 @@
-# VEYXON Release Notes — v1.0.0 Stable
+# VEYXON Release Notes — v1.1.0 Easy Setup
+
+**Release Type:** v1.1.0 Easy Setup<br>
+**Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
+**License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
+
+> **Release Notice:** Windows binaries are currently unsigned; SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
+
+---
+
+## v1.1.0 Easy Setup Highlights
+
+- **Graphical Windows Installer:** Five-step installer (Welcome, Options, Editors, Installing, Finish) with the square VEYXON logo, editor detection with tick-box selection for Visual Studio Code and Antigravity IDE, install-location picker, and existing-install detection (Upgrade/Repair/Uninstall). Linux installation remains command-based.
+- **Extension Logo:** The combined editor extension (`veyxon-extension-1.1.0.vsix`) now carries the square VEYXON icon.
+- **`veyxon doctor`:** Checks CLI version, PATH registration, compiler tools, and target prerequisites.
+- **`veyxon setup`:** Guided optional toolchain setup with explicit consent before downloads and no silent PATH changes.
+- **`veyxon preview`:** One command builds browser WebAssembly, starts a local server, and opens the browser.
+- **Language Improvements:** Ranges `1..10` / `1..=10`, nested lists, return-type annotations, `i64` and scalar `f32`, int-to-float promotion, checked overflow errors, raised VM instruction limit, and faster native string concatenation — identical across interpreter, VM, and native.
+- **Assets:** `veyxon-1.1.0-windows-x64-setup.exe`, `veyxon-1.1.0-windows-x64.msi`, `veyxon_1.1.0_amd64.deb`, `veyxon-1.1.0-linux-x86_64.tar.gz`, `veyxon-extension-1.1.0.vsix`, and `SHA256SUMS`.
+
+---
+
+## Previous Release — v1.0.0 Stable (historical)
 
 **Release Type:** v1.0.0 Stable (published 21 December 2026)<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  

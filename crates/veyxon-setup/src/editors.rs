@@ -425,13 +425,13 @@ mod tests {
             Path::new(r"F:\Applications\Vs Code\bin\code.cmd"),
             &[
                 std::ffi::OsStr::new("--install-extension"),
-                std::ffi::OsStr::new(r"C:\Test User\veyxon-extension-1.0.0.vsix"),
+                std::ffi::OsStr::new(r"C:\Test User\veyxon-extension-1.1.0.vsix"),
                 std::ffi::OsStr::new("--force"),
             ],
         );
         assert_eq!(
             formatted,
-            r#"""F:\Applications\Vs Code\bin\code.cmd" --install-extension "C:\Test User\veyxon-extension-1.0.0.vsix" --force""#
+            r#"""F:\Applications\Vs Code\bin\code.cmd" --install-extension "C:\Test User\veyxon-extension-1.1.0.vsix" --force""#
         );
     }
 }
