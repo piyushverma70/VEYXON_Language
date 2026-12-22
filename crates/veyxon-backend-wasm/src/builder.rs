@@ -788,7 +788,7 @@ fn run_tool(
             file,
             span,
             format!("Failed to launch WebAssembly tool '{}': {}.", name, e),
-            "Verify LLVM/LLD installation on F:PATH or PATH.",
+            "Run 'veyxon setup' — it will guide you step by step.",
         )]
     })?;
     if !out.status.success() {

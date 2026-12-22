@@ -2,6 +2,8 @@
 """Cross-platform VSIX packager for editors/veyxon-language-support (combined VEYXON extension)."""
 
 import argparse
+import base64
+import binascii
 import json
 import zipfile
 from pathlib import Path
@@ -18,6 +20,26 @@ CONTENT_TYPES_XML = """<?xml version="1.0" encoding="utf-8"?>
   <Override PartName="/extension/LICENSE-APACHE" ContentType="text/plain"/>
 </Types>
 """
+
+
+def read_icon_png(icon_path: Path) -> bytes:
+    """Return the real PNG bytes for the extension icon.
+
+    The icon may be stored in the repository either as a real binary PNG or
+    as base64 text (some upload paths cannot carry binary files). Accept
+    both, but fail packaging if the result is not a PNG, so editors never
+    silently fall back to the default icon again.
+    """
+    raw = icon_path.read_bytes()
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return raw
+    try:
+        decoded = base64.b64decode(raw.strip(), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise SystemExit(f"Extension icon is neither a PNG nor base64 PNG text: {icon_path}") from exc
+    if not decoded.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise SystemExit(f"Extension icon does not decode to a PNG: {icon_path}")
+    return decoded
 
 
 def build_vsix(ext_dir: Path, out_file: Path | None = None) -> Path:
@@ -72,7 +94,10 @@ def build_vsix(ext_dir: Path, out_file: Path | None = None) -> Path:
         zf.writestr("[Content_Types].xml", CONTENT_TYPES_XML)
         zf.writestr("extension.vsixmanifest", manifest_xml)
         for src_path, arc_name in files_to_copy:
-            zf.write(src_path, arc_name)
+            if arc_name == "extension/icon.png":
+                zf.writestr(arc_name, read_icon_png(src_path))
+            else:
+                zf.write(src_path, arc_name)
 
     print(f"Packaged: {out_file} ({out_file.stat().st_size} bytes)")
     return out_file

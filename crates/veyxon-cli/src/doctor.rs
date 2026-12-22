@@ -371,8 +371,8 @@ pub fn build_checks(components: &Components) -> Vec<Check> {
     }
 
     // --- Compiler tools ---------------------------------------------------
-    let llvm_hint = "install LLVM (llvm-as, opt, llc) or set VEYXON_LLVM_BIN; \
-                     'veyxon setup native' explains the options";
+    let llvm_hint = "run 'veyxon setup' — it will guide you step by step \
+                     (nothing is downloaded without your consent)";
     checks.push(tool_check(
         "llvm-as",
         &components.llvm_as,
@@ -396,7 +396,7 @@ pub fn build_checks(components: &Components) -> Vec<Check> {
         linker_name,
         &components.native_linker,
         Status::Fail,
-        "install a C compiler/linker driver for 'veyxon build' native targets",
+        "run 'veyxon setup' — it will guide you step by step",
     ));
     checks.push(tool_check(
         "wasm-ld",
@@ -436,7 +436,7 @@ pub fn build_checks(components: &Components) -> Vec<Check> {
         )),
         None => checks.push(
             Check::new("Android NDK", Status::Warn, "not found".to_string()).with_hint(
-                "needed only for --target android-arm64; set ANDROID_NDK_HOME after installing"
+                "needed only for --target android-arm64; run 'veyxon setup android' for guidance"
                     .to_string(),
             ),
         ),

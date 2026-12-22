@@ -13,8 +13,18 @@
   ],
   "repository": {
     "comments": {
-      "name": "comment.line.number-sign.veyxon",
-      "match": "#.*$"
+      "patterns": [
+        {
+          "name": "comment.block.veyxon",
+          "begin": "#=",
+          "end": "=#",
+          "patterns": [{ "include": "#comments" }]
+        },
+        {
+          "name": "comment.line.number-sign.veyxon",
+          "match": "#.*$"
+        }
+      ]
     },
     "strings": {
       "name": "string.quoted.double.veyxon",

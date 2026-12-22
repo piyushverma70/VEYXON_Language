@@ -2,6 +2,12 @@
 
 This file records user-facing changes. VEYXON v1.1.0 Easy Setup follows v1.0.0 Stable (published 21 December 2026).
 
+## [Unreleased]
+
+- **Block Comments:** `#= ... =#` multi-line comments (nesting allowed) alongside `#` line comments; unclosed block comments report `L007`. Editor syntax highlighting and block-comment toggling updated.
+- **Bundled Tools:** `veyxon doctor`, native builds, and WASM builds now look for compiler tools inside the install folder (`<install>/tools/`, including `tools/llvm/bin` and `tools/mingw/bin`) before the environment and PATH, and the packaging scripts can bundle tools via `VEYXON_BUNDLE_TOOLS_DIR`. Missing-tool hints now point to `veyxon setup` in plain language.
+- **Extension Logo Fix:** The extension `icon.png` was stored as base64 text instead of a real PNG, so editors showed the default icon. VSIX packaging now always writes the real 128×128 PNG (decoding the stored form when needed) and fails if the icon is not a valid PNG.
+
 ## [1.1.0] — Easy Setup
 
 - **Graphical Windows Installer:** Five-step installer (Welcome, Options, Editors, Installing, Finish) with square VEYXON logo, VS Code / Antigravity detection and tick-box selection, install-location picker, existing-install detection (Upgrade/Repair/Uninstall), and no personal-data collection, telemetry, or network calls. Linux installation remains command-based.
