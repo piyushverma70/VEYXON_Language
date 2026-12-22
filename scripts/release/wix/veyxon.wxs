@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="VEYXON $(var.VeyxonDisplayVersion) - Created by Piyush Verma"
+    Language="1033"
+    Version="$(var.VeyxonMsiVersion)"
+    Manufacturer="Piyush Verma"
+    UpgradeCode="B6C4E8A1-4F7D-4C2E-9A3B-8E7D6F5A1C02">
+
+    <Package
+      InstallerVersion="500"
+      Compressed="yes"
+      Platform="x64"
+      InstallPrivileges="limited"
+      Description="VEYXON $(var.VeyxonDisplayVersion) Installer (CLI, Native Runtime, Combined VSIX, Examples and Documentation)"
+      Comments="VEYXON project materials are dual-licensed MIT OR Apache-2.0. Packaged with WiX Toolset 3.14.1 (build-time tool only)." />
+
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      Schedule="afterInstallInitialize"
+      DowngradeErrorMessage="A newer version of VEYXON is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Default to per-user installation (%LOCALAPPDATA%\Programs\VEYXON); callers may pass ALLUSERS=1 MSIINSTALLPERUSER="" for per-machine. -->
+    <Property Id="ALLUSERS" Value="2" />
+    <Property Id="MSIINSTALLPERUSER" Value="1" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/piyushverma70/VEYXON_Language" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/piyushverma70/VEYXON_Language" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <CustomAction Id="RememberUserInstallFolder" Property="VEYXON_USER_SET_DIR" Value="1" />
+    <CustomAction Id="SetDefaultPerMachineDir" Property="INSTALLFOLDER" Value="[ProgramFiles64Folder]VEYXON" />
+    <InstallUISequence>
+      <Custom Action="RememberUserInstallFolder" After="CostInitialize">INSTALLFOLDER</Custom>
+      <Custom Action="SetDefaultPerMachineDir" Before="CostFinalize">NOT VEYXON_USER_SET_DIR AND ALLUSERS="1" AND NOT MSIINSTALLPERUSER</Custom>
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="RememberUserInstallFolder" After="CostInitialize">INSTALLFOLDER</Custom>
+      <Custom Action="SetDefaultPerMachineDir" Before="CostFinalize">NOT VEYXON_USER_SET_DIR AND ALLUSERS="1" AND NOT MSIINSTALLPERUSER</Custom>
+    </InstallExecuteSequence>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="LocalProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="VEYXON" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramFiles64Folder" />
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="VeyxonMenuFolder" Name="VEYXON" />
+      </Directory>
+      <Directory Id="System64Folder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="VeyxonUserPathComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C01">
+        <Condition>MSIINSTALLPERUSER = "1" OR ALLUSERS &lt;&gt; 1</Condition>
+        <RegistryValue Root="HKCU" Key="Software\VEYXON\Installer" Name="UserPath" Type="integer" Value="1" KeyPath="yes" />
+        <Environment Id="VeyxonUserPathEnv" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="no" />
+      </Component>
+
+      <Component Id="VeyxonMachinePathComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C02">
+        <Condition>ALLUSERS = "1" AND NOT MSIINSTALLPERUSER</Condition>
+        <RegistryValue Root="HKLM" Key="Software\VEYXON\Installer" Name="MachinePath" Type="integer" Value="1" KeyPath="yes" />
+        <Environment Id="VeyxonMachinePathEnv" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="VeyxonMenuFolder">
+      <Component Id="VeyxonShortcutsComp" Guid="4F2A91B0-6E33-4B78-9C11-2D3F4A5B6C03">
+        <RegistryValue Root="HKCU" Key="Software\VEYXON\Installer" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut
+          Id="VeyxonPromptShortcut"
+          Name="VEYXON Prompt"
+          Description="Open PowerShell with VEYXON $(var.VeyxonDisplayVersion)"
+          Target="[System64Folder]WindowsPowerShell\v1.0\powershell.exe"
+          Arguments="-NoExit -Command &quot;Set-Location '[INSTALLFOLDER]'; &amp; '[INSTALLFOLDER]bin\veyxon.exe' --version&quot;"
+          WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut
+          Id="VeyxonDocsShortcut"
+          Name="VEYXON User Guide"
+          Description="Open VEYXON User Guide"
+          Target="[INSTALLFOLDER]docs\USER_GUIDE.md"
+          WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut
+          Id="VeyxonUninstallShortcut"
+          Name="Uninstall VEYXON"
+          Description="Uninstall VEYXON $(var.VeyxonDisplayVersion)"
+          Target="[System64Folder]msiexec.exe"
+          Arguments="/x [ProductCode]" />
+        <RemoveFolder Id="RemoveVeyxonMenuFolder" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="VeyxonCore" Title="VEYXON" Level="1">
+      <ComponentGroupRef Id="VeyxonFilesGroup" />
+      <ComponentRef Id="VeyxonUserPathComp" />
+      <ComponentRef Id="VeyxonMachinePathComp" />
+      <ComponentRef Id="VeyxonShortcutsComp" />
+    </Feature>
+  </Product>
+</Wix>

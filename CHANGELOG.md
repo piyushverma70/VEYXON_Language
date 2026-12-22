@@ -1,0 +1,43 @@
+# Changelog
+
+This file records user-facing changes. VEYXON v1.0.0 Stable was published on 21 December 2026.
+
+## [1.0.0] — Stable (2026-12-21)
+
+- **Compiler Stabilization (`S019` Parity):** `veyxon-sema` now rejects uncalled unannotated functions whose parameter or return types cannot be inferred (`S019`), aligning `veyxon check`, `veyxon run`, `veyxon vm`, and `veyxon build` (`veyxon-ir`'s `IR001` guard remains intact).
+- **Stdlib Test Fix:** Corrected `examples/stdlib/string_test.vy::test_length` (`"VEYXON"` = `6` Unicode scalar values) and added multi-byte Unicode scalar test coverage.
+- **Governance & Release Documentation:** Added draft ownership, IP provenance, contributor, trademark, unsigned-binary, and static-runtime review policies; synchronized v1.0.0 Stable release notes and installation docs.
+
+## [1.0.0-rc.2] — Release Candidate (2026-12-20)
+
+- Unified RC2 distribution: Windows EXE+MSI, Linux DEB+TAR.GZ (incl. Kali CI), combined VSIX with bundled icon theme, consolidated SHA-256 checksums and SBOM (PR #17); RC2 README/INSTALL documentation (PR #18).
+- Workspace now has 18 crates (added `veyxon-setup`).
+
+## [1.0.0-rc.1] — Release Candidate (2026-12-20)
+
+### Milestone 9.6.2 — Release Readiness, VEYXON Rebrand & Packaging
+- Adopted **VEYXON** (`vey-xon`, **VEYXON — Created by Piyush Verma**) as the official product identity (formerly VYRON), keeping the `.vy` source file extension unchanged.
+- Renamed workspace crates (`veyxon-*`), primary CLI (`veyxon`), project manifest/lockfile (`veyxon.toml` / `veyxon.lock`), runtime ABI (`veyxon_rt_*`, `Veyxon*`), environment variables (`VEYXON_*`), and caches (`.veyxon-build`), while retaining temporary deprecated compatibility shims/fallbacks for `vyron`, `vyron.toml`, `vyron.lock`, `VYRON_*`, and `VyronWasm`.
+- Bumped workspace crate version to `1.0.0` across all 17 crates and updated CLI banner (`veyxon 1.0.0 — Created by Piyush Verma`), LLVM DWARF producer string, and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+- Updated `veyxon-language-support` extension to `1.0.0` with `resolveServerCommand()` fallback resolution (`veyxon.serverPath` quote stripping, `PATH`, and standard Windows/Linux install paths), bundled license texts, cross-platform VSIX packaging (`package-vsix.py`), and LSP stdio tests covering space-containing paths.
+- Added Windows x64 (`veyxon-1.0.0-rc.1-windows-x64-setup.exe`, `.zip`, `install.ps1`/`uninstall.ps1`), Linux x86_64 (`veyxon-1.0.0-rc.1-linux-x86_64.tar.gz`, `veyxon_1.0.0-rc.1_amd64.deb`, `install.sh`/`uninstall.sh`), checksum/SBOM generation (`*-SHA256SUMS.txt`, `*-sbom-cargo.json`), and `.github/workflows/release-rc.yml`.
+- Added [INSTALL.md](./INSTALL.md), [RELEASE_NOTES.md](./RELEASE_NOTES.md), and synchronized V1.0 documentation across `README.md`, `USER_GUIDE.md`, `LANGUAGE_SPECIFICATION.md`, `ARCHITECTURE.md`, `DEVELOPMENT_ROADMAP.md`, and `OPEN_SOURCE_READINESS.md`.
+
+### Milestone 9.6.1 — Manifest-Level Network Permission Sandbox (`30b11ea`, PR #13)
+- Enforced `[permissions.network]` manifest rules (`veyxon.toml`), standalone default-deny (`--allow-net[=HOSTS]` / `VEYXON_NET_ALLOW`), `allow_private = false`, `allow_redirects = false` with hop-by-hop redirect validation, `allow_wildcards = false`, root-manifest dependency inheritance, most-restrictive `VEYXON_NET_*` intersection, and compiled-in Native startup policy embedding across Interpreter, VM, Windows, Linux, and Android ARM64.
+
+### Milestone 9.5 — Documentation & Specification Freeze (`831c62e`, PR #12)
+- Recorded founder-approved `D-023` (V1.0 scope & compatibility policy), `D-024` (Option B: mandatory V1.0 network sandbox), and `D-025` (network policy defaults).
+
+### Milestone 9.3–9.4 — Compiler Correctness & Cross-Platform CI (`08f3ea6`, `0f76de4`, `bafc530`)
+- Hardened compiler frontend/backend parity, added pinned Windows Native CI, pinned Rust `1.100.1` + SHA-pinned GitHub Actions across all workflows, and completed physical Android ARM64 device validation via ADB.
+
+### Milestone 9.2 — Runtime, FFI, Memory and Network Hardening (`56fa8ed`)
+
+- Hardened HTTP requests with per-hop DNS resolution validation and address pinning, including redirect re-validation while preserving hostname-based TLS verification.
+- Tightened network policy parsing, host/port matching, deny precedence, and restricted-address classification.
+- Added checked arithmetic and fallible allocation handling for additional native and WASI runtime buffers where practical.
+- Added panic containment and required-handle null checks at native/WASI FFI boundaries.
+- Documented remaining allocation, handle-lifetime, and process-wide network-policy limitations.
+
+See [RELEASE_NOTES.md](./RELEASE_NOTES.md) and [LANGUAGE_SPECIFICATION.md](./LANGUAGE_SPECIFICATION.md) for the supported target matrix and V1.0 compatibility policy.

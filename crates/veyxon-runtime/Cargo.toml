@@ -1,0 +1,10 @@
+[package]
+name = "veyxon-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-tensor = { path = "../veyxon-tensor" }

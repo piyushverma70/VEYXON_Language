@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RELEASE_VERSION="${1:-1.0.0-rc.2}"
+OUT_DIR="${2:-}"
+SKIP_BUILD="${SKIP_BUILD:-0}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+if [[ -z "${OUT_DIR}" ]]; then
+  OUT_DIR="${REPO_ROOT}/dist/release-${RELEASE_VERSION}"
+fi
+mkdir -p "${OUT_DIR}"
+OUT_DIR="$(cd "${OUT_DIR}" && pwd)"
+
+cd "${REPO_ROOT}"
+
+if [[ "${SKIP_BUILD}" != "1" ]]; then
+  cargo build --release --locked -p veyxon-rt-native -p veyxon-cli
+fi
+
+VEYXON_BIN="${REPO_ROOT}/target/release/veyxon"
+RT_LIB="${REPO_ROOT}/target/release/libveyxon_rt_native.a"
+if [[ ! -x "${VEYXON_BIN}" ]] || [[ ! -f "${RT_LIB}" ]]; then
+  echo "error: missing release binary or libveyxon_rt_native.a in target/release" >&2
+  exit 1
+fi
+
+VSIX_OUT="${OUT_DIR}/veyxon-extension-1.0.0.vsix"
+python3 "${REPO_ROOT}/editors/veyxon-language-support/package-vsix.py" --out "${VSIX_OUT}"
+
+STAGE="$(mktemp -d)"
+trap 'rm -rf "${STAGE}"' EXIT
+
+PKG_ROOT="${STAGE}/veyxon-${RELEASE_VERSION}-linux-x86_64"
+mkdir -p "${PKG_ROOT}/bin" "${PKG_ROOT}/editors" "${PKG_ROOT}/docs"
+cp "${VEYXON_BIN}" "${PKG_ROOT}/bin/veyxon"
+chmod +x "${PKG_ROOT}/bin/veyxon"
+if [[ -x "${REPO_ROOT}/target/release/vyron" ]]; then
+  cp "${REPO_ROOT}/target/release/vyron" "${PKG_ROOT}/bin/vyron"
+  chmod +x "${PKG_ROOT}/bin/vyron"
+fi
+cp "${RT_LIB}" "${PKG_ROOT}/bin/libveyxon_rt_native.a"
+cp "${VSIX_OUT}" "${PKG_ROOT}/editors/veyxon-extension-1.0.0.vsix"
+cp "${SCRIPT_DIR}/linux-install.sh" "${PKG_ROOT}/install.sh"
+cp "${SCRIPT_DIR}/linux-uninstall.sh" "${PKG_ROOT}/uninstall.sh"
+chmod +x "${PKG_ROOT}/install.sh" "${PKG_ROOT}/uninstall.sh"
+cp -a "${REPO_ROOT}/examples" "${PKG_ROOT}/examples"
+
+for doc in README.md USER_GUIDE.md INSTALL.md RELEASE_NOTES.md CHANGELOG.md LANGUAGE_SPECIFICATION.md ARCHITECTURE.md NETWORK_RUNTIME_DESIGN.md; do
+  if [[ -f "${REPO_ROOT}/${doc}" ]]; then
+    cp "${REPO_ROOT}/${doc}" "${PKG_ROOT}/docs/${doc}"
+  fi
+done
+for rootdoc in LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.md README.md INSTALL.md RELEASE_NOTES.md; do
+  if [[ -f "${REPO_ROOT}/${rootdoc}" ]]; then
+    cp "${REPO_ROOT}/${rootdoc}" "${PKG_ROOT}/${rootdoc}"
+  fi
+done
+
+python3 "${REPO_ROOT}/scripts/package-third-party-notices.py" \
+  --target x86_64-unknown-linux-gnu \
+  --output "${PKG_ROOT}/third-party-notices"
+
+TAR_PATH="${OUT_DIR}/veyxon-${RELEASE_VERSION}-linux-x86_64.tar.gz"
+tar -C "${STAGE}" -czf "${TAR_PATH}" "veyxon-${RELEASE_VERSION}-linux-x86_64"
+echo "Created: ${TAR_PATH} ($(stat -c%s "${TAR_PATH}") bytes)"
+
+if command -v dpkg-deb >/dev/null 2>&1; then
+  DEB_STAGE="${STAGE}/deb"
+  mkdir -p \
+    "${DEB_STAGE}/DEBIAN" \
+    "${DEB_STAGE}/usr/bin" \
+    "${DEB_STAGE}/usr/lib/veyxon" \
+    "${DEB_STAGE}/usr/share/doc/veyxon" \
+    "${DEB_STAGE}/usr/share/veyxon/examples" \
+    "${DEB_STAGE}/usr/share/veyxon/editors"
+  cp "${VEYXON_BIN}" "${DEB_STAGE}/usr/lib/veyxon/veyxon"
+  chmod 0755 "${DEB_STAGE}/usr/lib/veyxon/veyxon"
+  cp "${RT_LIB}" "${DEB_STAGE}/usr/lib/veyxon/libveyxon_rt_native.a"
+  chmod 0644 "${DEB_STAGE}/usr/lib/veyxon/libveyxon_rt_native.a"
+  ln -s ../lib/veyxon/veyxon "${DEB_STAGE}/usr/bin/veyxon"
+  if [[ -x "${REPO_ROOT}/target/release/vyron" ]]; then
+    cp "${REPO_ROOT}/target/release/vyron" "${DEB_STAGE}/usr/lib/veyxon/vyron"
+    chmod 0755 "${DEB_STAGE}/usr/lib/veyxon/vyron"
+    ln -s ../lib/veyxon/vyron "${DEB_STAGE}/usr/bin/vyron"
+  fi
+
+  cp -a "${PKG_ROOT}/examples/." "${DEB_STAGE}/usr/share/veyxon/examples/"
+  cp "${VSIX_OUT}" "${DEB_STAGE}/usr/share/veyxon/editors/veyxon-extension-1.0.0.vsix"
+  cp -a "${PKG_ROOT}/docs/." "${DEB_STAGE}/usr/share/doc/veyxon/"
+  cp "${REPO_ROOT}/LICENSE-MIT" "${REPO_ROOT}/LICENSE-APACHE" "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" "${REPO_ROOT}/ASSET_PROVENANCE.md" "${DEB_STAGE}/usr/share/doc/veyxon/"
+  cp -a "${PKG_ROOT}/third-party-notices" "${DEB_STAGE}/usr/share/doc/veyxon/third-party-notices"
+
+  # Debian policy requires tilde (~) for prerelease versions so 1.0.0~rc.2 < 1.0.0.
+  DEB_VER="${RELEASE_VERSION/-rc./~rc.}"
+  INSTALLED_KB="$(du -sk "${DEB_STAGE}" | cut -f1)"
+  cat > "${DEB_STAGE}/DEBIAN/control" <<EOF
+Package: veyxon
+Version: ${DEB_VER}
+Section: devel
+Priority: optional
+Architecture: amd64
+Installed-Size: ${INSTALLED_KB}
+Maintainer: Piyush Verma <piyushverma5534@gmail.com>
+Homepage: https://github.com/piyushverma70/VEYXON_Language
+Depends: libc6
+Description: VEYXON Programming Language CLI, VM, Compiler, LSP & Package Manager
+ VEYXON - Created by Piyush Verma.
+ Includes the interpreter, register bytecode VM, typed IR, LLVM native
+ compiler, WebAssembly/WASI compiler, CPU tensor engine, manifest-level
+ network sandbox, package manager (veyxon pkg), LSP server (veyxon lsp),
+ combined VS Code/Antigravity extension VSIX, examples, and documentation.
+ Native compilation ('veyxon build') additionally requires llvm and gcc/clang.
+EOF
+
+  DEB_PATH="${OUT_DIR}/veyxon_${RELEASE_VERSION}_amd64.deb"
+  dpkg-deb --build --root-owner-group "${DEB_STAGE}" "${DEB_PATH}"
+  echo "Created: ${DEB_PATH} ($(stat -c%s "${DEB_PATH}") bytes)"
+fi

@@ -1,0 +1,83 @@
+{
+  "name": "veyxon-extension",
+  "displayName": "VEYXON",
+  "description": "VEYXON programming language support (LSP diagnostics, autocomplete, hover, Go to Definition, document symbols, syntax highlighting, snippets) and optional VEYXON Icons theme. Created by Piyush Verma.",
+  "version": "1.0.0",
+  "publisher": "veyxon-lang",
+  "author": {
+    "name": "Piyush Verma"
+  },
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/piyushverma70/VEYXON_Language.git"
+  },
+  "homepage": "https://github.com/piyushverma70/VEYXON_Language",
+  "keywords": [
+    "veyxon",
+    "language",
+    "lsp",
+    "icons",
+    "theme"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Themes"
+  ],
+  "activationEvents": [
+    "onLanguage:veyxon"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "veyxon",
+        "aliases": [
+          "VEYXON",
+          "veyxon"
+        ],
+        "extensions": [
+          ".vy"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/veyxon.svg",
+          "dark": "./icons/veyxon.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "veyxon",
+        "scopeName": "source.veyxon",
+        "path": "./syntaxes/veyxon.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "veyxon",
+        "path": "./snippets/veyxon.code-snippets"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "veyxon-icon-theme",
+        "label": "VEYXON Icons",
+        "path": "./themes/veyxon-icon-theme.json"
+      }
+    ],
+    "configuration": {
+      "title": "VEYXON",
+      "properties": {
+        "veyxon.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the 'veyxon' CLI executable. Leave empty to use 'veyxon' from PATH."
+        }
+      }
+    }
+  }
+}

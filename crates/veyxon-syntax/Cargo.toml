@@ -1,0 +1,9 @@
+[package]
+name = "veyxon-syntax"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-pkg = { path = "../veyxon-pkg" }

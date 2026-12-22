@@ -1,0 +1,45 @@
+name: Privacy Guard
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  privacy-check:
+    name: Privacy & Local-Path Guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run privacy scanner unit tests
+        run: python3 scripts/test-privacy.py
+
+      - name: Scan changed files in PR or push
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            DIFF_RANGE="${PR_BASE}..${PR_HEAD}"
+          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            DIFF_RANGE="${PUSH_BEFORE}..${PUSH_SHA}"
+          else
+            DIFF_RANGE="${PUSH_SHA}~1..${PUSH_SHA}"
+          fi
+          echo "Scanning ${DIFF_RANGE}"
+          python3 scripts/check-privacy.py --diff "${DIFF_RANGE}"

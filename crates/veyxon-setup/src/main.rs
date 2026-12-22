@@ -1,0 +1,444 @@
+//! VEYXON self-contained Windows MSI bootstrapper and optional IDE integration wizard.
+
+mod editors;
+
+use editors::{discover_editors, install_vsix_into_editor, DetectedEditor};
+use std::env;
+use std::fs;
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+
+static EMBEDDED_MSI: &[u8] = include_bytes!(env!("VEYXON_EMBEDDED_MSI"));
+const IS_STUB: &str = env!("VEYXON_IS_STUB");
+const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
+const VSIX_FILENAME: &str = "veyxon-extension-1.0.0.vsix";
+const LEGACY_ARP_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SetupAction {
+    Install,
+    Uninstall,
+    Repair,
+    ProbeEditors,
+    Help,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SetupOptions {
+    action: SetupAction,
+    silent: bool,
+    passive: bool,
+    per_machine: bool,
+    install_dir: Option<String>,
+    install_editors: Option<bool>,
+}
+
+fn parse_args<I, S>(args: I) -> Result<SetupOptions, String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut opts = SetupOptions {
+        action: SetupAction::Install,
+        silent: false,
+        passive: false,
+        per_machine: false,
+        install_dir: None,
+        install_editors: None,
+    };
+
+    let raw: Vec<String> = args.into_iter().map(|s| s.as_ref().to_string()).collect();
+    let mut i = 0;
+    while i < raw.len() {
+        let a = &raw[i];
+        let low = a.to_ascii_lowercase();
+        match low.as_str() {
+            "/?" | "-h" | "--help" => opts.action = SetupAction::Help,
+            "--probe-editors" => opts.action = SetupAction::ProbeEditors,
+            "/q" | "/qn" | "/quiet" | "/s" | "-silent" | "--silent" => opts.silent = true,
+            "/qb" | "/passive" | "--passive" => opts.passive = true,
+            "/x" | "/uninstall" | "--uninstall" => opts.action = SetupAction::Uninstall,
+            "/f" | "/repair" | "--repair" => opts.action = SetupAction::Repair,
+            "--per-machine" | "/per-machine" => opts.per_machine = true,
+            "--install-editors" => opts.install_editors = Some(true),
+            "--no-editors" => opts.install_editors = Some(false),
+            "--install-dir" => {
+                i += 1;
+                if i >= raw.len() {
+                    return Err("Missing directory after --install-dir".to_string());
+                }
+                opts.install_dir = Some(raw[i].clone());
+            }
+            _ => {
+                if let Some(rest) = a.strip_prefix("INSTALLFOLDER=").or_else(|| {
+                    a.get(..14)
+                        .filter(|p| p.eq_ignore_ascii_case("INSTALLFOLDER="))
+                        .map(|_| &a[14..])
+                }) {
+                    opts.install_dir = Some(rest.trim_matches('"').to_string());
+                } else if let Some(rest) = a.strip_prefix("ALLUSERS=").or_else(|| {
+                    a.get(..9)
+                        .filter(|p| p.eq_ignore_ascii_case("ALLUSERS="))
+                        .map(|_| &a[9..])
+                }) {
+                    if rest.trim() == "1" {
+                        opts.per_machine = true;
+                    }
+                } else if let Some(rest) = a.strip_prefix("--install-dir=") {
+                    opts.install_dir = Some(rest.trim_matches('"').to_string());
+                } else {
+                    return Err(format!("Unrecognized argument: {}", a));
+                }
+            }
+        }
+        i += 1;
+    }
+    Ok(opts)
+}
+
+fn build_msiexec_args(msi_path: &Path, opts: &SetupOptions) -> Vec<String> {
+    let mut args = Vec::new();
+    match opts.action {
+        SetupAction::Install => args.push("/i".to_string()),
+        SetupAction::Uninstall => args.push("/x".to_string()),
+        SetupAction::Repair => args.push("/fa".to_string()),
+        SetupAction::ProbeEditors | SetupAction::Help => {}
+    }
+    args.push(msi_path.to_string_lossy().to_string());
+
+    if opts.silent {
+        args.push("/qn".to_string());
+        args.push("REBOOT=ReallySuppress".to_string());
+    } else if opts.passive {
+        args.push("/passive".to_string());
+        args.push("REBOOT=ReallySuppress".to_string());
+    } else if opts.action == SetupAction::Install {
+        // Use clean passive MSI progress UI inside bootstrapper interactive flow so
+        // optional IDE discovery and VSIX installation run smoothly afterward.
+        args.push("/passive".to_string());
+        args.push("REBOOT=ReallySuppress".to_string());
+    }
+
+    if opts.action == SetupAction::Install || opts.action == SetupAction::Repair {
+        if opts.per_machine {
+            args.push("ALLUSERS=1".to_string());
+            args.push("MSIINSTALLPERUSER=".to_string());
+        } else {
+            args.push("ALLUSERS=2".to_string());
+            args.push("MSIINSTALLPERUSER=1".to_string());
+        }
+        if let Some(dir) = &opts.install_dir {
+            if !dir.trim().is_empty() {
+                args.push(format!("INSTALLFOLDER={}", dir));
+            }
+        }
+    }
+    args
+}
+
+fn default_install_dir(opts: &SetupOptions) -> PathBuf {
+    if let Some(dir) = &opts.install_dir {
+        return PathBuf::from(dir);
+    }
+    if opts.per_machine {
+        PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string()))
+            .join("VEYXON")
+    } else {
+        PathBuf::from(
+            env::var("LOCALAPPDATA")
+                .unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
+        )
+        .join("Programs")
+        .join("VEYXON")
+    }
+}
+
+fn is_msi_success(code: i32) -> bool {
+    code == 0 || code == 3010
+}
+
+fn cleanup_legacy_rc1_manifest(target_dir: &Path) {
+    // Migrate smoothly from non-MSI RC1 script installs without touching user files.
+    let legacy_manifest = target_dir.join(".veyxon-install-manifest.json");
+    if legacy_manifest.is_file() {
+        let _ = fs::remove_file(&legacy_manifest);
+        let _ = Command::new("reg.exe")
+            .args(["delete", LEGACY_ARP_KEY, "/f"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+fn prompt_line(prompt: &str) -> String {
+    print!("{}", prompt);
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    let _ = io::stdin().lock().read_line(&mut line);
+    line.trim().to_string()
+}
+
+fn select_editors_interactively(detected: &[DetectedEditor]) -> Vec<usize> {
+    println!();
+    println!("Detected supported editors:");
+    for (idx, ed) in detected.iter().enumerate() {
+        println!(
+            "  [{}] {} ({}) -> {}",
+            idx + 1,
+            ed.display_name,
+            ed.version_line,
+            ed.cli_path.display()
+        );
+    }
+    println!();
+    println!(
+        "Optional: Install VEYXON extension (LSP + syntax highlighting + optional VEYXON Icons)."
+    );
+    println!("Your global File Icon Theme and existing settings will NOT be overwritten.");
+    let answer = prompt_line(
+        "Install into [A] All detected, comma-separated numbers (e.g. 1,2), or [N] Skip [default: N]: ",
+    );
+    if answer.is_empty() || answer.eq_ignore_ascii_case("n") || answer.eq_ignore_ascii_case("no") {
+        return Vec::new();
+    }
+    if answer.eq_ignore_ascii_case("a") || answer.eq_ignore_ascii_case("all") {
+        return (0..detected.len()).collect();
+    }
+    let mut picks = Vec::new();
+    for part in answer.split(',') {
+        if let Ok(num) = part.trim().parse::<usize>() {
+            if num >= 1 && num <= detected.len() && !picks.contains(&(num - 1)) {
+                picks.push(num - 1);
+            }
+        }
+    }
+    picks
+}
+
+fn print_help() {
+    println!(
+        "VEYXON {} Windows Installer — Created by Piyush Verma\n\
+         \n\
+         Usage: veyxon-{}-windows-x64-setup.exe [OPTIONS]\n\
+         \n\
+         Options:\n\
+         \x20 /quiet, /qn, -Silent    Silent MSI installation (no prompts, no hangs)\n\
+         \x20 /passive                Passive progress bar only\n\
+         \x20 --per-machine           Install for All Users (Program Files, requires admin)\n\
+         \x20 --install-dir <DIR>     Custom installation folder (or INSTALLFOLDER=<DIR>)\n\
+         \x20 --install-editors       Install combined VSIX into detected VS Code / Antigravity IDEs\n\
+         \x20 --no-editors            Skip editor detection and VSIX installation\n\
+         \x20 /repair, /f             Repair existing VEYXON installation\n\
+         \x20 /uninstall, /x          Uninstall VEYXON via Windows Installer\n\
+         \x20 /?, --help              Show this help",
+        VERSION_STR, VERSION_STR
+    );
+}
+
+fn run_setup() -> Result<i32, String> {
+    let mut opts = parse_args(env::args().skip(1))?;
+    if opts.action == SetupAction::Help {
+        print_help();
+        return Ok(0);
+    }
+    if opts.action == SetupAction::ProbeEditors {
+        let detected = discover_editors();
+        if detected.is_empty() {
+            println!("No supported VS Code or Antigravity IDE installation detected.");
+        } else {
+            for ed in &detected {
+                println!(
+                    "{}\t{}\t{}",
+                    ed.display_name,
+                    ed.version_line,
+                    ed.cli_path.display()
+                );
+            }
+        }
+        return Ok(0);
+    }
+    if IS_STUB == "1" {
+        return Err(
+            "This binary was compiled without an embedded MSI (VEYXON_IS_STUB=1); build via scripts/release/package-windows.ps1."
+                .to_string(),
+        );
+    }
+
+    let interactive = !opts.silent && !opts.passive && io::stdin().is_terminal();
+    if interactive
+        && opts.action == SetupAction::Install
+        && !opts.per_machine
+        && opts.install_dir.is_none()
+    {
+        println!("============================================================");
+        println!("  VEYXON {} Setup — Created by Piyush Verma", VERSION_STR);
+        println!("============================================================");
+        println!("  [1] Current User (%LOCALAPPDATA%\\Programs\\VEYXON) [Recommended]");
+        println!("  [2] All Users (Program Files, requires Administrator privileges)");
+        let scope = prompt_line("Select installation scope [1/2, default 1]: ");
+        if scope == "2" {
+            opts.per_machine = true;
+        }
+    }
+
+    let temp_dir = env::temp_dir().join(format!(
+        "veyxon-setup-{}-{}",
+        std::process::id(),
+        VERSION_STR.replace(['/', '\\', ' '], "_")
+    ));
+    fs::create_dir_all(&temp_dir).map_err(|e| {
+        format!(
+            "failed to create temp directory '{}': {}",
+            temp_dir.display(),
+            e
+        )
+    })?;
+    let msi_file = temp_dir.join(format!("veyxon-{}-windows-x64.msi", VERSION_STR));
+    fs::write(&msi_file, EMBEDDED_MSI)
+        .map_err(|e| format!("failed to extract embedded MSI: {}", e))?;
+
+    let target_dir = default_install_dir(&opts);
+    if opts.action == SetupAction::Install {
+        cleanup_legacy_rc1_manifest(&target_dir);
+    }
+
+    let msi_args = build_msiexec_args(&msi_file, &opts);
+    if interactive {
+        println!("Running Windows Installer ({})...", msi_file.display());
+    }
+    let status = Command::new("msiexec.exe")
+        .args(&msi_args)
+        .status()
+        .map_err(|e| format!("failed to invoke msiexec.exe: {}", e))?;
+    let _ = fs::remove_dir_all(&temp_dir);
+
+    let code = status.code().unwrap_or(1);
+    if !is_msi_success(code) {
+        return Err(format!(
+            "Windows Installer (msiexec.exe) failed with exit code {}",
+            code
+        ));
+    }
+
+    if opts.action != SetupAction::Install {
+        if interactive {
+            println!("VEYXON operation completed successfully.");
+        }
+        return Ok(0);
+    }
+
+    let installed_exe = target_dir.join("bin").join("veyxon.exe");
+    let vsix_path = target_dir.join("editors").join(VSIX_FILENAME);
+
+    let should_offer_editors = match opts.install_editors {
+        Some(v) => v,
+        None => interactive,
+    };
+
+    if should_offer_editors && vsix_path.is_file() {
+        let detected = discover_editors();
+        if detected.is_empty() {
+            if interactive {
+                println!(
+                    "No supported VS Code or Antigravity IDE installation detected. Combined VSIX saved at:\n  {}",
+                    vsix_path.display()
+                );
+            }
+        } else {
+            let selected = if opts.install_editors == Some(true) {
+                (0..detected.len()).collect()
+            } else {
+                select_editors_interactively(&detected)
+            };
+            for idx in selected {
+                let outcome = install_vsix_into_editor(&detected[idx], &vsix_path);
+                if outcome.success {
+                    println!(
+                        "[OK] {} ({}) — {}",
+                        outcome.display_name,
+                        outcome.cli_path.display(),
+                        outcome.detail
+                    );
+                } else {
+                    eprintln!(
+                        "[WARN] {} ({}) failed — {}",
+                        outcome.display_name,
+                        outcome.cli_path.display(),
+                        outcome.detail
+                    );
+                }
+            }
+        }
+    }
+
+    if interactive {
+        println!();
+        if installed_exe.is_file() {
+            println!("Installed CLI: {}", installed_exe.display());
+        }
+        println!("Combined VSIX: {}", vsix_path.display());
+        println!("Open a new PowerShell window and run: veyxon --version");
+        let _ = prompt_line("Press Enter to close...");
+    }
+
+    Ok(0)
+}
+
+fn main() -> ExitCode {
+    match run_setup() {
+        Ok(0) => ExitCode::SUCCESS,
+        Ok(code) => ExitCode::from((code & 0xff) as u8),
+        Err(err) => {
+            eprintln!("error: {}", err);
+            ExitCode::from(1)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_quiet_and_per_machine_flags() {
+        let o = parse_args(["/Q", "--per-machine", "--install-dir", r"D:\Tools\VEYXON"])
+            .expect("valid args");
+        assert_eq!(o.action, SetupAction::Install);
+        assert!(o.silent);
+        assert!(o.per_machine);
+        assert_eq!(o.install_dir.as_deref(), Some(r"D:\Tools\VEYXON"));
+    }
+
+    #[test]
+    fn parses_uninstall_and_msi_properties() {
+        let o = parse_args(["/uninstall", "/qn"]).expect("valid args");
+        assert_eq!(o.action, SetupAction::Uninstall);
+        assert!(o.silent);
+
+        let args = build_msiexec_args(Path::new(r"C:\Temp\veyxon.msi"), &o);
+        assert_eq!(
+            args,
+            vec!["/x", r"C:\Temp\veyxon.msi", "/qn", "REBOOT=ReallySuppress"]
+        );
+    }
+
+    #[test]
+    fn silent_install_args_never_enable_ui() {
+        let o = parse_args(["-Silent", r"INSTALLFOLDER=C:\Veyxon Dir"]).expect("valid args");
+        let args = build_msiexec_args(Path::new(r"C:\Temp\v.msi"), &o);
+        assert!(args.contains(&"/qn".to_string()));
+        assert!(!args.contains(&"/passive".to_string()));
+        assert!(args.contains(&"MSIINSTALLPERUSER=1".to_string()));
+        assert!(args.contains(&r"INSTALLFOLDER=C:\Veyxon Dir".to_string()));
+    }
+
+    #[test]
+    fn msi_success_codes_match_windows_installer() {
+        assert!(is_msi_success(0));
+        assert!(is_msi_success(3010));
+        assert!(!is_msi_success(1602));
+        assert!(!is_msi_success(1603));
+    }
+}

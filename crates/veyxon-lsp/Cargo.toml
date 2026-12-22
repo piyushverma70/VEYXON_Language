@@ -1,0 +1,16 @@
+[package]
+name = "veyxon-lsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lsp-server = "0.10.0"
+lsp-types = "0.97.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-pkg = { path = "../veyxon-pkg" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-sema = { path = "../veyxon-sema" }
+veyxon-std = { path = "../veyxon-std" }

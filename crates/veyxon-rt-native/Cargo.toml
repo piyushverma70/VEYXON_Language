@@ -1,0 +1,12 @@
+[package]
+name = "veyxon-rt-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+veyxon-net-crypto = { path = "../veyxon-net-crypto" }
+veyxon-tensor = { path = "../veyxon-tensor" }

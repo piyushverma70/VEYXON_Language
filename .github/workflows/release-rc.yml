@@ -1,0 +1,334 @@
+name: Release Candidate Verification
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'scripts/release/**'
+      - 'crates/veyxon-setup/**'
+      - 'editors/veyxon-language-support/**'
+      - '.github/workflows/release-rc.yml'
+      - 'Cargo.toml'
+  push:
+    tags:
+      - 'v1.0.0-rc*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release candidate version label'
+        required: true
+        default: '1.0.0-rc.2'
+
+permissions:
+  contents: read
+
+jobs:
+  package-windows-x64:
+    name: Windows x64 RC Installers (EXE + MSI)
+    runs-on: windows-2025
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Provision Rust 1.100.1 GNU host toolchain
+        shell: bash
+        run: |
+          rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal --component rustfmt
+          rustup default 1.100.1-x86_64-pc-windows-gnu
+
+      - name: Provision pinned LLVM 23.1.7 and WiX Toolset 3.14.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+
+          # LLVM 23.1.7
+          $version = '23.1.7'
+          $archive = Join-Path $env:RUNNER_TEMP "llvm-$version.tar.zst"
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/clang+llvm-$version-x86_64-pc-windows-msvc.tar.zst"
+          curl.exe --fail --location --silent --show-error --output $archive $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+          if ($actual -ne '525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322') { throw "LLVM SHA-256 mismatch: $actual" }
+          $tar = Join-Path $env:RUNNER_TEMP "llvm-$version.tar"
+          & zstd -d -q -f --long=30 --memory=1024MB $archive -o $tar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dest = Join-Path $env:RUNNER_TEMP "llvm-$version"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          & tar.exe -xf $tar -C $dest --strip-components 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $dest 'bin')
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\mingw64\bin'
+          Remove-Item -Force $archive, $tar
+
+          # WiX Toolset 3.14.1 portable binaries (MS-RL build-time tool)
+          $wixZip = Join-Path $env:RUNNER_TEMP 'wix314-binaries.zip'
+          curl.exe --fail --location --silent --show-error --output $wixZip 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $wixActual = (Get-FileHash -Algorithm SHA256 -Path $wixZip).Hash.ToLowerInvariant()
+          if ($wixActual -ne '6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31') { throw "WiX 3.14.1 SHA-256 mismatch: $wixActual" }
+          $wixDest = Join-Path $env:RUNNER_TEMP 'wix314'
+          New-Item -ItemType Directory -Force -Path $wixDest | Out-Null
+          Expand-Archive -Path $wixZip -DestinationPath $wixDest -Force
+          Remove-Item -Force $wixZip
+          Add-Content -Path $env:GITHUB_ENV -Value "WIX_BIN=$wixDest"
+
+      - name: Build, verify EXE+MSI+VSIX, and test Windows transitions
+        shell: pwsh
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = if ($env:INPUT_RELEASE_VERSION) { $env:INPUT_RELEASE_VERSION } else { '1.0.0-rc.2' }
+          if ($env:REF_TYPE -eq 'tag') {
+            $ver = $env:REF_NAME.TrimStart('v')
+          }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/release/package-windows.ps1 -ReleaseVersion $ver
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/release/verify-windows-installer.ps1 -ReleaseVersion $ver -TestRealUserPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows RC release artifacts (EXE + MSI)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-rc-windows-x64
+          path: |
+            dist/release-*/veyxon-*-windows-x64-setup.exe
+            dist/release-*/veyxon-*-windows-x64.msi
+          retention-days: 14
+
+  package-linux-x86_64:
+    name: Linux x86_64 RC Packages (.deb & .tar.gz & Combined VSIX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.100.1, LLVM, GCC, Node.js, and dpkg-deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm clang lld binutils dpkg nodejs
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+
+      - name: Package Linux tar.gz, deb, and combined VSIX
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          bash scripts/release/package-linux.sh "${VER}" "dist/release-${VER}"
+
+      - name: Verify Ubuntu portable tar.gz install, execution, build, LSP, and uninstall
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          EXT_TMP="$(mktemp -d)"
+          tar -xzf "dist/release-${VER}/veyxon-${VER}-linux-x86_64.tar.gz" -C "${EXT_TMP}"
+          PKG_DIR="${EXT_TMP}/veyxon-${VER}-linux-x86_64"
+          PREFIX="${HOME}/.local/veyxon_ci_test"
+          bash "${PKG_DIR}/install.sh" --prefix "${PREFIX}"
+          "${PREFIX}/bin/veyxon" --version | grep -q "veyxon 1.0.0"
+          test -f "${PREFIX}/editors/veyxon-extension-1.0.0.vsix"
+          printf '%s\n' \
+            'name = "World"' \
+            'show "Hello, {name}"' \
+            'function add(a: i32, b: i32)' \
+            '    return a + b' \
+            'end' \
+            'show add(10, 20)' > /tmp/starter_rc.vy
+          "${PREFIX}/bin/veyxon" check /tmp/starter_rc.vy
+          "${PREFIX}/bin/veyxon" /tmp/starter_rc.vy
+          "${PREFIX}/bin/veyxon" vm /tmp/starter_rc.vy
+          "${PREFIX}/bin/veyxon" build /tmp/starter_rc.vy --release -o /tmp/starter_rc_bin
+          /tmp/starter_rc_bin
+          VEYXON_EXE="${PREFIX}/bin/veyxon" node editors/veyxon-language-support/test_lsp_stdio.mjs
+          bash "${PREFIX}/uninstall.sh"
+          test ! -d "${PREFIX}"
+          rm -rf "${EXT_TMP}" /tmp/starter_rc.vy /tmp/starter_rc_bin
+
+      - name: Verify Ubuntu .deb install, execution, build, and removal
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          dpkg-deb --info "dist/release-${VER}/veyxon_${VER}_amd64.deb"
+          sudo dpkg -i "dist/release-${VER}/veyxon_${VER}_amd64.deb"
+          veyxon --version | grep -q "veyxon 1.0.0"
+          test -f /usr/share/veyxon/editors/veyxon-extension-1.0.0.vsix
+          veyxon check examples/hello.vy
+          veyxon examples/hello.vy
+          veyxon vm examples/hello.vy
+          veyxon build examples/native/hello_native.vy --release -o /tmp/deb_hello
+          /tmp/deb_hello
+          sudo dpkg -r veyxon
+          test ! -e /usr/bin/veyxon
+          rm -f /tmp/deb_hello
+
+      - name: Upload Linux RC artifacts (.deb, .tar.gz, Combined VSIX)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-rc-linux-x86_64
+          path: |
+            dist/release-*/veyxon_*_amd64.deb
+            dist/release-*/veyxon-*-linux-x86_64.tar.gz
+            dist/release-*/veyxon-extension-1.0.0.vsix
+          retention-days: 14
+
+  verify-kali-linux:
+    name: Kali Linux Rolling (.deb & .tar.gz Clean-User Validation)
+    runs-on: ubuntu-24.04
+    needs: [ package-linux-x86_64 ]
+    container:
+      image: docker.io/kalilinux/kali-rolling:latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Install minimal shell/archive utilities on Kali
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates tar gzip dpkg grep sed gawk
+
+      - name: Download Linux RC artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: veyxon-rc-linux-x86_64
+          path: /tmp/kali-dist
+
+      - name: Verify Kali .deb install, execution without Cargo/Rust/LLVM, and removal
+        shell: bash
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          DEB="$(find /tmp/kali-dist -type f -name "veyxon_${VER}_amd64.deb" -print -quit)"
+          test -n "${DEB}" && test -f "${DEB}"
+          dpkg-deb --info "${DEB}"
+          dpkg -i "${DEB}"
+          command -v veyxon
+          veyxon --version | grep -q "veyxon 1.0.0"
+          test -f /usr/share/veyxon/editors/veyxon-extension-1.0.0.vsix
+          test -f /usr/share/doc/veyxon/LICENSE-MIT
+          test -f /usr/share/doc/veyxon/LICENSE-APACHE
+          test -f /usr/share/doc/veyxon/THIRD_PARTY_NOTICES.md
+          printf '%s\n' \
+            'name = "Kali"' \
+            'show "Hello from {name}"' \
+            'function add(a: i32, b: i32)' \
+            '    return a + b' \
+            'end' \
+            'show add(20, 22)' > /tmp/kali_test.vy
+          veyxon check /tmp/kali_test.vy
+          veyxon /tmp/kali_test.vy | grep -q "Hello from Kali"
+          veyxon vm /tmp/kali_test.vy | grep -q "42"
+          dpkg -r veyxon
+          test ! -e /usr/bin/veyxon
+          test ! -d /usr/lib/veyxon
+
+      - name: Verify Kali portable .tar.gz user install, PATH preservation, and uninstall
+        shell: bash
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          TAR_GZ="$(find /tmp/kali-dist -type f -name "veyxon-${VER}-linux-x86_64.tar.gz" -print -quit)"
+          test -n "${TAR_GZ}" && test -f "${TAR_GZ}"
+          EXT="$(mktemp -d)"
+          tar -xzf "${TAR_GZ}" -C "${EXT}"
+          PKG_DIR="${EXT}/veyxon-${VER}-linux-x86_64"
+          printf '%s\n' 'export EXISTING_KALI_VAR="keep_me"' >> "${HOME}/.bashrc"
+          bash "${PKG_DIR}/install.sh"
+          grep -Fq 'EXISTING_KALI_VAR="keep_me"' "${HOME}/.bashrc"
+          grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.bashrc"
+          grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.profile"
+          bash -lc 'source "${HOME}/.profile" && veyxon --version && veyxon check /tmp/kali_test.vy && veyxon /tmp/kali_test.vy && veyxon vm /tmp/kali_test.vy'
+          test -f "${HOME}/.local/veyxon/editors/veyxon-extension-1.0.0.vsix"
+          bash "${HOME}/.local/veyxon/uninstall.sh"
+          test ! -d "${HOME}/.local/veyxon"
+          grep -Fq 'EXISTING_KALI_VAR="keep_me"' "${HOME}/.bashrc"
+          ! grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.bashrc"
+          rm -rf "${EXT}" /tmp/kali_test.vy
+
+  assemble-release-bundle:
+    name: Common SBOM, Unified Checksums & Final 7-Asset Bundle
+    runs-on: ubuntu-24.04
+    needs: [ package-windows-x64, package-linux-x86_64, verify-kali-linux ]
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download verified platform artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist/staged
+          merge-multiple: true
+
+      - name: Verify notices, generate single SBOM + consolidated SHA256SUMS, and verify digests
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.0.0-rc.2}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          OUT_DIR="dist/release-${VER}"
+          mkdir -p "${OUT_DIR}"
+          find dist/staged -type f -exec mv {} "${OUT_DIR}/" \;
+          python3 scripts/verify-third-party-notices.py
+          python3 scripts/release/generate-checksums.py \
+            --dist-dir "${OUT_DIR}" \
+            --version "${VER}" \
+            --no-sidecars
+          ls -lh "${OUT_DIR}"
+          (cd "${OUT_DIR}" && sha256sum -c "veyxon-${VER}-SHA256SUMS.txt")
+          COUNT="$(find "${OUT_DIR}" -maxdepth 1 -type f | wc -l)"
+          echo "Total release assets: ${COUNT}"
+          test "${COUNT}" -eq 7
+
+      - name: Upload unified RC release bundle (7 verified assets)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-rc-release-bundle
+          path: dist/release-*/*
+          retention-days: 14

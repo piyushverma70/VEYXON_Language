@@ -1,0 +1,201 @@
+name: Windows Native CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64-gnu:
+    name: Windows Server 2025 Windows x64 GNU
+    runs-on: windows-2025
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Provision Rust 1.100.1 GNU host toolchain
+        shell: bash
+        run: |
+          rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal --component rustfmt
+          rustup default 1.100.1-x86_64-pc-windows-gnu
+          rustup show active-toolchain
+
+      - name: Provision pinned LLVM 23.1.7 and configure tool paths
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '23.1.7'
+          $archive = Join-Path $env:RUNNER_TEMP "llvm-$version.tar.zst"
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/clang+llvm-$version-x86_64-pc-windows-msvc.tar.zst"
+          curl.exe --fail --location --silent --show-error --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download LLVM $version" }
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+          $expected = '525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322'
+          if ($actual -ne $expected) { throw "LLVM $version SHA-256 mismatch: $actual" }
+          $tar = Join-Path $env:RUNNER_TEMP "llvm-$version.tar"
+          & zstd -d -q -f --long=30 --memory=1024MB $archive -o $tar
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tar)) { throw "Failed to decompress LLVM archive" }
+          $dest = Join-Path $env:RUNNER_TEMP "llvm-$version"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          & tar.exe -xf $tar -C $dest --strip-components 1
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract LLVM archive" }
+          $llvmBin = Join-Path $dest 'bin'
+          foreach ($tool in @('llvm-as.exe','opt.exe','llc.exe','wasm-ld.exe','llvm-dwarfdump.exe','llvm-readobj.exe')) {
+            if (-not (Test-Path (Join-Path $llvmBin $tool))) { throw "Missing expected LLVM tool: $tool" }
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $llvmBin
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\mingw64\bin'
+          Write-Host "LLVM $version bin directory: $llvmBin"
+          Remove-Item -Force $archive, $tar
+
+      - name: Verify Windows GNU toolchain
+        shell: bash
+        run: |
+          rustc --version
+          cargo --version
+          rustc -vV
+          rustc -vV | grep -q '^host: x86_64-pc-windows-gnu$'
+          rustup target list --installed
+          gcc --version | sed -n '1,2p'
+          gcc -dumpmachine
+          gdb --version | sed -n '1,2p'
+          llvm-as --version | sed -n '1,2p'
+          llvm-as --version | grep -q 'LLVM version 23.1.7'
+          opt --version | sed -n '1,2p'
+          llc --version | sed -n '1,5p'
+          wasm-ld --version | sed -n '1,2p'
+          llvm-dwarfdump --version | sed -n '1,2p'
+          llvm-readobj --version | sed -n '1,2p'
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format and workspace check
+        shell: bash
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace
+
+      - name: Build release native runtime and CLI
+        shell: bash
+        run: |
+          cargo build --release -p veyxon-rt-native -p veyxon-cli
+          test -f target/release/libveyxon_rt_native.a
+          test -f target/release/veyxon.exe
+
+      - name: Run full workspace test suite on Windows
+        shell: bash
+        run: |
+          cargo test --workspace
+
+      - name: Build Windows executables and verify cache, DWARF, and target checks
+        shell: bash
+        run: |
+          mkdir -p dist-windows
+          VEYXON=./target/release/veyxon.exe
+
+          echo "--- Build hello_native (--debug) ---"
+          $VEYXON build examples/native/hello_native.vy --debug -o dist-windows/hello_native_debug.exe
+          llvm-readobj --file-headers dist-windows/hello_native_debug.exe | grep -E 'Format: COFF|Machine: IMAGE_FILE_MACHINE_AMD64'
+          llvm-dwarfdump --debug-line dist-windows/hello_native_debug.exe | sed -n '1,45p'
+
+          echo "--- Build hello_native (--release, cold + cache hit + --no-cache) ---"
+          cold="$($VEYXON build examples/native/hello_native.vy --release -o dist-windows/hello_native.exe)"
+          echo "$cold"
+          echo "$cold" | grep -q "rebuilt"
+          warm="$($VEYXON build examples/native/hello_native.vy --release -o dist-windows/hello_native.exe)"
+          echo "$warm"
+          echo "$warm" | grep -q "cached"
+          nocache="$($VEYXON build examples/native/hello_native.vy --release --no-cache -o dist-windows/hello_native.exe)"
+          echo "$nocache"
+          echo "$nocache" | grep -q "rebuilt (--no-cache)"
+
+          echo "--- Build bench_compute, collections_native, modules/main ---"
+          $VEYXON build examples/native/bench_compute.vy --release --target windows-x64 -o dist-windows/bench_compute.exe
+          $VEYXON build examples/native/collections_native.vy --release --target windows-x64 -o dist-windows/collections_native.exe
+          $VEYXON build examples/modules/main.vy --release -o dist-windows/modules_main.exe
+
+          echo "--- PE headers and Windows imports ---"
+          for bin in \
+            dist-windows/hello_native.exe \
+            dist-windows/bench_compute.exe \
+            dist-windows/collections_native.exe \
+            dist-windows/modules_main.exe; do
+            llvm-readobj --file-headers "$bin" | grep -E 'Format: COFF|Machine: IMAGE_FILE_MACHINE_AMD64'
+            llvm-readobj --coff-imports "$bin" | grep -E 'Name: (KERNEL32|ntdll|WS2_32|bcrypt|dbghelp)' | head -n 5 || true
+          done
+
+          echo "--- Verify unsupported cross-target diagnostic on Windows ---"
+          set +e
+          $VEYXON build examples/native/hello_native.vy --target linux-x64 -o dist-windows/should_not_exist
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test ! -f dist-windows/should_not_exist
+
+      - name: Verify Interpreter, Bytecode VM, and Windows execution parity
+        shell: bash
+        run: |
+          VEYXON=./target/release/veyxon.exe
+          for pair in \
+            "examples/native/hello_native.vy|dist-windows/hello_native.exe" \
+            "examples/native/hello_native.vy|dist-windows/hello_native_debug.exe" \
+            "examples/native/bench_compute.vy|dist-windows/bench_compute.exe" \
+            "examples/native/collections_native.vy|dist-windows/collections_native.exe" \
+            "examples/modules/main.vy|dist-windows/modules_main.exe"
+          do
+            IFS='|' read -r src bin <<<"$pair"
+            echo "Parity check: $src vs $bin"
+            $VEYXON run "$src" > /tmp/out_interp.txt
+            $VEYXON vm "$src" > /tmp/out_vm.txt
+            "./$bin" > /tmp/out_native.txt
+            diff -u /tmp/out_interp.txt /tmp/out_vm.txt
+            diff -u /tmp/out_interp.txt /tmp/out_native.txt
+            cat /tmp/out_native.txt
+          done
+
+          echo "--- CLI execution checks ---"
+          $VEYXON examples/hello.vy
+          $VEYXON check examples/native/collections_native.vy
+          $VEYXON test tests
+
+      - name: Run Windows performance and build-cache benchmarks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File benchmarks/run_bench.ps1 -Runs 3 -Warmups 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Include third-party notices in the artifact
+        shell: bash
+        run: |
+          cp THIRD_PARTY_NOTICES.md dist-windows/
+          cp LICENSE-MIT LICENSE-APACHE dist-windows/
+          python scripts/package-third-party-notices.py \
+            --target x86_64-pc-windows-gnu \
+            --output dist-windows/THIRD_PARTY_LICENSES
+          test -s dist-windows/THIRD_PARTY_LICENSES/MANIFEST.tsv
+          tar -czf veyxon-windows-x64.tar.gz -C dist-windows .
+          mkdir -p /tmp/veyxon-windows-artifact-check
+          tar -xzf veyxon-windows-x64.tar.gz -C /tmp/veyxon-windows-artifact-check
+          test -s /tmp/veyxon-windows-artifact-check/hello_native.exe
+          test -s /tmp/veyxon-windows-artifact-check/THIRD_PARTY_NOTICES.md
+          test -s /tmp/veyxon-windows-artifact-check/LICENSE-MIT
+          test -s /tmp/veyxon-windows-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-windows-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
+
+      - name: Upload verified Windows x64 GNU executables
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-windows-x64-gnu-executables
+          path: veyxon-windows-x64.tar.gz
+          retention-days: 7

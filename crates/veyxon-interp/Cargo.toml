@@ -1,0 +1,11 @@
+[package]
+name = "veyxon-interp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-runtime = { path = "../veyxon-runtime" }
+veyxon-std = { path = "../veyxon-std" }

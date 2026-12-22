@@ -1,0 +1,101 @@
+name: Android ARM64 Native CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64-cross:
+    name: Ubuntu 24.04 Android ARM64 Cross-Compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.100.1 toolchain and aarch64-linux-android target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+          rustup target add aarch64-linux-android
+          rustc --version
+          cargo --version
+
+      - name: Install LLVM and binutils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm clang lld unzip curl
+
+      - name: Install Android NDK r30 LTS
+        run: |
+          NDK_ZIP="/tmp/android-ndk-r30-linux.zip"
+          curl -sSL --retry 3 -o "$NDK_ZIP" "https://dl.google.com/android/repository/android-ndk-r30-linux.zip"
+          sudo mkdir -p /opt/android-ndk
+          sudo unzip -q "$NDK_ZIP" -d /opt/android-ndk
+          rm -f "$NDK_ZIP"
+          echo "ANDROID_NDK_HOME=/opt/android-ndk/android-ndk-r30" >> "$GITHUB_ENV"
+          cat /opt/android-ndk/android-ndk-r30/source.properties
+
+      - name: Build Android ARM64 native runtime (veyxon-rt-native)
+        run: |
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android21-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="$NDK_BIN/llvm-ar"
+          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android21-clang"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android21"
+          cargo build --release -p veyxon-rt-native --target aarch64-linux-android
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format, check, and run Android backend tests
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace
+          cargo test -p veyxon-backend-llvm --test android_tests
+
+      - name: Build release CLI and cross-compile hello_android.vy
+        run: |
+          cargo build --release -p veyxon-cli
+          ./target/release/veyxon build examples/android/hello_android.vy --target android-arm64 --release -o /tmp/hello_android
+          READOBJ="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readobj"
+          "$READOBJ" --file-headers --program-headers --needed-libs /tmp/hello_android
+          "$READOBJ" --needed-libs /tmp/hello_android | grep -q "libc.so"
+          "$READOBJ" --needed-libs /tmp/hello_android | grep -q "libm.so"
+          "$READOBJ" --needed-libs /tmp/hello_android | grep -q "libdl.so"
+          ! "$READOBJ" --needed-libs /tmp/hello_android | grep -q "libc.so.6"
+
+      - name: Include third-party notices in the artifact
+        run: |
+          mkdir -p /tmp/veyxon-android-artifact
+          cp /tmp/hello_android /tmp/veyxon-android-artifact/
+          cp THIRD_PARTY_NOTICES.md LICENSE-MIT LICENSE-APACHE /tmp/veyxon-android-artifact/
+          python3 scripts/package-third-party-notices.py \
+            --target aarch64-linux-android \
+            --output /tmp/veyxon-android-artifact/THIRD_PARTY_LICENSES
+          test -s /tmp/veyxon-android-artifact/THIRD_PARTY_LICENSES/MANIFEST.tsv
+          tar -czf /tmp/veyxon-android-arm64.tar.gz -C /tmp/veyxon-android-artifact .
+          mkdir -p /tmp/veyxon-android-artifact-check
+          tar -xzf /tmp/veyxon-android-arm64.tar.gz -C /tmp/veyxon-android-artifact-check
+          test -s /tmp/veyxon-android-artifact-check/hello_android
+          test -s /tmp/veyxon-android-artifact-check/LICENSE-MIT
+          test -s /tmp/veyxon-android-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-android-artifact-check/THIRD_PARTY_NOTICES.md
+          test -s /tmp/veyxon-android-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
+
+      - name: Upload verified Android ARM64 ELF artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-android-arm64-elf
+          path: /tmp/veyxon-android-arm64.tar.gz
+          retention-days: 7

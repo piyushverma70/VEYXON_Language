@@ -1,0 +1,70 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "VEYXON",
+  "scopeName": "source.veyxon",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#booleans" },
+    { "include": "#numbers" },
+    { "include": "#functions" }
+  ],
+  "repository": {
+    "comments": {
+      "name": "comment.line.number-sign.veyxon",
+      "match": "#.*$"
+    },
+    "strings": {
+      "name": "string.quoted.double.veyxon",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.veyxon",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.embedded.line.veyxon",
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            { "include": "#numbers" },
+            { "include": "#functions" }
+          ]
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.veyxon",
+          "match": "\\b(if|else|end|while|for|in|repeat|times|break|continue|return)\\b"
+        },
+        {
+          "name": "keyword.other.veyxon",
+          "match": "\\b(function|var|use|show|and|or|not)\\b"
+        }
+      ]
+    },
+    "types": {
+      "name": "support.type.veyxon",
+      "match": "\\b(i32|f64|Bool|String|Unit|List|Map)\\b"
+    },
+    "booleans": {
+      "name": "constant.language.boolean.veyxon",
+      "match": "\\b(true|false)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.veyxon",
+      "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+    },
+    "functions": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.veyxon" }
+      }
+    }
+  }
+}

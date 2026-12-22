@@ -1,0 +1,128 @@
+name: WebAssembly CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm32-web:
+    name: Ubuntu 24.04 WebAssembly (wasm32-web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.100.1, LLVM, Clang, LLD (wasm-ld), and GDB
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm clang lld gdb
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+          rustc --version
+          cargo --version
+          llvm-as --version
+          opt --version
+          llc --version | head -n 5
+          wasm-ld --version
+          node --version
+          google-chrome --version
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format, check, and run workspace tests
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace
+          cargo test --workspace
+
+      - name: Build release CLI and compile WASM examples (--target wasm32-web)
+        run: |
+          cargo build --release -p veyxon-cli
+          VEYXON=./target/release/veyxon
+          $VEYXON build examples/wasm/hello_web.vy --target wasm32-web --debug
+          $VEYXON build examples/wasm/hello_web.vy --target wasm32-web --release
+          $VEYXON build examples/wasm/collections_web.vy --target wasm32-web --debug -o .veyxon-build/wasm-web/collections-debug/collections_web.wasm
+          $VEYXON build examples/wasm/collections_web.vy --target wasm32-web --release -o .veyxon-build/wasm-web/collections-release/collections_web.wasm
+          test -f .veyxon-build/wasm-web/debug/hello_web.wasm
+          test -f .veyxon-build/wasm-web/release/hello_web.wasm
+          test -f .veyxon-build/wasm-web/release/hello_web.js
+          test -f .veyxon-build/wasm-web/release/index.html
+          test -f .veyxon-build/wasm-web/collections-release/collections_web.wasm
+          test -f .veyxon-build/wasm-web/collections-release/collections_web.js
+          test -f .veyxon-build/wasm-web/collections-release/index.html
+          ls -lh .veyxon-build/wasm-web/release/ .veyxon-build/wasm-web/collections-release/
+
+      - name: Validate WASM binaries and verify Interpreter / VM / WASM parity
+        run: |
+          VEYXON=./target/release/veyxon
+          for p in .veyxon-build/wasm-web/debug/hello_web.wasm .veyxon-build/wasm-web/release/hello_web.wasm .veyxon-build/wasm-web/collections-debug/collections_web.wasm .veyxon-build/wasm-web/collections-release/collections_web.wasm; do
+            node -e '
+              const fs = require("fs");
+              const p = process.argv[1];
+              const bytes = fs.readFileSync(p);
+              if (!WebAssembly.validate(bytes)) {
+                throw new Error("WebAssembly.validate failed for " + p);
+              }
+              const mod = new WebAssembly.Module(bytes);
+              console.log(p, "bytes=" + bytes.length, "exports=" + WebAssembly.Module.exports(mod).map(e => e.name).join(","));
+            ' "$p"
+            if command -v wasm-tools >/dev/null 2>&1; then
+              wasm-tools validate "$p"
+            fi
+          done
+
+          $VEYXON run examples/wasm/hello_web.vy > /tmp/wasm_interp.txt
+          $VEYXON vm examples/wasm/hello_web.vy > /tmp/wasm_vm.txt
+          node .veyxon-build/wasm-web/debug/hello_web.js > /tmp/wasm_dbg.txt
+          node .veyxon-build/wasm-web/release/hello_web.js > /tmp/wasm_rel.txt
+          diff -u /tmp/wasm_interp.txt /tmp/wasm_vm.txt
+          diff -u /tmp/wasm_interp.txt /tmp/wasm_dbg.txt
+          diff -u /tmp/wasm_interp.txt /tmp/wasm_rel.txt
+          cat /tmp/wasm_rel.txt
+
+          $VEYXON run examples/wasm/collections_web.vy > /tmp/col_interp.txt
+          $VEYXON vm examples/wasm/collections_web.vy > /tmp/col_vm.txt
+          node .veyxon-build/wasm-web/collections-debug/collections_web.js > /tmp/col_dbg.txt
+          node .veyxon-build/wasm-web/collections-release/collections_web.js > /tmp/col_rel.txt
+          diff -u /tmp/col_interp.txt /tmp/col_vm.txt
+          diff -u /tmp/col_interp.txt /tmp/col_dbg.txt
+          diff -u /tmp/col_interp.txt /tmp/col_rel.txt
+          cat /tmp/col_rel.txt
+
+      - name: Run real headless Google Chrome capability tests
+        env:
+          VEYXON: ./target/release/veyxon
+          VEYXON_CHROME_NO_SANDBOX: "1"
+        run: |
+          google-chrome --version
+          node --version
+          node tests/browser_chrome_test.mjs
+
+      - name: Include project and asset notices in the bundle
+        run: |
+          python3 scripts/verify-third-party-notices.py
+          cp LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md .veyxon-build/wasm-web/release/
+          tar -czf veyxon-wasm-web.tar.gz -C .veyxon-build/wasm-web/release .
+          mkdir -p /tmp/veyxon-web-artifact-check
+          tar -xzf veyxon-wasm-web.tar.gz -C /tmp/veyxon-web-artifact-check
+          test -s /tmp/veyxon-web-artifact-check/THIRD_PARTY_NOTICES.md
+          test -s /tmp/veyxon-web-artifact-check/LICENSE-MIT
+          test -s /tmp/veyxon-web-artifact-check/LICENSE-APACHE
+
+      - name: Upload WebAssembly web bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-wasm-web-bundle
+          path: veyxon-wasm-web.tar.gz
+          retention-days: 7

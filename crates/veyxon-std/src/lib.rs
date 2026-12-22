@@ -1,0 +1,1310 @@
+use std::collections::BTreeMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use veyxon_diag::{Diagnostic, Span};
+pub use veyxon_net_crypto::policy::{CliAllowNet, ManifestNetworkSpec, NetworkOp, NetworkPolicy};
+use veyxon_runtime::{MapKey, Value};
+pub use veyxon_tensor::Dtype as TensorDtypeExport;
+use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
+
+/// Static type tag used to expose standard library signatures to `veyxon-sema` / `veyxon-ir` / `veyxon-vm`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StdType {
+    I32,
+    F64,
+    String,
+    Bool,
+    Number,         // Accepts either i32 or f64 (matched per call)
+    AnyList,        // Accepts List<T>
+    AnyMap,         // Accepts Map<K, V>
+    ListElem,       // Matches element type of arg 0 List<T>
+    MapKey,         // Matches key type of arg 0 Map<K, V>
+    MapVal,         // Matches value type of arg 0 Map<K, V>
+    ListKeys,       // Returns List<K> from arg 0 Map<K, V>
+    ListVals,       // Returns List<V> from arg 0 Map<K, V>
+    StringList,     // Returns List<String>
+    EmptyMap,       // Returns empty Map<K, V> (requires context annotation)
+    I32List,        // Accepts/returns List<i32>
+    AnyTensor,      // Accepts Tensor<i32|f32|f64>
+    TensorI32,      // Accepts Tensor<i32>
+    TensorF32,      // Accepts Tensor<f32>
+    TensorF64,      // Accepts Tensor<f64>
+    TensorElem,     // Returns Tensor<dtype of arg 0>
+    TensorScalar,   // Returns i32 for Tensor<i32>, f64 for Tensor<f32|f64>
+    TensorDataList, // Accepts List<i32> or List<f64>
+    EmptyTensor,    // Tensor constructor requiring context annotation
+    Unit,
+}
+
+/// Static signature descriptor for a standard library function.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StdFnSig {
+    pub module: &'static str,
+    pub name: &'static str,
+    pub params: &'static [StdType],
+    pub matching_args: bool,
+    pub mutates_first_arg: bool,
+    pub ret: Option<StdType>, // None means same as first argument (abs/min/max)
+}
+
+pub const STD_MODULES: &[&str] = &[
+    "math", "string", "time", "list", "map", "fs", "env", "net", "http", "crypto", "tensor",
+];
+
+pub fn is_std_module(name: &str) -> bool {
+    STD_MODULES.contains(&name)
+}
+
+pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
+    match callee {
+        "math.abs" => Some(StdFnSig {
+            module: "math",
+            name: "abs",
+            params: &[StdType::Number],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: None,
+        }),
+        "math.min" => Some(StdFnSig {
+            module: "math",
+            name: "min",
+            params: &[StdType::Number, StdType::Number],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: None,
+        }),
+        "math.max" => Some(StdFnSig {
+            module: "math",
+            name: "max",
+            params: &[StdType::Number, StdType::Number],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: None,
+        }),
+        "math.sqrt" => Some(StdFnSig {
+            module: "math",
+            name: "sqrt",
+            params: &[StdType::Number],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::F64),
+        }),
+        "math.pow" => Some(StdFnSig {
+            module: "math",
+            name: "pow",
+            params: &[StdType::Number, StdType::Number],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::F64),
+        }),
+        "string.length" => Some(StdFnSig {
+            module: "string",
+            name: "length",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "string.upper" => Some(StdFnSig {
+            module: "string",
+            name: "upper",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "string.lower" => Some(StdFnSig {
+            module: "string",
+            name: "lower",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "string.contains" => Some(StdFnSig {
+            module: "string",
+            name: "contains",
+            params: &[StdType::String, StdType::String],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "time.now" => Some(StdFnSig {
+            module: "time",
+            name: "now",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::F64),
+        }),
+        "list.length" => Some(StdFnSig {
+            module: "list",
+            name: "length",
+            params: &[StdType::AnyList],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "list.push" => Some(StdFnSig {
+            module: "list",
+            name: "push",
+            params: &[StdType::AnyList, StdType::ListElem],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::Unit),
+        }),
+        "list.pop" => Some(StdFnSig {
+            module: "list",
+            name: "pop",
+            params: &[StdType::AnyList],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::ListElem),
+        }),
+        "list.remove" => Some(StdFnSig {
+            module: "list",
+            name: "remove",
+            params: &[StdType::AnyList, StdType::I32],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::ListElem),
+        }),
+        "map.new" => Some(StdFnSig {
+            module: "map",
+            name: "new",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::EmptyMap),
+        }),
+        "map.set" => Some(StdFnSig {
+            module: "map",
+            name: "set",
+            params: &[StdType::AnyMap, StdType::MapKey, StdType::MapVal],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::Unit),
+        }),
+        "map.get" => Some(StdFnSig {
+            module: "map",
+            name: "get",
+            params: &[StdType::AnyMap, StdType::MapKey],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::MapVal),
+        }),
+        "map.contains" => Some(StdFnSig {
+            module: "map",
+            name: "contains",
+            params: &[StdType::AnyMap, StdType::MapKey],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "map.remove" => Some(StdFnSig {
+            module: "map",
+            name: "remove",
+            params: &[StdType::AnyMap, StdType::MapKey],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::Bool),
+        }),
+        "map.length" => Some(StdFnSig {
+            module: "map",
+            name: "length",
+            params: &[StdType::AnyMap],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "map.keys" => Some(StdFnSig {
+            module: "map",
+            name: "keys",
+            params: &[StdType::AnyMap],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::ListKeys),
+        }),
+        "map.values" => Some(StdFnSig {
+            module: "map",
+            name: "values",
+            params: &[StdType::AnyMap],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::ListVals),
+        }),
+        "fs.read_text" => Some(StdFnSig {
+            module: "fs",
+            name: "read_text",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "fs.write_text" => Some(StdFnSig {
+            module: "fs",
+            name: "write_text",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "fs.exists" => Some(StdFnSig {
+            module: "fs",
+            name: "exists",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "fs.list_dir" => Some(StdFnSig {
+            module: "fs",
+            name: "list_dir",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::StringList),
+        }),
+        "fs.size" => Some(StdFnSig {
+            module: "fs",
+            name: "size",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "env.get" => Some(StdFnSig {
+            module: "env",
+            name: "get",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "env.exists" => Some(StdFnSig {
+            module: "env",
+            name: "exists",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "crypto.sha256_hex" => Some(StdFnSig {
+            module: "crypto",
+            name: "sha256_hex",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "crypto.sha512_hex" => Some(StdFnSig {
+            module: "crypto",
+            name: "sha512_hex",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "crypto.hmac_sha256_hex" => Some(StdFnSig {
+            module: "crypto",
+            name: "hmac_sha256_hex",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "crypto.random_hex" => Some(StdFnSig {
+            module: "crypto",
+            name: "random_hex",
+            params: &[StdType::I32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "crypto.ed25519_verify" => Some(StdFnSig {
+            module: "crypto",
+            name: "ed25519_verify",
+            params: &[StdType::String, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "crypto.constant_time_eq" => Some(StdFnSig {
+            module: "crypto",
+            name: "constant_time_eq",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "tensor.zeros" => Some(StdFnSig {
+            module: "tensor",
+            name: "zeros",
+            params: &[StdType::I32List],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::EmptyTensor),
+        }),
+        "tensor.ones" => Some(StdFnSig {
+            module: "tensor",
+            name: "ones",
+            params: &[StdType::I32List],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::EmptyTensor),
+        }),
+        "tensor.full" => Some(StdFnSig {
+            module: "tensor",
+            name: "full",
+            params: &[StdType::I32List, StdType::Number],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::EmptyTensor),
+        }),
+        "tensor.from_list" => Some(StdFnSig {
+            module: "tensor",
+            name: "from_list",
+            params: &[StdType::TensorDataList, StdType::I32List],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::EmptyTensor),
+        }),
+        "tensor.to_f32" => Some(StdFnSig {
+            module: "tensor",
+            name: "to_f32",
+            params: &[StdType::TensorF64],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorF32),
+        }),
+        "tensor.to_f64" => Some(StdFnSig {
+            module: "tensor",
+            name: "to_f64",
+            params: &[StdType::TensorF32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorF64),
+        }),
+        "tensor.add" => Some(StdFnSig {
+            module: "tensor",
+            name: "add",
+            params: &[StdType::AnyTensor, StdType::AnyTensor],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.sub" => Some(StdFnSig {
+            module: "tensor",
+            name: "sub",
+            params: &[StdType::AnyTensor, StdType::AnyTensor],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.mul" => Some(StdFnSig {
+            module: "tensor",
+            name: "mul",
+            params: &[StdType::AnyTensor, StdType::AnyTensor],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.div" => Some(StdFnSig {
+            module: "tensor",
+            name: "div",
+            params: &[StdType::AnyTensor, StdType::AnyTensor],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.matmul" => Some(StdFnSig {
+            module: "tensor",
+            name: "matmul",
+            params: &[StdType::AnyTensor, StdType::AnyTensor],
+            matching_args: true,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.reshape" => Some(StdFnSig {
+            module: "tensor",
+            name: "reshape",
+            params: &[StdType::AnyTensor, StdType::I32List],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorElem),
+        }),
+        "tensor.sum" => Some(StdFnSig {
+            module: "tensor",
+            name: "sum",
+            params: &[StdType::AnyTensor],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorScalar),
+        }),
+        "tensor.shape" => Some(StdFnSig {
+            module: "tensor",
+            name: "shape",
+            params: &[StdType::AnyTensor],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32List),
+        }),
+        "tensor.rank" => Some(StdFnSig {
+            module: "tensor",
+            name: "rank",
+            params: &[StdType::AnyTensor],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "tensor.numel" => Some(StdFnSig {
+            module: "tensor",
+            name: "numel",
+            params: &[StdType::AnyTensor],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "tensor.dtype" => Some(StdFnSig {
+            module: "tensor",
+            name: "dtype",
+            params: &[StdType::AnyTensor],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "tensor.at" => Some(StdFnSig {
+            module: "tensor",
+            name: "at",
+            params: &[StdType::AnyTensor, StdType::I32List],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::TensorScalar),
+        }),
+        "net.resolve" => Some(StdFnSig {
+            module: "net",
+            name: "resolve",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::StringList),
+        }),
+        "net.tcp_send" => Some(StdFnSig {
+            module: "net",
+            name: "tcp_send",
+            params: &[StdType::String, StdType::I32, StdType::String, StdType::I32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "net.udp_send" => Some(StdFnSig {
+            module: "net",
+            name: "udp_send",
+            params: &[StdType::String, StdType::I32, StdType::String, StdType::I32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "http.get" => Some(StdFnSig {
+            module: "http",
+            name: "get",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "http.get_status" => Some(StdFnSig {
+            module: "http",
+            name: "get_status",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "http.get_with_timeout" => Some(StdFnSig {
+            module: "http",
+            name: "get_with_timeout",
+            params: &[StdType::String, StdType::I32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "http.post" => Some(StdFnSig {
+            module: "http",
+            name: "post",
+            params: &[StdType::String, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "http.post_status" => Some(StdFnSig {
+            module: "http",
+            name: "post_status",
+            params: &[StdType::String, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        _ => None,
+    }
+}
+
+/// Execute a standard library function call by qualified name under default-deny network policy.
+pub fn call_std(file: &str, callee: &str, args: &[Value], span: Span) -> Result<Value, Diagnostic> {
+    call_std_with_dtype(file, callee, args, None, span)
+}
+
+/// Execute a standard library call with an optional contextual tensor dtype hint
+/// under the fail-closed default-deny network policy.
+pub fn call_std_with_dtype(
+    file: &str,
+    callee: &str,
+    args: &[Value],
+    dtype_hint: Option<TensorDtype>,
+    span: Span,
+) -> Result<Value, Diagnostic> {
+    call_std_with_policy(
+        file,
+        callee,
+        args,
+        dtype_hint,
+        &NetworkPolicy::default_deny(),
+        span,
+    )
+}
+
+/// Execute a standard library call with an optional contextual tensor dtype hint
+/// and an explicit immutable `NetworkPolicy`.
+pub fn call_std_with_policy(
+    file: &str,
+    callee: &str,
+    args: &[Value],
+    dtype_hint: Option<TensorDtype>,
+    net_policy: &NetworkPolicy,
+    span: Span,
+) -> Result<Value, Diagnostic> {
+    match callee {
+        "math.abs" => match &args {
+            [Value::Int(n)] => n.checked_abs().map(Value::Int).ok_or_else(|| {
+                Diagnostic::error(
+                    "R005",
+                    file,
+                    span,
+                    format!("Integer overflow in 'math.abs({})'.", n),
+                    "i32::MIN cannot be negated as i32.",
+                )
+            }),
+            [Value::Float(n)] => Ok(Value::Float(n.abs())),
+            _ => err_args(file, span, callee, "1 number (i32 or f64)"),
+        },
+        "math.min" => match &args {
+            [Value::Int(a), Value::Int(b)] => Ok(Value::Int((*a).min(*b))),
+            [Value::Float(a), Value::Float(b)] => Ok(Value::Float(a.min(*b))),
+            _ => err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
+        },
+        "math.max" => match &args {
+            [Value::Int(a), Value::Int(b)] => Ok(Value::Int((*a).max(*b))),
+            [Value::Float(a), Value::Float(b)] => Ok(Value::Float(a.max(*b))),
+            _ => err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
+        },
+        "math.sqrt" => match &args {
+            [Value::Int(n)] => {
+                if *n < 0 {
+                    return Err(Diagnostic::error(
+                        "R005",
+                        file,
+                        span,
+                        format!("Cannot take square root of negative number '{}'.", n),
+                        "Pass a non-negative number to 'math.sqrt'.",
+                    ));
+                }
+                Ok(Value::Float((*n as f64).sqrt()))
+            }
+            [Value::Float(n)] => {
+                if *n < 0.0 || n.is_nan() {
+                    return Err(Diagnostic::error(
+                        "R005",
+                        file,
+                        span,
+                        format!("Cannot take square root of '{}'.", n),
+                        "Pass a non-negative number to 'math.sqrt'.",
+                    ));
+                }
+                Ok(Value::Float(n.sqrt()))
+            }
+            _ => err_args(file, span, callee, "1 non-negative number (i32 or f64)"),
+        },
+        "math.pow" => {
+            let (base, exp) = match &args {
+                [Value::Int(a), Value::Int(b)] => (*a as f64, *b as f64),
+                [Value::Float(a), Value::Float(b)] => (*a, *b),
+                _ => return err_args(file, span, callee, "2 matching numbers (i32 or f64)"),
+            };
+            let result = base.powf(exp);
+            if result.is_nan() {
+                return Err(Diagnostic::error(
+                    "R005",
+                    file,
+                    span,
+                    format!("Invalid exponentiation 'math.pow({}, {})'.", base, exp),
+                    "Check that the base and exponent produce a real number.",
+                ));
+            }
+            Ok(Value::Float(result))
+        }
+        "string.length" => match &args {
+            [Value::String(s)] => {
+                let count = if s.is_ascii() {
+                    s.len()
+                } else {
+                    s.chars().count()
+                };
+                let len = i32::try_from(count).map_err(|_| {
+                    Diagnostic::error(
+                        "R005",
+                        file,
+                        span,
+                        "String length exceeds i32 range.",
+                        "Use a shorter string.",
+                    )
+                })?;
+                Ok(Value::Int(len))
+            }
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "string.upper" => match &args {
+            [Value::String(s)] => Ok(Value::String(s.to_uppercase())),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "string.lower" => match &args {
+            [Value::String(s)] => Ok(Value::String(s.to_lowercase())),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "string.contains" => match &args {
+            [Value::String(haystack), Value::String(needle)] => {
+                Ok(Value::Bool(haystack.contains(needle.as_str())))
+            }
+            _ => err_args(file, span, callee, "2 Strings"),
+        },
+        "time.now" => {
+            if !args.is_empty() {
+                return err_args(file, span, callee, "0 arguments");
+            }
+            let secs = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|e| {
+                    Diagnostic::error(
+                        "R010",
+                        file,
+                        span,
+                        format!("System clock error in 'time.now()': {}.", e),
+                        "Check that the system clock is set correctly.",
+                    )
+                })?
+                .as_secs_f64();
+            Ok(Value::Float(secs))
+        }
+        "list.length" => match &args {
+            [Value::List(rc)] => {
+                let len = i32::try_from(rc.borrow().len()).map_err(|_| {
+                    Diagnostic::error(
+                        "R005",
+                        file,
+                        span,
+                        "List length exceeds i32 range.",
+                        "Use a shorter list.",
+                    )
+                })?;
+                Ok(Value::Int(len))
+            }
+            _ => err_args(file, span, callee, "1 List"),
+        },
+        "list.push" => match &args {
+            [Value::List(rc), val] => {
+                let mut items = rc.borrow_mut();
+                if let Some(first) = items.first() {
+                    if first.type_name() != val.type_name() {
+                        return Err(Diagnostic::error(
+                            "R003",
+                            file,
+                            span,
+                            format!(
+                                "Type mismatch in 'list.push': expected '{}', got '{}'.",
+                                first.type_name(),
+                                val.type_name()
+                            ),
+                            "Push an element matching the list's element type.",
+                        ));
+                    }
+                }
+                items.push(val.clone());
+                Ok(Value::Unit)
+            }
+            _ => err_args(file, span, callee, "a List and a matching element"),
+        },
+        "list.pop" => match &args {
+            [Value::List(rc)] => {
+                let mut items = rc.borrow_mut();
+                items.pop().ok_or_else(|| {
+                    Diagnostic::error(
+                        "R013",
+                        file,
+                        span,
+                        "Cannot pop from an empty list.",
+                        "Check 'list.length(items) > 0' before calling 'list.pop(items)'.",
+                    )
+                })
+            }
+            _ => err_args(file, span, callee, "1 List"),
+        },
+        "list.remove" => match &args {
+            [Value::List(rc), Value::Int(idx)] => {
+                let mut items = rc.borrow_mut();
+                if *idx < 0 {
+                    return Err(Diagnostic::error(
+                        "R013",
+                        file,
+                        span,
+                        format!(
+                            "Negative index '{}' in 'list.remove' is not supported.",
+                            idx
+                        ),
+                        "Use a zero-based non-negative index.",
+                    ));
+                }
+                let u = *idx as usize;
+                if u >= items.len() {
+                    return Err(Diagnostic::error(
+                        "R013",
+                        file,
+                        span,
+                        format!(
+                            "Index {} is out of bounds for 'list.remove' (length {}).",
+                            idx,
+                            items.len()
+                        ),
+                        if items.is_empty() {
+                            "Cannot remove from an empty list.".to_string()
+                        } else {
+                            format!("Use an index between 0 and {}.", items.len() - 1)
+                        },
+                    ));
+                }
+                Ok(items.remove(u))
+            }
+            _ => err_args(file, span, callee, "a List and an i32 index"),
+        },
+        "map.new" => {
+            if !args.is_empty() {
+                return err_args(file, span, callee, "0 arguments");
+            }
+            Ok(Value::map(BTreeMap::new()))
+        }
+        "map.set" => match &args {
+            [Value::Map(rc), key_val, val] => {
+                let Some(key) = MapKey::from_value(key_val) else {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        file,
+                        span,
+                        format!("Unsupported map key type '{}'.", key_val.type_name()),
+                        "Map keys must be i32, String, or Bool.",
+                    ));
+                };
+                if matches!(val, Value::List(_) | Value::Map(_) | Value::Unit) {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        file,
+                        span,
+                        format!("Unsupported map value type '{}'.", val.type_name()),
+                        "Map values must be i32, f64, String, or Bool.",
+                    ));
+                }
+                let mut map = rc.borrow_mut();
+                if let Some((first_k, first_v)) = map.iter().next() {
+                    if first_k.type_name() != key.type_name() {
+                        return Err(Diagnostic::error(
+                            "R003",
+                            file,
+                            span,
+                            format!(
+                                "Map key type mismatch: expected '{}', got '{}'.",
+                                first_k.type_name(),
+                                key.type_name()
+                            ),
+                            "Use keys matching the map's key type.",
+                        ));
+                    }
+                    if first_v.type_name() != val.type_name() {
+                        return Err(Diagnostic::error(
+                            "R003",
+                            file,
+                            span,
+                            format!(
+                                "Map value type mismatch: expected '{}', got '{}'.",
+                                first_v.type_name(),
+                                val.type_name()
+                            ),
+                            "Use values matching the map's value type.",
+                        ));
+                    }
+                }
+                map.insert(key, val.clone());
+                Ok(Value::Unit)
+            }
+            _ => err_args(file, span, callee, "a Map, key, and value"),
+        },
+        "map.get" => match &args {
+            [Value::Map(rc), key_val] => {
+                let Some(key) = MapKey::from_value(key_val) else {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        file,
+                        span,
+                        format!("Unsupported map key type '{}'.", key_val.type_name()),
+                        "Map keys must be i32, String, or Bool.",
+                    ));
+                };
+                let map = rc.borrow();
+                map.get(&key).cloned().ok_or_else(|| {
+                    Diagnostic::error(
+                        "R016",
+                        file,
+                        span,
+                        format!("Key {} was not found in the map.", key),
+                        "Check 'map.contains(m, key)' before calling 'map.get(m, key)'.",
+                    )
+                })
+            }
+            _ => err_args(file, span, callee, "a Map and key"),
+        },
+        "map.contains" => match &args {
+            [Value::Map(rc), key_val] => {
+                let Some(key) = MapKey::from_value(key_val) else {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        file,
+                        span,
+                        format!("Unsupported map key type '{}'.", key_val.type_name()),
+                        "Map keys must be i32, String, or Bool.",
+                    ));
+                };
+                Ok(Value::Bool(rc.borrow().contains_key(&key)))
+            }
+            _ => err_args(file, span, callee, "a Map and key"),
+        },
+        "map.remove" => match &args {
+            [Value::Map(rc), key_val] => {
+                let Some(key) = MapKey::from_value(key_val) else {
+                    return Err(Diagnostic::error(
+                        "R003",
+                        file,
+                        span,
+                        format!("Unsupported map key type '{}'.", key_val.type_name()),
+                        "Map keys must be i32, String, or Bool.",
+                    ));
+                };
+                Ok(Value::Bool(rc.borrow_mut().remove(&key).is_some()))
+            }
+            _ => err_args(file, span, callee, "a Map and key"),
+        },
+        "map.length" => match &args {
+            [Value::Map(rc)] => {
+                let len = i32::try_from(rc.borrow().len()).map_err(|_| {
+                    Diagnostic::error(
+                        "R005",
+                        file,
+                        span,
+                        "Map length exceeds i32 range.",
+                        "Use a smaller map.",
+                    )
+                })?;
+                Ok(Value::Int(len))
+            }
+            _ => err_args(file, span, callee, "1 Map"),
+        },
+        "map.keys" => match &args {
+            [Value::Map(rc)] => {
+                let keys: Vec<Value> = rc.borrow().keys().map(MapKey::to_value).collect();
+                Ok(Value::list(keys))
+            }
+            _ => err_args(file, span, callee, "1 Map"),
+        },
+        "map.values" => match &args {
+            [Value::Map(rc)] => {
+                let vals: Vec<Value> = rc.borrow().values().cloned().collect();
+                Ok(Value::list(vals))
+            }
+            _ => err_args(file, span, callee, "1 Map"),
+        },
+        "crypto.sha256_hex" => match &args {
+            [Value::String(s)] => veyxon_net_crypto::crypto::sha256_hex(s)
+                .map(Value::String)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "crypto.sha512_hex" => match &args {
+            [Value::String(s)] => veyxon_net_crypto::crypto::sha512_hex(s)
+                .map(Value::String)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "crypto.hmac_sha256_hex" => match &args {
+            [Value::String(k), Value::String(d)] => veyxon_net_crypto::crypto::hmac_sha256_hex(k, d)
+                .map(Value::String)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "2 Strings (key, data)"),
+        },
+        "crypto.random_hex" => match &args {
+            [Value::Int(n)] => veyxon_net_crypto::crypto::random_hex(*n)
+                .map(Value::String)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 i32"),
+        },
+        "crypto.ed25519_verify" => match &args {
+            [Value::String(msg), Value::String(sig), Value::String(pk)] => {
+                veyxon_net_crypto::crypto::ed25519_verify(msg, sig, pk)
+                    .map(Value::Bool)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "3 Strings (message, sig_hex, pubkey_hex)"),
+        },
+        "crypto.constant_time_eq" => match &args {
+            [Value::String(a), Value::String(b)] => veyxon_net_crypto::crypto::constant_time_eq(a, b)
+                .map(Value::Bool)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "2 Strings"),
+        },
+        "net.resolve" => match &args {
+            [Value::String(host)] => veyxon_net_crypto::net::resolve_host_with_policy(host, net_policy)
+                .map(|ips| Value::list(ips.into_iter().map(Value::String).collect()))
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 String (host)"),
+        },
+        "net.tcp_send" => match &args {
+            [Value::String(host), Value::Int(port), Value::String(payload), Value::Int(timeout_ms)] => {
+                veyxon_net_crypto::net::tcp_send_with_policy(host, *port, payload, *timeout_ms, net_policy)
+                    .map(Value::String)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "String host, i32 port, String payload, i32 timeout_ms"),
+        },
+        "net.udp_send" => match &args {
+            [Value::String(host), Value::Int(port), Value::String(payload), Value::Int(timeout_ms)] => {
+                veyxon_net_crypto::net::udp_send_with_policy(host, *port, payload, *timeout_ms, net_policy)
+                    .map(Value::String)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "String host, i32 port, String payload, i32 timeout_ms"),
+        },
+        "http.get" => match &args {
+            [Value::String(url)] => veyxon_net_crypto::http::get_with_policy(url, net_policy)
+                .map(Value::String)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 String (url)"),
+        },
+        "http.get_status" => match &args {
+            [Value::String(url)] => veyxon_net_crypto::http::get_status_with_policy(url, net_policy)
+                .map(Value::Int)
+                .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint)),
+            _ => err_args(file, span, callee, "1 String (url)"),
+        },
+        "http.get_with_timeout" => match &args {
+            [Value::String(url), Value::Int(timeout_ms)] => {
+                veyxon_net_crypto::http::get_with_timeout_with_policy(url, *timeout_ms, net_policy)
+                    .map(Value::String)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "String url, i32 timeout_ms"),
+        },
+        "http.post" => match &args {
+            [Value::String(url), Value::String(body), Value::String(ct)] => {
+                veyxon_net_crypto::http::post_with_policy(url, body, ct, net_policy)
+                    .map(Value::String)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "3 Strings (url, body, content_type)"),
+        },
+        "http.post_status" => match &args {
+            [Value::String(url), Value::String(body), Value::String(ct)] => {
+                veyxon_net_crypto::http::post_status_with_policy(url, body, ct, net_policy)
+                    .map(Value::Int)
+                    .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
+            }
+            _ => err_args(file, span, callee, "3 Strings (url, body, content_type)"),
+        },
+        "tensor.zeros" | "tensor.ones" => match &args {
+            [Value::List(shape_rc)] => {
+                let Some(dtype) = dtype_hint else {
+                    return tensor_ctor_annotation_error(file, span, callee);
+                };
+                let shape = extract_i64_list(shape_rc, file, span, callee)?;
+                let res = if callee == "tensor.zeros" {
+                    Tensor::zeros(dtype, &shape)
+                } else {
+                    Tensor::ones(dtype, &shape)
+                };
+                tensor_result(file, span, callee, res)
+            }
+            _ => err_args(file, span, callee, "1 List<i32> shape"),
+        },
+        "tensor.full" => match &args {
+            [Value::List(shape_rc), val] => {
+                let Some(dtype) = dtype_hint else {
+                    return tensor_ctor_annotation_error(file, span, callee);
+                };
+                let shape = extract_i64_list(shape_rc, file, span, callee)?;
+                let res = match val {
+                    Value::Int(n) => Tensor::full_i32(dtype, &shape, *n),
+                    Value::Float(n) => Tensor::full_f64(dtype, &shape, *n),
+                    _ => {
+                        return err_args(
+                            file,
+                            span,
+                            callee,
+                            "List<i32> shape and i32/f64 fill value",
+                        );
+                    }
+                };
+                tensor_result(file, span, callee, res)
+            }
+            _ => err_args(file, span, callee, "List<i32> shape and i32/f64 value"),
+        },
+        "tensor.from_list" => match &args {
+            [Value::List(data_rc), Value::List(shape_rc)] => {
+                let Some(dtype) = dtype_hint else {
+                    return tensor_ctor_annotation_error(file, span, callee);
+                };
+                let shape = extract_i64_list(shape_rc, file, span, callee)?;
+                let mut ints: Vec<i32> = Vec::new();
+                let mut floats: Vec<f64> = Vec::new();
+                let mut is_float = false;
+                let mut kind_known = false;
+                for v in data_rc.borrow().iter() {
+                    match v {
+                        Value::Int(n) => {
+                            if kind_known && is_float {
+                                return Err(Diagnostic::error(
+                                    "R003",
+                                    file,
+                                    span,
+                                    "Mixed element types in 'tensor.from_list' data.",
+                                    "Use a homogeneous List<i32> or List<f64>.",
+                                ));
+                            }
+                            kind_known = true;
+                            ints.push(*n);
+                        }
+                        Value::Float(n) => {
+                            if kind_known && !is_float {
+                                return Err(Diagnostic::error(
+                                    "R003",
+                                    file,
+                                    span,
+                                    "Mixed element types in 'tensor.from_list' data.",
+                                    "Use a homogeneous List<i32> or List<f64>.",
+                                ));
+                            }
+                            kind_known = true;
+                            is_float = true;
+                            floats.push(*n);
+                        }
+                        other => {
+                            return Err(Diagnostic::error(
+                                "R003",
+                                file,
+                                span,
+                                format!(
+                                    "Unsupported element type '{}' in 'tensor.from_list' data.",
+                                    other.type_name()
+                                ),
+                                "Use a List<i32> or List<f64> for tensor data.",
+                            ));
+                        }
+                    }
+                }
+                let res = if is_float {
+                    Tensor::from_f64(&floats, dtype, &shape)
+                } else {
+                    Tensor::from_i32(&ints, dtype, &shape)
+                };
+                tensor_result(file, span, callee, res)
+            }
+            _ => err_args(file, span, callee, "a List<i32|f64> and List<i32> shape"),
+        },
+        "tensor.to_f32" => match &args {
+            [Value::Tensor(t)] => tensor_result(file, span, callee, t.to_f32()),
+            _ => err_args(file, span, callee, "1 Tensor<f64>"),
+        },
+        "tensor.to_f64" => match &args {
+            [Value::Tensor(t)] => tensor_result(file, span, callee, t.to_f64()),
+            _ => err_args(file, span, callee, "1 Tensor<f32>"),
+        },
+        "tensor.add" => match &args {
+            [Value::Tensor(a), Value::Tensor(b)] => {
+                tensor_result(file, span, callee, Tensor::add(a, b))
+            }
+            _ => err_args(file, span, callee, "2 Tensor values"),
+        },
+        "tensor.sub" => match &args {
+            [Value::Tensor(a), Value::Tensor(b)] => {
+                tensor_result(file, span, callee, Tensor::sub(a, b))
+            }
+            _ => err_args(file, span, callee, "2 Tensor values"),
+        },
+        "tensor.mul" => match &args {
+            [Value::Tensor(a), Value::Tensor(b)] => {
+                tensor_result(file, span, callee, Tensor::mul(a, b))
+            }
+            _ => err_args(file, span, callee, "2 Tensor values"),
+        },
+        "tensor.div" => match &args {
+            [Value::Tensor(a), Value::Tensor(b)] => {
+                tensor_result(file, span, callee, Tensor::div(a, b))
+            }
+            _ => err_args(file, span, callee, "2 Tensor values"),
+        },
+        "tensor.matmul" => match &args {
+            [Value::Tensor(a), Value::Tensor(b)] => {
+                tensor_result(file, span, callee, Tensor::matmul(a, b))
+            }
+            _ => err_args(file, span, callee, "2 Tensor values"),
+        },
+        "tensor.reshape" => match &args {
+            [Value::Tensor(t), Value::List(shape_rc)] => {
+                let shape = extract_i64_list(shape_rc, file, span, callee)?;
+                tensor_result(file, span, callee, Tensor::reshape(t, &shape))
+            }
+            _ => err_args(file, span, callee, "1 Tensor and 1 List<i32> shape"),
+        },
+        "tensor.sum" => match &args {
+            [Value::Tensor(t)] => match t.sum() {
+                Ok(v) => Ok(tensor_scalar_value(v)),
+                Err(e) => Err(tensor_diag(file, span, e)),
+            },
+            _ => err_args(file, span, callee, "1 Tensor"),
+        },
+        "tensor.shape" => match &args {
+            [Value::Tensor(t)] => Ok(Value::list(
+                t.shape()
+                    .iter()
+                    .map(|&d| Value::Int(d as i32))
+                    .collect(),
+            )),
+            _ => err_args(file, span, callee, "1 Tensor"),
+        },
+        "tensor.rank" => match &args {
+            [Value::Tensor(t)] => Ok(Value::Int(t.rank() as i32)),
+            _ => err_args(file, span, callee, "1 Tensor"),
+        },
+        "tensor.numel" => match &args {
+            [Value::Tensor(t)] => Ok(Value::Int(t.numel() as i32)),
+            _ => err_args(file, span, callee, "1 Tensor"),
+        },
+        "tensor.dtype" => match &args {
+            [Value::Tensor(t)] => Ok(Value::String(t.dtype_name().to_string())),
+            _ => err_args(file, span, callee, "1 Tensor"),
+        },
+        "tensor.at" => match &args {
+            [Value::Tensor(t), Value::List(idx_rc)] => {
+                let indices = extract_i64_list(idx_rc, file, span, callee)?;
+                match t.at(&indices) {
+                    Ok(v) => Ok(tensor_scalar_value(v)),
+                    Err(e) => Err(tensor_diag(file, span, e)),
+                }
+            }
+            _ => err_args(file, span, callee, "1 Tensor and 1 List<i32> indices"),
+        },
+        "fs.read_text" | "fs.write_text" | "fs.exists" | "fs.list_dir" | "fs.size"
+        | "env.get" | "env.exists" => Err(Diagnostic::error(
+            "R021",
+            file,
+            span,
+            format!(
+                "Standard library function '{}' requires a capability-scoped WASI runtime and is disabled on unrestricted host execution.",
+                callee
+            ),
+            "Compile with 'veyxon build <file.vy> --target wasm32-wasip2' and run with explicit Wasmtime --dir / --env permissions.",
+        )),
+        _ => Err(Diagnostic::error(
+            "R007",
+            file,
+            span,
+            format!("Unknown standard library function '{}'.", callee),
+            "Check the module name and function spelling.",
+        )),
+    }
+}
+
+fn tensor_diag(file: &str, span: Span, err: veyxon_tensor::TensorError) -> Diagnostic {
+    Diagnostic::error(err.code, file, span, err.message, err.hint)
+}
+
+fn tensor_result(
+    file: &str,
+    span: Span,
+    _callee: &str,
+    res: Result<Tensor, veyxon_tensor::TensorError>,
+) -> Result<Value, Diagnostic> {
+    res.map(Value::Tensor)
+        .map_err(|e| tensor_diag(file, span, e))
+}
+
+fn tensor_ctor_annotation_error(file: &str, span: Span, callee: &str) -> Result<Value, Diagnostic> {
+    Err(Diagnostic::error(
+        "R031",
+        file,
+        span,
+        format!(
+            "Tensor constructor '{}' requires a Tensor<f32|f64|i32> annotation.",
+            callee
+        ),
+        "Annotate the variable, e.g.: x: Tensor<f32> = tensor.zeros([2, 3])",
+    ))
+}
+
+fn extract_i64_list(
+    rc: &std::rc::Rc<veyxon_runtime::TrackedCell<Vec<Value>, false>>,
+    file: &str,
+    span: Span,
+    callee: &str,
+) -> Result<Vec<i64>, Diagnostic> {
+    let items = rc.borrow();
+    let mut out = Vec::with_capacity(items.len());
+    for v in items.iter() {
+        match v {
+            Value::Int(n) => out.push(*n as i64),
+            other => {
+                return Err(Diagnostic::error(
+                    "R003",
+                    file,
+                    span,
+                    format!(
+                        "Expected List<i32> in '{}', found element of type '{}'.",
+                        callee,
+                        other.type_name()
+                    ),
+                    "Pass a List<i32> of integer values.",
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn tensor_scalar_value(v: TensorScalar) -> Value {
+    match v {
+        TensorScalar::I32(n) => Value::Int(n),
+        TensorScalar::F64(n) => Value::Float(n),
+    }
+}
+
+fn err_args(file: &str, span: Span, callee: &str, expected: &str) -> Result<Value, Diagnostic> {
+    Err(Diagnostic::error(
+        "R003",
+        file,
+        span,
+        format!("Invalid arguments for '{}': expected {}.", callee, expected),
+        format!("Pass {} to '{}'.", expected, callee),
+    ))
+}

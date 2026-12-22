@@ -1,0 +1,15 @@
+[package]
+name = "veyxon-backend-llvm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-ir = { path = "../veyxon-ir" }
+
+[dev-dependencies]
+veyxon-interp = { path = "../veyxon-interp" }
+veyxon-std = { path = "../veyxon-std" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-vm = { path = "../veyxon-vm" }

@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+
+if command -v python3 >/dev/null 2>&1; then
+  PY=python3
+elif command -v python >/dev/null 2>&1; then
+  PY=python
+else
+  echo "ERROR [privacy]: python3 or python is required for the pre-commit privacy hook." >&2
+  exit 1
+fi
+
+exec "$PY" scripts/check-privacy.py --staged

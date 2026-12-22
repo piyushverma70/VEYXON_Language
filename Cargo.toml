@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/veyxon-diag",
+    "crates/veyxon-syntax",
+    "crates/veyxon-sema",
+    "crates/veyxon-ir",
+    "crates/veyxon-vm",
+    "crates/veyxon-backend-llvm",
+    "crates/veyxon-backend-wasm",
+    "crates/veyxon-runtime",
+    "crates/veyxon-rt-native",
+    "crates/veyxon-rt-wasi",
+    "crates/veyxon-std",
+    "crates/veyxon-interp",
+    "crates/veyxon-lsp",
+    "crates/veyxon-net-crypto",
+    "crates/veyxon-tensor",
+    "crates/veyxon-pkg",
+    "crates/veyxon-cli",
+    "crates/veyxon-setup",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"

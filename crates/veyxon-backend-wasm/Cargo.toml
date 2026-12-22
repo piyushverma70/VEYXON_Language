@@ -1,0 +1,16 @@
+[package]
+name = "veyxon-backend-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-ir = { path = "../veyxon-ir" }
+veyxon-backend-llvm = { path = "../veyxon-backend-llvm" }
+
+[dev-dependencies]
+veyxon-interp = { path = "../veyxon-interp" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-vm = { path = "../veyxon-vm" }
+veyxon-tensor = { path = "../veyxon-tensor" }

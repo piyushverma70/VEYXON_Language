@@ -1,0 +1,11 @@
+[package]
+name = "veyxon-std"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-net-crypto = { path = "../veyxon-net-crypto" }
+veyxon-runtime = { path = "../veyxon-runtime" }
+veyxon-tensor = { path = "../veyxon-tensor" }

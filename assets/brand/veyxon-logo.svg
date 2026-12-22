@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 112" width="460" height="112" fill="none" role="img" aria-labelledby="veyxon-logo-title veyxon-logo-desc">
+  <title id="veyxon-logo-title">VEYXON — Created by Piyush Verma</title>
+  <desc id="veyxon-logo-desc">VEYXON programming language emblem and wordmark lockup</desc>
+  <defs>
+    <linearGradient id="veyxon-card-bg" x1="0" y1="0" x2="460" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="veyxon-accent" x1="16" y1="16" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer high-contrast badge for both GitHub light and dark themes -->
+  <rect x="1" y="1" width="458" height="110" rx="20" fill="url(#veyxon-card-bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Icon container -->
+  <rect x="18" y="18" width="76" height="76" rx="16" fill="#0F172A" stroke="url(#veyxon-accent)" stroke-width="1.5"/>
+
+  <!-- Preserved VEYXON geometric V mark (scaled 2x, centered inside 76x76 tile) -->
+  <g transform="translate(24, 24) scale(2)">
+    <path d="M4 5h7.2L16 20.1 20.8 5H28L18.4 27h-4.8z" fill="#38BDF8"/>
+    <path d="M16 20.1 20.8 5H28L18.4 27h-4.8z" fill="#6366F1"/>
+  </g>
+
+  <!-- Wordmark + attribution lockup -->
+  <text x="116" y="55" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="5">VEYXON</text>
+  <rect x="116" y="69" width="44" height="3" rx="1.5" fill="url(#veyxon-accent)"/>
+  <text x="170" y="75" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1.5">CREATED BY PIYUSH VERMA</text>
+</svg>

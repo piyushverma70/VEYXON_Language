@@ -1,0 +1,38 @@
+{
+  "Function": {
+    "prefix": "function",
+    "body": [
+      "function ${1:name}(${2:params})",
+      "    ${0}",
+      "end"
+    ],
+    "description": "VEYXON function declaration"
+  },
+  "If Block": {
+    "prefix": "if",
+    "body": [
+      "if ${1:condition}",
+      "    ${0}",
+      "end"
+    ],
+    "description": "VEYXON if / end block"
+  },
+  "While Loop": {
+    "prefix": "while",
+    "body": [
+      "while ${1:condition}",
+      "    ${0}",
+      "end"
+    ],
+    "description": "VEYXON while loop"
+  },
+  "For In Loop": {
+    "prefix": "for",
+    "body": [
+      "for ${1:item} in ${2:collection}",
+      "    ${0}",
+      "end"
+    ],
+    "description": "VEYXON for-in loop"
+  }
+}

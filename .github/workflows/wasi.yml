@@ -1,0 +1,155 @@
+name: WASI CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm32-wasip2:
+    name: Ubuntu 24.04 WASI 0.2 (wasm32-wasip2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.100.1, LLVM, and pinned Wasmtime and wasm-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm clang lld gdb curl
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+          rustup target add wasm32-wasip2
+
+          WASMTIME_VERSION=48.0.11
+          curl -sSfL -o /tmp/wasmtime.tar.xz \
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v${WASMTIME_VERSION}/wasmtime-v${WASMTIME_VERSION}-x86_64-linux.tar.xz"
+          echo "662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192  /tmp/wasmtime.tar.xz" | sha256sum --check --strict
+          mkdir -p /tmp/wasmtime-bin
+          tar -xJf /tmp/wasmtime.tar.xz -C /tmp/wasmtime-bin --strip-components=1
+          sudo install -m 0755 /tmp/wasmtime-bin/wasmtime /usr/local/bin/wasmtime
+
+          WASM_TOOLS_VERSION=1.264.0
+          curl -sSfL -o /tmp/wasm-tools.tar.gz \
+            "https://github.com/bytecodealliance/wasm-tools/releases/download/v${WASM_TOOLS_VERSION}/wasm-tools-${WASM_TOOLS_VERSION}-x86_64-linux.tar.gz"
+          echo "cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1  /tmp/wasm-tools.tar.gz" | sha256sum --check --strict
+          mkdir -p /tmp/wasm-tools-bin
+          tar -xzf /tmp/wasm-tools.tar.gz -C /tmp/wasm-tools-bin --strip-components=1
+          sudo install -m 0755 /tmp/wasm-tools-bin/wasm-tools /usr/local/bin/wasm-tools
+
+          rustc --version
+          cargo --version
+          llvm-as --version
+          opt --version
+          llc --version | head -n 5
+          wasmtime --version
+          wasm-tools --version
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format, check, and run workspace tests
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace
+          cargo test --workspace
+
+      - name: Build release CLI and compile WASI 0.2 components (--target wasm32-wasip2)
+        run: |
+          cargo build --release -p veyxon-cli
+          VEYXON=./target/release/veyxon
+          $VEYXON build examples/wasi/hello_wasi.vy --target wasm32-wasip2 --debug
+          $VEYXON build examples/wasi/hello_wasi.vy --target wasm32-wasip2 --release
+          $VEYXON build examples/wasi/collections_wasi.vy --target wasm32-wasip2 --debug -o .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm
+          $VEYXON build examples/wasi/collections_wasi.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm
+          $VEYXON build examples/wasi/filesystem.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm
+          $VEYXON build examples/wasi/environment.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/env-release/environment.wasm
+          ls -lh .veyxon-build/wasm-wasip2/release/ .veyxon-build/wasm-wasip2/collections-release/ .veyxon-build/wasm-wasip2/fs-release/ .veyxon-build/wasm-wasip2/env-release/
+
+      - name: Validate WASI components, WIT exports, and Interpreter / VM / WASI parity
+        run: |
+          VEYXON=./target/release/veyxon
+          for p in \
+            .veyxon-build/wasm-wasip2/debug/hello_wasi.wasm \
+            .veyxon-build/wasm-wasip2/release/hello_wasi.wasm \
+            .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm \
+            .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm \
+            .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm \
+            .veyxon-build/wasm-wasip2/env-release/environment.wasm; do
+            wasm-tools validate "$p"
+            wasm-tools component wit "$p" | grep -q "wasi:cli/run"
+          done
+
+          $VEYXON run examples/wasi/hello_wasi.vy > /tmp/wasi_hello_interp.txt
+          $VEYXON vm examples/wasi/hello_wasi.vy > /tmp/wasi_hello_vm.txt
+          wasmtime run .veyxon-build/wasm-wasip2/debug/hello_wasi.wasm > /tmp/wasi_hello_dbg.txt
+          wasmtime run .veyxon-build/wasm-wasip2/release/hello_wasi.wasm > /tmp/wasi_hello_rel.txt
+          diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_vm.txt
+          diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_dbg.txt
+          diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_rel.txt
+
+          $VEYXON run examples/wasi/collections_wasi.vy > /tmp/wasi_col_interp.txt
+          $VEYXON vm examples/wasi/collections_wasi.vy > /tmp/wasi_col_vm.txt
+          wasmtime run .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm > /tmp/wasi_col_dbg.txt
+          wasmtime run .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm > /tmp/wasi_col_rel.txt
+          diff -u /tmp/wasi_col_interp.txt /tmp/wasi_col_vm.txt
+          diff -u /tmp/wasi_col_interp.txt /tmp/wasi_col_dbg.txt
+          diff -u /tmp/wasi_col_interp.txt /tmp/wasi_col_rel.txt
+
+          mkdir -p /tmp/veyxon_wasi_sandbox
+          wasmtime run --dir /tmp/veyxon_wasi_sandbox::/sandbox .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm
+          if wasmtime run .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm 2>/tmp/wasi_fs_denied.txt; then
+            echo "ERROR: filesystem.wasm succeeded without --dir!"
+            exit 1
+          fi
+          grep -qE "error\[R021\]|error\[R022\]" /tmp/wasi_fs_denied.txt
+
+          wasmtime run --env VEYXON_TEST=hello --env VEYXON_EMPTY= --env VEYXON_UNI=नमस्ते .veyxon-build/wasm-wasip2/env-release/environment.wasm
+          if VEYXON_TEST=leak_attempt wasmtime run .veyxon-build/wasm-wasip2/env-release/environment.wasm >/tmp/wasi_env_out.txt 2>/tmp/wasi_env_denied.txt; then
+            echo "ERROR: environment.wasm leaked host env without --env!"
+            exit 1
+          fi
+          if grep -q "leak_attempt" /tmp/wasi_env_out.txt; then
+            echo "ERROR: host VEYXON_TEST value leaked to stdout!"
+            exit 1
+          fi
+          grep -q "error\[R023\]" /tmp/wasi_env_denied.txt
+
+      - name: Package and validate WASI distribution
+        run: |
+          mkdir -p dist-wasi
+          cp .veyxon-build/wasm-wasip2/release/*.wasm dist-wasi/
+          cp .veyxon-build/wasm-wasip2/collections-release/*.wasm dist-wasi/
+          cp .veyxon-build/wasm-wasip2/fs-release/*.wasm dist-wasi/
+          cp .veyxon-build/wasm-wasip2/env-release/*.wasm dist-wasi/
+          cp THIRD_PARTY_NOTICES.md LICENSE-MIT LICENSE-APACHE dist-wasi/
+          python3 scripts/package-third-party-notices.py \
+            --target wasm32-wasip2 \
+            --output dist-wasi/THIRD_PARTY_LICENSES \
+            --runtime-package veyxon-rt-wasi
+          test -s dist-wasi/THIRD_PARTY_LICENSES/MANIFEST.tsv
+          test "$(find dist-wasi -maxdepth 1 -name '*.wasm' | wc -l)" -eq 4
+          tar -czf veyxon-wasi-wasm32-wasip2.tar.gz -C dist-wasi .
+          mkdir -p /tmp/veyxon-wasi-artifact-check
+          tar -xzf veyxon-wasi-wasm32-wasip2.tar.gz -C /tmp/veyxon-wasi-artifact-check
+          test "$(find /tmp/veyxon-wasi-artifact-check -maxdepth 1 -name '*.wasm' | wc -l)" -eq 4
+          test -s /tmp/veyxon-wasi-artifact-check/THIRD_PARTY_NOTICES.md
+          test -s /tmp/veyxon-wasi-artifact-check/LICENSE-MIT
+          test -s /tmp/veyxon-wasi-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-wasi-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
+
+      - name: Upload validated WASI distribution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-wasi-wasm32-wasip2
+          path: veyxon-wasi-wasm32-wasip2.tar.gz
+          retention-days: 7

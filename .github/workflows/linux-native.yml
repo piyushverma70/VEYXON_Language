@@ -1,0 +1,143 @@
+name: Linux Native CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64-native:
+    name: Ubuntu 24.04 Linux x64 Native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.100.1, LLVM, Clang, LLD, GDB, and GNU binutils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm clang lld gdb binutils file
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+          rustc --version
+          cargo --version
+          llvm-as --version
+          opt --version
+          llc --version
+          gcc --version | head -n 2
+          gdb --version | head -n 2
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format and workspace check
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace
+
+      - name: Build release native runtime and CLI
+        run: |
+          cargo build --release -p veyxon-rt-native -p veyxon-cli
+          test -f target/release/libveyxon_rt_native.a
+          test -x target/release/veyxon
+
+      - name: Run full workspace test suite on Linux
+        run: |
+          cargo test --workspace
+
+      - name: Build Linux ELF binaries and verify cache, DWARF, and target checks
+        run: |
+          mkdir -p dist-linux
+          VEYXON=./target/release/veyxon
+
+          echo "--- Build hello_native (--debug) ---"
+          $VEYXON build examples/native/hello_native.vy --debug -o dist-linux/hello_native_debug
+          file dist-linux/hello_native_debug
+          readelf -h dist-linux/hello_native_debug | grep -E 'Class:|Machine:|Type:'
+          llvm-dwarfdump --debug-line dist-linux/hello_native_debug | head -n 45
+
+          echo "--- Build hello_native (--release, cold + cache hit + --no-cache) ---"
+          $VEYXON build examples/native/hello_native.vy --release -o dist-linux/hello_native
+          $VEYXON build examples/native/hello_native.vy --release -o dist-linux/hello_native
+          $VEYXON build examples/native/hello_native.vy --release --no-cache -o dist-linux/hello_native
+
+          echo "--- Build bench_compute, collections_native, modules/main ---"
+          $VEYXON build examples/native/bench_compute.vy --release --target linux-x64 -o dist-linux/bench_compute
+          $VEYXON build examples/native/collections_native.vy --release --target linux-x64 -o dist-linux/collections_native
+          $VEYXON build examples/modules/main.vy --release -o dist-linux/modules_main
+
+          echo "--- ELF headers & dynamic dependencies ---"
+          for bin in dist-linux/hello_native dist-linux/bench_compute dist-linux/collections_native dist-linux/modules_main; do
+            file "$bin"
+            ldd "$bin"
+          done
+
+          echo "--- Verify unsupported cross-target diagnostic on Linux ---"
+          set +e
+          $VEYXON build examples/native/hello_native.vy --target windows-x64 -o dist-linux/should_not_exist.exe
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test ! -f dist-linux/should_not_exist.exe
+
+      - name: Verify Interpreter, Bytecode VM, and Linux ELF execution parity
+        run: |
+          VEYXON=./target/release/veyxon
+          for pair in \
+            "examples/native/hello_native.vy|dist-linux/hello_native" \
+            "examples/native/hello_native.vy|dist-linux/hello_native_debug" \
+            "examples/native/bench_compute.vy|dist-linux/bench_compute" \
+            "examples/native/collections_native.vy|dist-linux/collections_native" \
+            "examples/modules/main.vy|dist-linux/modules_main"
+          do
+            IFS='|' read -r src bin <<<"$pair"
+            echo "Parity check: $src vs $bin"
+            $VEYXON run "$src" > /tmp/out_interp.txt
+            $VEYXON vm "$src" > /tmp/out_vm.txt
+            "./$bin" > /tmp/out_native.txt
+            diff -u /tmp/out_interp.txt /tmp/out_vm.txt
+            diff -u /tmp/out_interp.txt /tmp/out_native.txt
+            cat /tmp/out_native.txt
+          done
+
+          echo "--- CLI execution checks ---"
+          $VEYXON examples/hello.vy
+          $VEYXON check examples/native/collections_native.vy
+          $VEYXON test tests
+
+      - name: Run Linux performance & build-cache benchmarks
+        run: |
+          chmod +x benchmarks/run_bench.sh
+          bash benchmarks/run_bench.sh 10 2
+
+      - name: Include third-party notices in the artifact
+        run: |
+          cp THIRD_PARTY_NOTICES.md dist-linux/
+          cp LICENSE-MIT LICENSE-APACHE dist-linux/
+          python3 scripts/package-third-party-notices.py \
+            --target x86_64-unknown-linux-gnu \
+            --output dist-linux/THIRD_PARTY_LICENSES
+          test -s dist-linux/THIRD_PARTY_LICENSES/MANIFEST.tsv
+          tar -czf veyxon-linux-x64.tar.gz -C dist-linux .
+          mkdir -p /tmp/veyxon-linux-artifact-check
+          tar -xzf veyxon-linux-x64.tar.gz -C /tmp/veyxon-linux-artifact-check
+          test -s /tmp/veyxon-linux-artifact-check/THIRD_PARTY_NOTICES.md
+          test -s /tmp/veyxon-linux-artifact-check/LICENSE-MIT
+          test -s /tmp/veyxon-linux-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-linux-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
+
+      - name: Upload verified Linux ELF executables
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: veyxon-linux-x64-executables
+          path: veyxon-linux-x64.tar.gz
+          retention-days: 7

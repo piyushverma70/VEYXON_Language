@@ -1,0 +1,26 @@
+[package]
+name = "veyxon-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "veyxon"
+path = "src/main.rs"
+
+[[bin]]
+name = "vyron"
+path = "src/bin/vyron.rs"
+
+[dependencies]
+veyxon-diag = { path = "../veyxon-diag" }
+veyxon-syntax = { path = "../veyxon-syntax" }
+veyxon-sema = { path = "../veyxon-sema" }
+veyxon-ir = { path = "../veyxon-ir" }
+veyxon-vm = { path = "../veyxon-vm" }
+veyxon-backend-llvm = { path = "../veyxon-backend-llvm" }
+veyxon-backend-wasm = { path = "../veyxon-backend-wasm" }
+veyxon-interp = { path = "../veyxon-interp" }
+veyxon-lsp = { path = "../veyxon-lsp" }
+veyxon-net-crypto = { path = "../veyxon-net-crypto" }
+veyxon-pkg = { path = "../veyxon-pkg" }
