@@ -207,9 +207,7 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{B6C
         assert_eq!(found.version.as_deref(), Some("1.0.0"));
         assert_eq!(
             found.install_dir.as_deref(),
-            Some(Path::new(
-                r"C:\Test User\AppData\Local\Programs\VEYXON"
-            ))
+            Some(Path::new(r"C:\Test User\AppData\Local\Programs\VEYXON"))
         );
         assert!(!found.per_machine);
     }
