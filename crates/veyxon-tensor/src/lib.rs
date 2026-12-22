@@ -1169,9 +1169,19 @@ compile_error!("veyxon-tensor requires a little-endian target in M8.11");
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    // LIVE_BYTES/LIVE_TENSORS are process-global, so counter-asserting
+    // tests must not run concurrently with each other.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn lock() -> std::sync::MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     #[test]
     fn capacity_overflow_reservation_reports_r031_without_touching_counters() {
+        let _guard = lock();
         let before_bytes = live_bytes();
         let before_tensors = live_tensor_count();
         let err = try_zeroed_i32(usize::MAX / 4 + 1).unwrap_err();
@@ -1187,6 +1197,7 @@ mod tests {
 
     #[test]
     fn reservation_drop_rolls_back_without_committing() {
+        let _guard = lock();
         let before = live_bytes();
         {
             let reservation = Reservation::reserve(64).unwrap();
