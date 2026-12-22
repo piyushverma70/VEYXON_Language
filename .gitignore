@@ -61,7 +61,7 @@ VEYXON_REAL_WORLD_VALIDATION_*.md
 # Build artifacts and dependencies
 build/
 .veyxon-build/
-.vyron-build/
+.veyxon-build/
 dist/
 out/
 target/

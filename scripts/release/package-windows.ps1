@@ -18,7 +18,7 @@ function Resolve-WixBinDir([string]$Requested) {
     if ($Requested) { $candidates += $Requested }
     if ($env:WIX_BIN) { $candidates += $env:WIX_BIN }
     if ($env:WIX) { $candidates += (Join-Path $env:WIX 'bin'); $candidates += $env:WIX }
-    $candidates += 'F:\VYRON_TOOLS\wix314'
+    $candidates += 'F:\VEYXON\09_TOOLS\wix314'
     foreach ($c in $candidates) {
         if ($c -and (Test-Path (Join-Path $c 'candle.exe')) -and (Test-Path (Join-Path $c 'light.exe')) -and (Test-Path (Join-Path $c 'heat.exe'))) {
             return (Resolve-Path $c).Path
@@ -72,10 +72,6 @@ try {
     try {
         New-Item -ItemType Directory -Force -Path (Join-Path $stage 'bin'), (Join-Path $stage 'editors'), (Join-Path $stage 'docs') | Out-Null
         Copy-Item -Force $veyxonExe (Join-Path $stage 'bin\veyxon.exe')
-        $vyronCompatExe = Join-Path $repoRoot 'target\release\vyron.exe'
-        if (Test-Path $vyronCompatExe) {
-            Copy-Item -Force $vyronCompatExe (Join-Path $stage 'bin\vyron.exe')
-        }
         Copy-Item -Force $rtLib (Join-Path $stage 'bin\libveyxon_rt_native.a')
         Copy-Item -Force $vsixPath (Join-Path $stage 'editors\veyxon-extension-1.0.0.vsix')
         Copy-Item -Force (Join-Path $PSScriptRoot 'windows-uninstall.ps1') (Join-Path $stage 'uninstall.ps1')

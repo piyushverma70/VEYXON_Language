@@ -36,10 +36,6 @@ PKG_ROOT="${STAGE}/veyxon-${RELEASE_VERSION}-linux-x86_64"
 mkdir -p "${PKG_ROOT}/bin" "${PKG_ROOT}/editors" "${PKG_ROOT}/docs"
 cp "${VEYXON_BIN}" "${PKG_ROOT}/bin/veyxon"
 chmod +x "${PKG_ROOT}/bin/veyxon"
-if [[ -x "${REPO_ROOT}/target/release/vyron" ]]; then
-  cp "${REPO_ROOT}/target/release/vyron" "${PKG_ROOT}/bin/vyron"
-  chmod +x "${PKG_ROOT}/bin/vyron"
-fi
 cp "${RT_LIB}" "${PKG_ROOT}/bin/libveyxon_rt_native.a"
 cp "${VSIX_OUT}" "${PKG_ROOT}/editors/veyxon-extension-1.0.0.vsix"
 cp "${SCRIPT_DIR}/linux-install.sh" "${PKG_ROOT}/install.sh"
@@ -80,11 +76,6 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   cp "${RT_LIB}" "${DEB_STAGE}/usr/lib/veyxon/libveyxon_rt_native.a"
   chmod 0644 "${DEB_STAGE}/usr/lib/veyxon/libveyxon_rt_native.a"
   ln -s ../lib/veyxon/veyxon "${DEB_STAGE}/usr/bin/veyxon"
-  if [[ -x "${REPO_ROOT}/target/release/vyron" ]]; then
-    cp "${REPO_ROOT}/target/release/vyron" "${DEB_STAGE}/usr/lib/veyxon/vyron"
-    chmod 0755 "${DEB_STAGE}/usr/lib/veyxon/vyron"
-    ln -s ../lib/veyxon/vyron "${DEB_STAGE}/usr/bin/vyron"
-  fi
 
   cp -a "${PKG_ROOT}/examples/." "${DEB_STAGE}/usr/share/veyxon/examples/"
   cp "${VSIX_OUT}" "${DEB_STAGE}/usr/share/veyxon/editors/veyxon-extension-1.0.0.vsix"
