@@ -101,8 +101,8 @@ fn check_invalid_arithmetic_and_comparisons() {
     let arith = check_source("a.vy", "x = \"hi\" - 1").expect_err("invalid subtraction");
     assert_eq!(arith[0].code, "S004");
 
-    let mix = check_source("m.vy", "x = 1 + 2.5").expect_err("mixed numeric");
-    assert_eq!(mix[0].code, "S004");
+    // v1.1.0: int-to-float promotion makes mixed numeric arithmetic valid.
+    check_source("m.vy", "x = 1 + 2.5").expect("mixed numeric promotes");
 
     let cmp = check_source("c.vy", "if \"a\" < \"b\"\nshow 1\nend")
         .expect_err("string ordering comparison");
