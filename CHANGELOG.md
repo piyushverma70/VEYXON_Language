@@ -1,6 +1,16 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.0.0 Stable was published on 21 December 2026.
+This file records user-facing changes. VEYXON v1.1.0 Easy Setup follows v1.0.0 Stable (published 21 December 2026).
+
+## [1.1.0] — Easy Setup
+
+- **Graphical Windows Installer:** Five-step installer (Welcome, Options, Editors, Installing, Finish) with square VEYXON logo, VS Code / Antigravity detection and tick-box selection, install-location picker, existing-install detection (Upgrade/Repair/Uninstall), and no personal-data collection, telemetry, or network calls. Linux installation remains command-based.
+- **Extension Logo:** The combined VS Code / Antigravity extension now carries the square VEYXON icon.
+- **`veyxon doctor`:** Checks CLI version, PATH registration, compiler tools, and target prerequisites with clear pass/fail output.
+- **`veyxon setup`:** Guided optional toolchain setup for native, WebAssembly, WASI, and Android targets; explicit consent before any download and no silent PATH changes.
+- **`veyxon preview`:** Builds browser WebAssembly, starts a local server, and opens the browser in one command.
+- **Language:** Range expressions `1..10` (exclusive) and `1..=10` (inclusive), nested lists, return-type annotations (`-> i32`), `i64` and scalar `f32` types, int-to-float promotion in arithmetic, checked overflow with a clear error everywhere, a raised/configurable VM instruction limit, and faster native string concatenation. Interpreter, VM, and native behaviour match, covered by conformance tests.
+- **Legacy Name Cleanup:** The deprecated `vyron` CLI shim, `vyron.toml`/`vyron.lock` recognition, and `VYRON_*` environment-variable fallbacks were removed; only VEYXON names remain in code. Historical records are unchanged.
 
 ## [1.0.0] — Stable (2026-12-21)
 

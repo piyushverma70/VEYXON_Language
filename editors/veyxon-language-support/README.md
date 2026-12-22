@@ -1,6 +1,6 @@
 # VEYXON Extension (`veyxon-extension`)
 
-Unified VS Code and Antigravity IDE extension for VEYXON (`.vy`), combining `veyxon lsp` language support and optional VEYXON Explorer icons in a single VSIX (`veyxon-extension-1.0.0.vsix`).
+Unified VS Code and Antigravity IDE extension for VEYXON (`.vy`), combining `veyxon lsp` language support and optional VEYXON Explorer icons in a single VSIX (`veyxon-extension-1.1.0.vsix`).
 
 ## Features
 - Live syntax and semantic diagnostics (`veyxon-syntax` + `veyxon-sema`)
@@ -24,4 +24,4 @@ Unified VS Code and Antigravity IDE extension for VEYXON (`.vy`), combining `vey
    ```powershell
    powershell -ExecutionPolicy Bypass -File editors/veyxon-language-support/package-vsix.ps1
    ```
-2. Install `veyxon-extension-1.0.0.vsix` via **Extensions: Install from VSIX...**, or via CLI (`code --install-extension veyxon-extension-1.0.0.vsix` / `antigravity-ide.cmd --install-extension veyxon-extension-1.0.0.vsix`).
+2. Install `veyxon-extension-1.1.0.vsix` via **Extensions: Install from VSIX...**, or via CLI (`code --install-extension veyxon-extension-1.1.0.vsix` / `antigravity-ide.cmd --install-extension veyxon-extension-1.1.0.vsix`).

@@ -3483,7 +3483,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "veyxon-backend-llvm"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-interp",
@@ -3495,7 +3495,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-backend-wasm"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-backend-llvm",
  "veyxon-diag",
@@ -3508,7 +3508,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-cli"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-backend-llvm",
  "veyxon-backend-wasm",
@@ -3525,11 +3525,11 @@ dependencies = [
 
 [[package]]
 name = "veyxon-diag"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "veyxon-interp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-runtime",
@@ -3539,7 +3539,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-ir"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-sema",
@@ -3550,7 +3550,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-lsp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "lsp-server",
  "lsp-types",
@@ -3565,7 +3565,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-net-crypto"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.2.17",
@@ -3580,7 +3580,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-pkg"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ed25519-dalek",
  "flate2",
@@ -3594,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-rt-native"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-net-crypto",
  "veyxon-tensor",
@@ -3602,14 +3602,14 @@ dependencies = [
 
 [[package]]
 name = "veyxon-rt-wasi"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-tensor",
 ]
 
 [[package]]
 name = "veyxon-runtime"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-syntax",
@@ -3618,7 +3618,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-sema"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-std",
@@ -3628,7 +3628,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-setup"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eframe",
  "egui_extras",
@@ -3637,7 +3637,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-std"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-net-crypto",
@@ -3647,7 +3647,7 @@ dependencies = [
 
 [[package]]
 name = "veyxon-syntax"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-pkg",
@@ -3655,11 +3655,11 @@ dependencies = [
 
 [[package]]
 name = "veyxon-tensor"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "veyxon-vm"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "veyxon-diag",
  "veyxon-interp",
