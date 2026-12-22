@@ -95,7 +95,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows RC release artifacts (EXE + MSI)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veyxon-rc-windows-x64
           path: |
@@ -191,7 +191,7 @@ jobs:
           rm -f /tmp/deb_hello
 
       - name: Upload Linux RC artifacts (.deb, .tar.gz, Combined VSIX)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veyxon-rc-linux-x86_64
           path: |
@@ -327,7 +327,7 @@ jobs:
           test "${COUNT}" -eq 7
 
       - name: Upload unified RC release bundle (7 verified assets)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veyxon-rc-release-bundle
           path: dist/release-*/*
