@@ -1,8 +1,8 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.1.0 Easy Setup follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.1.1 follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
 
-## [Unreleased]
+## [1.1.1]
 
 - **Block Comments:** `#= ... =#` multi-line comments (nesting allowed) alongside `#` line comments; unclosed block comments report `L007`. Editor syntax highlighting and block-comment toggling updated.
 - **Bundled Tools:** `veyxon doctor`, native builds, and WASM builds now look for compiler tools inside the install folder (`<install>/tools/`, including `tools/llvm/bin` and `tools/mingw/bin`) before the environment and PATH, and the packaging scripts can bundle tools via `VEYXON_BUNDLE_TOOLS_DIR`. Missing-tool hints now point to `veyxon setup` in plain language.

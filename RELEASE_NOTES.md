@@ -1,12 +1,24 @@
-# VEYXON Release Notes — v1.1.0 Easy Setup
+# VEYXON Release Notes — v1.1.1
 
-**Release Type:** v1.1.0 Easy Setup<br>
+**Release Type:** v1.1.1<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
 **License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
 
 > **Release Notice:** Windows binaries are currently unsigned; SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
 
 ---
+
+## v1.1.1 Highlights
+
+- **Extension Logo Fix:** The combined editor extension (`veyxon-extension-1.1.1.vsix`) now packages the real square VEYXON PNG icon, so editors show the VEYXON logo instead of the default icon.
+- **Bundled Tools:** `veyxon doctor`, native builds, and WASM builds look for compiler tools inside the install folder (`<install>/tools/`) before the environment and PATH; packaging can bundle tools with the installer.
+- **Multi-line Comments:** `#= ... =#` block comments (nesting allowed) alongside `#` line comments.
+- **Actions Updates:** CI actions updated (checkout, upload-artifact, download-artifact).
+- **Assets:** `veyxon-1.1.1-windows-x64-setup.exe`, `veyxon-1.1.1-windows-x64.msi`, `veyxon_1.1.1_amd64.deb`, `veyxon-1.1.1-linux-x86_64.tar.gz`, `veyxon-extension-1.1.1.vsix`, and `SHA256SUMS`.
+
+---
+
+## Previous Release — v1.1.0 Easy Setup (historical)
 
 ## v1.1.0 Easy Setup Highlights
 
