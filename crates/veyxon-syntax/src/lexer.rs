@@ -73,7 +73,18 @@ impl Lexer {
                     self.continue_interpolated_string();
                 }
                 '+' => self.single(TokenKind::Plus),
-                '-' => self.single(TokenKind::Minus),
+                '-' => {
+                    let start = (self.line, self.col);
+                    self.advance();
+                    if self.peek() == Some('>') {
+                        self.advance();
+                        self.tokens
+                            .push(Token::new(TokenKind::Arrow, Span::new(start.0, start.1, 2)));
+                    } else {
+                        self.tokens
+                            .push(Token::new(TokenKind::Minus, Span::new(start.0, start.1, 1)));
+                    }
+                }
                 '*' => self.single(TokenKind::Star),
                 '/' => self.single(TokenKind::Slash),
                 '%' => self.single(TokenKind::Percent),

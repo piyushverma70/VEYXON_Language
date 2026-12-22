@@ -11,9 +11,11 @@
 //! Privacy (DPDP): this installer collects no personal data, sends no
 //! telemetry, and makes no network calls. Everything happens on this PC.
 
+use crate::detect::{detect_existing_install, is_upgrade, ExistingChoice, ExistingInstall};
 use crate::editors::{discover_editors, DetectedEditor};
 use crate::{
-    default_install_dir, execute_install, InstallSummary, SetupOptions, IS_STUB, VERSION_STR,
+    default_install_dir, execute_install, per_machine_install_dir, per_user_install_dir,
+    InstallSummary, SetupAction, SetupOptions, IS_STUB, VERSION_STR,
 };
 use eframe::egui;
 use std::sync::mpsc::{channel, Receiver};
@@ -94,6 +96,12 @@ fn apply_style(ctx: &egui::Context) {
 struct App {
     opts: SetupOptions,
     step: usize,
+    existing: Option<ExistingInstall>,
+    existing_checked: bool,
+    choice: ExistingChoice,
+    rx_detect: Option<Receiver<Option<ExistingInstall>>>,
+    /// Action the Install/Finish screens are reporting on.
+    action_done: SetupAction,
     editors: Vec<DetectedEditor>,
     editor_checked: Vec<bool>,
     editors_state: EditorsState,
@@ -118,9 +126,23 @@ enum EditorsState {
 
 impl App {
     fn new(opts: SetupOptions) -> Self {
+        // Existing-install detection (registry scan on Windows) runs on a
+        // worker thread so the Welcome screen never blocks.
+        let (tx, rx_detect) = channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(detect_existing_install(
+                &per_user_install_dir(),
+                &per_machine_install_dir(),
+            ));
+        });
         Self {
             opts,
             step: 0,
+            existing: None,
+            existing_checked: false,
+            choice: ExistingChoice::Upgrade,
+            rx_detect: Some(rx_detect),
+            action_done: SetupAction::Install,
             editors: Vec::new(),
             editor_checked: Vec::new(),
             editors_state: EditorsState::NotLoaded,
@@ -155,7 +177,19 @@ impl App {
         });
     }
 
+    fn chosen_action(&self) -> SetupAction {
+        if self.existing.is_none() {
+            return SetupAction::Install;
+        }
+        match self.choice {
+            ExistingChoice::Upgrade => SetupAction::Install,
+            ExistingChoice::Repair => SetupAction::Repair,
+            ExistingChoice::Uninstall => SetupAction::Uninstall,
+        }
+    }
+
     fn start_install(&mut self) {
+        self.action_done = self.chosen_action();
         self.step = 3;
         self.progress = 0.0;
         self.shown_progress = 0.0;
@@ -177,7 +211,7 @@ impl App {
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let opts = SetupOptions {
-            action: crate::SetupAction::Install,
+            action: self.action_done.clone(),
             silent: false,
             passive: true,
             per_machine: self.opts.per_machine,
@@ -186,13 +220,16 @@ impl App {
             add_to_path: self.opts.add_to_path,
             create_shortcuts: self.opts.create_shortcuts,
         };
-        let selected: Vec<DetectedEditor> = self
-            .editors
-            .iter()
-            .zip(&self.editor_checked)
-            .filter(|(_, c)| **c)
-            .map(|(e, _)| e.clone())
-            .collect();
+        let selected: Vec<DetectedEditor> = if self.action_done != SetupAction::Install {
+            Vec::new()
+        } else {
+            self.editors
+                .iter()
+                .zip(&self.editor_checked)
+                .filter(|(_, c)| **c)
+                .map(|(e, _)| e.clone())
+                .collect()
+        };
         std::thread::spawn(move || {
             let tx2 = tx.clone();
             let result = execute_install(&opts, &selected, &mut |f, msg| {
@@ -203,6 +240,24 @@ impl App {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
+        if let Some(rx) = &self.rx_detect {
+            ctx.request_repaint_after(Duration::from_millis(50));
+            if let Ok(found) = rx.try_recv() {
+                self.existing_checked = true;
+                self.rx_detect = None;
+                if let Some(existing) = found {
+                    // Prefill scope/location so Upgrade/Repair/Uninstall
+                    // act on the install that is actually there. The GUI
+                    // only launches with default options, so nothing the
+                    // user chose is being overridden.
+                    self.opts.per_machine = existing.per_machine;
+                    if let Some(dir) = &existing.install_dir {
+                        self.opts.install_dir = Some(dir.display().to_string());
+                    }
+                    self.existing = Some(existing);
+                }
+            }
+        }
         if self.busy() {
             // Keep the spinner/progress animating without a busy loop.
             ctx.request_repaint_after(Duration::from_millis(50));
@@ -385,7 +440,12 @@ impl App {
                 }
                 // Primary action
                 let (label, enabled) = match self.step {
-                    0 => ("Get Started", true),
+                    0 if !self.existing_checked => ("Checking...", false),
+                    0 => match self.chosen_action() {
+                        SetupAction::Repair => ("Repair", true),
+                        SetupAction::Uninstall => ("Uninstall", true),
+                        _ => ("Get Started", true),
+                    },
                     1 => ("Continue", true),
                     2 => ("Install", self.editors_state == EditorsState::Loaded),
                     3 if self.error.is_some() => ("Retry", true),
@@ -403,6 +463,8 @@ impl App {
                 }
                 if resp.clicked() {
                     match self.step {
+                        // Repair/Uninstall skip Options + Editors.
+                        0 if self.chosen_action() != SetupAction::Install => self.start_install(),
                         0 => self.step = 1,
                         1 => {
                             self.load_editors_async();
@@ -421,7 +483,12 @@ impl App {
                     .clicked()
                 {
                     self.error = None;
-                    self.step -= 1;
+                    // Repair/Uninstall came straight from Welcome.
+                    if self.step == 3 && self.action_done != SetupAction::Install {
+                        self.step = 0;
+                    } else {
+                        self.step -= 1;
+                    }
                 }
             });
         });
@@ -459,20 +526,87 @@ impl App {
                 );
             });
         });
-        ui.add_space(34.0);
-        info_card(
-            ui,
-            "Private by design",
-            "This installer collects no personal data, sends no telemetry, and \
-             makes no network calls. Everything happens on this PC, fully offline.",
-        );
-        ui.add_space(12.0);
-        info_card(
-            ui,
-            "Before you start",
-            "The installer is currently unsigned, so Windows SmartScreen may \
-             show a warning. Code-signing is planned for a future release.",
-        );
+        ui.add_space(26.0);
+        if let Some(existing) = self.existing.clone() {
+            let version = existing.version.as_deref().unwrap_or("an earlier version");
+            let where_ = existing
+                .install_dir
+                .as_ref()
+                .map(|d| format!(" at {}", d.display()))
+                .unwrap_or_default();
+            info_card(
+                ui,
+                "VEYXON is already installed",
+                &format!("Version {version} is installed{where_}. What would you like to do?"),
+            );
+            ui.add_space(12.0);
+            let upgrade = is_upgrade(existing.version.as_deref(), VERSION_STR);
+            let (title, desc) = if upgrade {
+                (
+                    format!("Upgrade to {VERSION_STR}"),
+                    "Recommended. Keeps your location and settings.".to_string(),
+                )
+            } else {
+                (
+                    format!("Reinstall {VERSION_STR}"),
+                    "Install this version again over the existing one.".to_string(),
+                )
+            };
+            if option_card(
+                ui,
+                self.choice == ExistingChoice::Upgrade,
+                &title,
+                "Recommended",
+                &desc,
+            ) {
+                self.choice = ExistingChoice::Upgrade;
+            }
+            ui.add_space(8.0);
+            if option_card(
+                ui,
+                self.choice == ExistingChoice::Repair,
+                "Repair",
+                "",
+                "Fix missing or damaged files in the current installation.",
+            ) {
+                self.choice = ExistingChoice::Repair;
+            }
+            ui.add_space(8.0);
+            if option_card(
+                ui,
+                self.choice == ExistingChoice::Uninstall,
+                "Uninstall",
+                "",
+                "Remove VEYXON from this PC. Your own .vy files are not touched.",
+            ) {
+                self.choice = ExistingChoice::Uninstall;
+            }
+        } else {
+            if !self.existing_checked {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        egui::RichText::new("Checking for an existing installation...")
+                            .size(13.0)
+                            .color(MUTED),
+                    );
+                });
+                ui.add_space(12.0);
+            }
+            info_card(
+                ui,
+                "Private by design",
+                "This installer collects no personal data, sends no telemetry, and \
+                 makes no network calls. Everything happens on this PC, fully offline.",
+            );
+            ui.add_space(12.0);
+            info_card(
+                ui,
+                "Before you start",
+                "The installer is currently unsigned, so Windows SmartScreen may \
+                 show a warning. Code-signing is planned for a future release.",
+            );
+        }
         ui.add_space(16.0);
         ui.hyperlink_to(
             "Release notes",
@@ -494,8 +628,10 @@ impl App {
             "Just for me",
             "Recommended",
             "Installs for your user account only. No administrator permission needed.",
-        ) {
+        ) && self.opts.per_machine
+        {
             self.opts.per_machine = false;
+            self.opts.install_dir = None;
         }
         ui.add_space(10.0);
         if option_card(
@@ -504,8 +640,10 @@ impl App {
             "For everyone",
             "",
             "Installs in Program Files for all users. Administrator permission required.",
-        ) {
+        ) && !self.opts.per_machine
+        {
             self.opts.per_machine = true;
+            self.opts.install_dir = None;
         }
         ui.add_space(20.0);
         ui.label(
@@ -515,20 +653,70 @@ impl App {
                 .color(TEXT),
         );
         ui.add_space(4.0);
-        egui::Frame::new()
-            .fill(CARD)
-            .stroke(egui::Stroke::new(1.0_f32, BORDER))
-            .corner_radius(7.0)
-            .inner_margin(egui::Margin::symmetric(12, 9))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    egui::RichText::new(default_install_dir(&self.opts).display().to_string())
-                        .monospace()
-                        .size(12.5)
-                        .color(MUTED),
-                );
-            });
+        let current_dir = default_install_dir(&self.opts);
+        ui.horizontal(|ui| {
+            egui::Frame::new()
+                .fill(CARD)
+                .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                .corner_radius(7.0)
+                .inner_margin(egui::Margin::symmetric(12, 9))
+                .show(ui, |ui| {
+                    ui.set_width((ui.available_width() - 190.0).max(120.0));
+                    ui.label(
+                        egui::RichText::new(current_dir.display().to_string())
+                            .monospace()
+                            .size(12.5)
+                            .color(MUTED),
+                    );
+                });
+            // Native folder picker (rfd). Modal by design: the OS dialog
+            // owns input until the user picks or cancels.
+            if ui
+                .add_sized(egui::vec2(92.0, 36.0), egui::Button::new("Change..."))
+                .clicked()
+            {
+                let start = if current_dir.is_dir() {
+                    current_dir.clone()
+                } else {
+                    current_dir
+                        .parent()
+                        .map(|p| p.to_path_buf())
+                        .unwrap_or_else(|| current_dir.clone())
+                };
+                if let Some(picked) = rfd::FileDialog::new()
+                    .set_title("Choose VEYXON install folder")
+                    .set_directory(&start)
+                    .pick_folder()
+                {
+                    self.opts.install_dir = Some(picked.display().to_string());
+                }
+            }
+            if self.opts.install_dir.is_some()
+                && ui
+                    .add_sized(egui::vec2(82.0, 36.0), egui::Button::new("Default"))
+                    .clicked()
+            {
+                self.opts.install_dir = None;
+            }
+        });
+        // Warn (don't block) when installing into a folder that already
+        // holds unrelated files.
+        if current_dir.is_dir()
+            && !current_dir.join("bin").join("veyxon.exe").is_file()
+            && std::fs::read_dir(&current_dir)
+                .map(|mut d| d.next().is_some())
+                .unwrap_or(false)
+        {
+            ui.add_space(6.0);
+            ui.label(
+                egui::RichText::new(
+                    "⚠ This folder already contains other files. VEYXON will be \
+                     installed into it alongside them.",
+                )
+                .size(12.5)
+                .color(WARN),
+            );
+        }
         ui.add_space(16.0);
         ui.checkbox(
             &mut self.opts.add_to_path,
@@ -622,7 +810,14 @@ impl App {
     }
 
     fn installing(&mut self, ui: &mut egui::Ui) {
-        self.title(ui, "Installing VEYXON");
+        self.title(
+            ui,
+            match self.action_done {
+                SetupAction::Repair => "Repairing VEYXON",
+                SetupAction::Uninstall => "Uninstalling VEYXON",
+                _ => "Installing VEYXON",
+            },
+        );
         ui.add_space(14.0);
         if let Some(err) = self.error.clone() {
             egui::Frame::new()
@@ -633,10 +828,14 @@ impl App {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(
-                        egui::RichText::new("Installation could not be completed")
-                            .size(15.5)
-                            .strong()
-                            .color(ERROR),
+                        egui::RichText::new(match self.action_done {
+                            SetupAction::Repair => "Repair could not be completed",
+                            SetupAction::Uninstall => "Uninstall could not be completed",
+                            _ => "Installation could not be completed",
+                        })
+                        .size(15.5)
+                        .strong()
+                        .color(ERROR),
                     );
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new(err).size(13.5).color(TEXT));
@@ -704,10 +903,14 @@ impl App {
             ui.label(egui::RichText::new("✓").size(34.0).strong().color(SUCCESS));
             ui.vertical(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("VEYXON {VERSION_STR} is ready"))
-                        .size(24.0)
-                        .strong()
-                        .color(TEXT),
+                    egui::RichText::new(match self.action_done {
+                        SetupAction::Repair => "VEYXON has been repaired".to_string(),
+                        SetupAction::Uninstall => "VEYXON has been removed".to_string(),
+                        _ => format!("VEYXON {VERSION_STR} is ready"),
+                    })
+                    .size(24.0)
+                    .strong()
+                    .color(TEXT),
                 );
                 ui.label(
                     egui::RichText::new("Created by Piyush Verma")
@@ -721,7 +924,15 @@ impl App {
             let rows: Vec<(String, egui::Color32)> = {
                 let mut v = vec![
                     (
-                        format!("Installed to  {}", summary.target_dir.display()),
+                        match self.action_done {
+                            SetupAction::Repair => {
+                                format!("Repaired at  {}", summary.target_dir.display())
+                            }
+                            SetupAction::Uninstall => {
+                                format!("Removed from  {}", summary.target_dir.display())
+                            }
+                            _ => format!("Installed to  {}", summary.target_dir.display()),
+                        },
                         TEXT,
                     ),
                     (
@@ -771,6 +982,17 @@ impl App {
                         ui.add_space(5.0);
                     }
                 });
+        }
+        if self.action_done == SetupAction::Uninstall {
+            ui.add_space(22.0);
+            ui.label(
+                egui::RichText::new(
+                    "Your own .vy files were not touched. You can reinstall VEYXON any time.",
+                )
+                .size(14.0)
+                .color(TEXT),
+            );
+            return;
         }
         ui.add_space(22.0);
         ui.label(

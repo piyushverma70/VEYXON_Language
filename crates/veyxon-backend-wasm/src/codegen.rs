@@ -3,13 +3,14 @@ use std::fmt::Write as _;
 
 use veyxon_diag::{Diagnostic, Span};
 use veyxon_ir::{
-    validate_program, FuncId, IrBasicBlock, IrBinOp, IrConst, IrElemType, IrFunction, IrInstKind,
-    IrInterpPart, IrMapKeyType, IrProgram, IrTerminator, IrType, IrUnaryOp, ValueId, VarId,
+    validate_program, FuncId, IrBaseElem, IrBasicBlock, IrBinOp, IrConst, IrElemType, IrFunction,
+    IrInstKind, IrInterpPart, IrMapKeyType, IrProgram, IrTerminator, IrType, IrUnaryOp, ValueId,
+    VarId,
 };
 
 use crate::runtime_ir::{
-    emit_alloc_helpers, emit_list_helpers, emit_map_helpers, emit_mem_helpers, emit_string_helpers,
-    emit_wasi_alloc_helpers, RuntimeNeeds,
+    emit_alloc_helpers, emit_heap_kind_helpers, emit_list_helpers, emit_map_helpers,
+    emit_mem_helpers, emit_string_helpers, emit_wasi_alloc_helpers, RuntimeNeeds,
 };
 use crate::target::WasmTarget;
 
@@ -25,6 +26,8 @@ pub struct WasmLlvmModule {
 pub fn wasm_llvm_type_name(ty: IrType) -> Option<&'static str> {
     match ty {
         IrType::I32 => Some("i32"),
+        IrType::I64 => Some("i64"),
+        IrType::F32 => Some("float"),
         IrType::F64 => Some("double"),
         IrType::Bool => Some("i1"),
         IrType::String | IrType::List(_) | IrType::Map(_, _) | IrType::Tensor(_) => Some("ptr"),
@@ -39,6 +42,7 @@ fn inst_uses(kind: &IrInstKind) -> Vec<ValueId> {
         IrInstKind::DeclVar { init, .. } => out.push(*init),
         IrInstKind::StoreVar { value, .. } | IrInstKind::Show { value } => out.push(*value),
         IrInstKind::Unary { operand, .. } => out.push(*operand),
+        IrInstKind::Convert { src, .. } => out.push(*src),
         IrInstKind::Binary { left, right, .. } => {
             out.push(*left);
             out.push(*right);
@@ -86,20 +90,49 @@ fn count_block_uses(bb: &IrBasicBlock) -> HashMap<ValueId, usize> {
     counts
 }
 
+fn base_elem_kind(base: IrBaseElem) -> i32 {
+    match base {
+        IrBaseElem::I32 => 0,
+        IrBaseElem::F64 => 1,
+        IrBaseElem::String => 2,
+        IrBaseElem::Bool => 3,
+        IrBaseElem::I64 => 4,
+        IrBaseElem::F32 => 5,
+    }
+}
+
+/// Host display kind. Nested lists encode as `100 * depth + base_kind`, so
+/// a host formatting an element of kind >= 100 recurses into the inner
+/// list with element kind `kind - 100`.
 fn elem_kind(et: IrElemType) -> i32 {
     match et {
         IrElemType::I32 => 0,
         IrElemType::F64 => 1,
         IrElemType::String => 2,
         IrElemType::Bool => 3,
+        IrElemType::I64 => 4,
+        IrElemType::F32 => 5,
+        IrElemType::NestedList { depth, base } => 100 * i32::from(depth) + base_elem_kind(base),
     }
 }
 
 fn elem_size(et: IrElemType) -> i32 {
     match et {
-        IrElemType::I32 | IrElemType::String => 4,
-        IrElemType::F64 => 8,
+        IrElemType::I32 | IrElemType::F32 | IrElemType::String | IrElemType::NestedList { .. } => 4,
+        IrElemType::I64 | IrElemType::F64 => 8,
         IrElemType::Bool => 1,
+    }
+}
+
+/// Heap-element descriptor for runtime retain/release: 0 = scalar,
+/// 1 = String, >= 2 = list whose own element descriptor is `desc - 2`.
+fn elem_heap_desc(et: IrElemType) -> i32 {
+    match et {
+        IrElemType::String => 1,
+        IrElemType::NestedList { depth, base } => {
+            2 * i32::from(depth) + i32::from(base == IrBaseElem::String)
+        }
+        _ => 0,
     }
 }
 
@@ -108,6 +141,7 @@ fn map_key_kind(kt: IrMapKeyType) -> i32 {
         IrMapKeyType::I32 => 0,
         IrMapKeyType::String => 1,
         IrMapKeyType::Bool => 2,
+        IrMapKeyType::I64 => 3,
     }
 }
 
@@ -123,6 +157,10 @@ struct WasmCodegen<'a> {
     needs_sadd_ovf: bool,
     needs_ssub_ovf: bool,
     needs_smul_ovf: bool,
+    needs_sadd_ovf_i64: bool,
+    needs_ssub_ovf_i64: bool,
+    needs_smul_ovf_i64: bool,
+    needs_fabs_f32: bool,
     needs_uadd_ovf: bool,
     needs_umul_ovf: bool,
     needs_fabs: bool,
@@ -177,6 +215,10 @@ impl<'a> WasmCodegen<'a> {
             needs_sadd_ovf: false,
             needs_ssub_ovf: false,
             needs_smul_ovf: false,
+            needs_sadd_ovf_i64: false,
+            needs_ssub_ovf_i64: false,
+            needs_smul_ovf_i64: false,
+            needs_fabs_f32: false,
             needs_uadd_ovf: false,
             needs_umul_ovf: false,
             needs_fabs: false,
@@ -259,7 +301,7 @@ impl<'a> WasmCodegen<'a> {
             }
             IrType::List(et) => {
                 self.enable_list();
-                let is_str = i32::from(et == IrElemType::String);
+                let is_str = elem_heap_desc(et);
                 let _ = writeln!(
                     out,
                     "  call void @vy_list_release(ptr {}, i32 {})",
@@ -315,13 +357,21 @@ impl<'a> WasmCodegen<'a> {
             IrType::I32 => {
                 let _ = writeln!(out, "  {} = zext i32 {} to i64", dst, reg);
             }
+            IrType::I64 => {
+                let _ = writeln!(out, "  {} = add i64 {}, 0", dst, reg);
+            }
+            IrType::F32 => {
+                let pi = self.fresh_tmp("pif");
+                let _ = writeln!(out, "  {} = bitcast float {} to i32", pi, reg);
+                let _ = writeln!(out, "  {} = zext i32 {} to i64", dst, pi);
+            }
             IrType::F64 => {
                 let _ = writeln!(out, "  {} = bitcast double {} to i64", dst, reg);
             }
             IrType::Bool => {
                 let _ = writeln!(out, "  {} = zext i1 {} to i64", dst, reg);
             }
-            IrType::String => {
+            IrType::String | IrType::List(_) | IrType::Map(_, _) => {
                 let pi = self.fresh_tmp("pi");
                 let _ = writeln!(out, "  {} = ptrtoint ptr {} to i32", pi, reg);
                 let _ = writeln!(out, "  {} = zext i32 {} to i64", dst, pi);
@@ -338,13 +388,21 @@ impl<'a> WasmCodegen<'a> {
             IrType::I32 => {
                 let _ = writeln!(out, "  {} = trunc i64 {} to i32", dest_reg, raw_reg);
             }
+            IrType::I64 => {
+                let _ = writeln!(out, "  {} = add i64 {}, 0", dest_reg, raw_reg);
+            }
+            IrType::F32 => {
+                let pi = self.fresh_tmp("upif");
+                let _ = writeln!(out, "  {} = trunc i64 {} to i32", pi, raw_reg);
+                let _ = writeln!(out, "  {} = bitcast i32 {} to float", dest_reg, pi);
+            }
             IrType::F64 => {
                 let _ = writeln!(out, "  {} = bitcast i64 {} to double", dest_reg, raw_reg);
             }
             IrType::Bool => {
                 let _ = writeln!(out, "  {} = trunc i64 {} to i1", dest_reg, raw_reg);
             }
-            IrType::String => {
+            IrType::String | IrType::List(_) | IrType::Map(_, _) => {
                 let pi = self.fresh_tmp("upi");
                 let _ = writeln!(out, "  {} = trunc i64 {} to i32", pi, raw_reg);
                 let _ = writeln!(out, "  {} = inttoptr i32 {} to ptr", dest_reg, pi);
@@ -494,8 +552,10 @@ impl<'a> WasmCodegen<'a> {
                     let mut n = 0usize;
                     for p in parts {
                         if let IrInterpPart::Value(v) = p {
-                            if matches!(val_types.get(v).copied(), Some(IrType::I32 | IrType::F64))
-                            {
+                            if matches!(
+                                val_types.get(v).copied(),
+                                Some(IrType::I32 | IrType::I64 | IrType::F32 | IrType::F64)
+                            ) {
                                 n += 1;
                             }
                         }
@@ -585,6 +645,39 @@ impl<'a> WasmCodegen<'a> {
                         self.emit_const(&mut fn_out, *dest, value);
                         if ty.is_heap_ref() {
                             block_temps.push((*dest, *ty));
+                        }
+                    }
+                    IrInstKind::Convert {
+                        dest,
+                        src,
+                        from,
+                        to,
+                    } => {
+                        let instr = match (*from, *to) {
+                            (IrType::I32, IrType::I64) => "sext i32 %v{} to i64",
+                            (IrType::I32, IrType::F32) => "sitofp i32 %v{} to float",
+                            (IrType::I32, IrType::F64) => "sitofp i32 %v{} to double",
+                            (IrType::I64, IrType::F32) => "sitofp i64 %v{} to float",
+                            (IrType::I64, IrType::F64) => "sitofp i64 %v{} to double",
+                            (IrType::F32, IrType::F64) => "fpext float %v{} to double",
+                            (IrType::F64, IrType::F32) => "fptrunc double %v{} to float",
+                            _ => {
+                                self.err(
+                                    "WASM001",
+                                    func_file,
+                                    span,
+                                    format!(
+                                        "Unsupported conversion from '{}' to '{}' in WebAssembly backend.",
+                                        from, to
+                                    ),
+                                    "Check types or execute with the interpreter/VM.",
+                                );
+                                ""
+                            }
+                        };
+                        if !instr.is_empty() {
+                            let body = instr.replacen("%v{}", &format!("%v{}", src.0), 1);
+                            let _ = writeln!(fn_out, "  %v{} = {}", dest.0, body);
                         }
                     }
                     IrInstKind::DeclVar { var, ty, init, .. } => {
@@ -752,6 +845,20 @@ impl<'a> WasmCodegen<'a> {
                                     value.0
                                 );
                             }
+                            IrType::I64 => {
+                                let _ = writeln!(
+                                    fn_out,
+                                    "  call void @veyxon_host_show_i64(i64 %v{})",
+                                    value.0
+                                );
+                            }
+                            IrType::F32 => {
+                                let _ = writeln!(
+                                    fn_out,
+                                    "  call void @veyxon_host_show_f32(float %v{})",
+                                    value.0
+                                );
+                            }
                             IrType::F64 => {
                                 let _ = writeln!(
                                     fn_out,
@@ -893,7 +1000,7 @@ impl<'a> WasmCodegen<'a> {
                     } => {
                         self.enable_list();
                         let es = elem_size(*elem_ty);
-                        let is_str = i32::from(*elem_ty == IrElemType::String);
+                        let is_str = elem_heap_desc(*elem_ty);
                         let _ = writeln!(
                             fn_out,
                             "  %v{} = call ptr @vy_list_new(i32 {}, i32 {})",
@@ -952,7 +1059,7 @@ impl<'a> WasmCodegen<'a> {
                         let (fp, fl) = self.string_const_ptr_len(func_file);
                         let raw = self.fresh_tmp("ig");
                         let es = elem_size(*elem_ty);
-                        let is_str = i32::from(*elem_ty == IrElemType::String);
+                        let is_str = elem_heap_desc(*elem_ty);
                         let _ = writeln!(
                             fn_out,
                             "  {} = call i64 @vy_list_get(ptr %v{}, i32 %v{}, i32 {}, i32 {}, {}, i32 {}, i32 {}, i32 {})",
@@ -985,7 +1092,7 @@ impl<'a> WasmCodegen<'a> {
                         }
                         let (fp, fl) = self.string_const_ptr_len(func_file);
                         let es = elem_size(*elem_ty);
-                        let is_str = i32::from(*elem_ty == IrElemType::String);
+                        let is_str = elem_heap_desc(*elem_ty);
                         let cur = self.fresh_tmp("lcur");
                         let uniq = self.fresh_tmp("luniq");
                         let _ = writeln!(fn_out, "  {} = load ptr, ptr %var_{}", cur, var.0);
@@ -1168,7 +1275,14 @@ impl<'a> WasmCodegen<'a> {
             "math.abs" => {
                 let aty = arg_types.first().copied().unwrap_or(IrType::I32);
                 let a = args[0];
-                if aty == IrType::F64 {
+                if aty == IrType::F32 {
+                    self.needs_fabs_f32 = true;
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call float @llvm.fabs.f32(float %v{})",
+                        dest.0, a.0
+                    );
+                } else if aty == IrType::F64 {
                     self.needs_fabs = true;
                     let _ = writeln!(
                         out,
@@ -1176,10 +1290,16 @@ impl<'a> WasmCodegen<'a> {
                         dest.0, a.0
                     );
                 } else {
+                    let ty = wasm_llvm_type_name(aty).unwrap_or("i32");
+                    let min_lit = if aty == IrType::I64 {
+                        "-9223372036854775808"
+                    } else {
+                        "-2147483648"
+                    };
                     let is_min = self.fresh_tmp("amin");
                     let trap_bb = self.fresh_block("abs_trap");
                     let ok_bb = self.fresh_block("abs_ok");
-                    let _ = writeln!(out, "  {} = icmp eq i32 %v{}, -2147483648", is_min, a.0);
+                    let _ = writeln!(out, "  {} = icmp eq {} %v{}, {}", is_min, ty, a.0, min_lit);
                     let _ = writeln!(
                         out,
                         "  br i1 {}, label %{}, label %{}",
@@ -1190,12 +1310,12 @@ impl<'a> WasmCodegen<'a> {
                     let _ = writeln!(out, "{}:", ok_bb);
                     let neg_b = self.fresh_tmp("aneg");
                     let neg_v = self.fresh_tmp("anv");
-                    let _ = writeln!(out, "  {} = icmp slt i32 %v{}, 0", neg_b, a.0);
-                    let _ = writeln!(out, "  {} = sub i32 0, %v{}", neg_v, a.0);
+                    let _ = writeln!(out, "  {} = icmp slt {} %v{}, 0", neg_b, ty, a.0);
+                    let _ = writeln!(out, "  {} = sub {} 0, %v{}", neg_v, ty, a.0);
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, i32 {}, i32 %v{}",
-                        dest.0, neg_b, neg_v, a.0
+                        "  %v{} = select i1 {}, {} {}, {} %v{}",
+                        dest.0, neg_b, ty, neg_v, ty, a.0
                     );
                 }
             }
@@ -1203,51 +1323,60 @@ impl<'a> WasmCodegen<'a> {
                 let is_min = qualified == "math.min";
                 let aty = arg_types.first().copied().unwrap_or(IrType::I32);
                 let (a, b) = (args[0], args[1]);
-                if aty == IrType::F64 {
+                if matches!(aty, IrType::F32 | IrType::F64) {
+                    let ty = wasm_llvm_type_name(aty).unwrap();
                     let cond = self.fresh_tmp("mc");
                     let cmp = if is_min { "olt" } else { "ogt" };
                     let a_nan = self.fresh_tmp("an");
                     let b_nan = self.fresh_tmp("bn");
-                    let _ = writeln!(out, "  {} = fcmp uno double %v{}, 0.0", a_nan, a.0);
-                    let _ = writeln!(out, "  {} = fcmp uno double %v{}, 0.0", b_nan, b.0);
-                    let _ = writeln!(out, "  {} = fcmp {} double %v{}, %v{}", cond, cmp, a.0, b.0);
+                    let _ = writeln!(out, "  {} = fcmp uno {} %v{}, 0.0", a_nan, ty, a.0);
+                    let _ = writeln!(out, "  {} = fcmp uno {} %v{}, 0.0", b_nan, ty, b.0);
+                    let _ = writeln!(out, "  {} = fcmp {} {} %v{}, %v{}", cond, cmp, ty, a.0, b.0);
                     let ab = self.fresh_tmp("mab");
                     let _ = writeln!(
                         out,
-                        "  {} = select i1 {}, double %v{}, double %v{}",
-                        ab, cond, a.0, b.0
+                        "  {} = select i1 {}, {} %v{}, {} %v{}",
+                        ab, cond, ty, a.0, ty, b.0
                     );
                     let ba = self.fresh_tmp("mba");
                     let _ = writeln!(
                         out,
-                        "  {} = select i1 {}, double %v{}, double {}",
-                        ba, a_nan, b.0, ab
+                        "  {} = select i1 {}, {} %v{}, {} {}",
+                        ba, a_nan, ty, b.0, ty, ab
                     );
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, double %v{}, double {}",
-                        dest.0, b_nan, a.0, ba
+                        "  %v{} = select i1 {}, {} %v{}, {} {}",
+                        dest.0, b_nan, ty, a.0, ty, ba
                     );
                 } else {
+                    let ty = wasm_llvm_type_name(aty).unwrap_or("i32");
                     let cond = self.fresh_tmp("mc");
                     let cmp = if is_min { "slt" } else { "sgt" };
-                    let _ = writeln!(out, "  {} = icmp {} i32 %v{}, %v{}", cond, cmp, a.0, b.0);
+                    let _ = writeln!(out, "  {} = icmp {} {} %v{}, %v{}", cond, cmp, ty, a.0, b.0);
                     let _ = writeln!(
                         out,
-                        "  %v{} = select i1 {}, i32 %v{}, i32 %v{}",
-                        dest.0, cond, a.0, b.0
+                        "  %v{} = select i1 {}, {} %v{}, {} %v{}",
+                        dest.0, cond, ty, a.0, ty, b.0
                     );
                 }
             }
             "math.sqrt" => {
                 self.needs_sqrt = true;
                 let aty = arg_types.first().copied().unwrap_or(IrType::F64);
-                let fv = if aty == IrType::I32 {
-                    let f = self.fresh_tmp("sqf");
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", f, args[0].0);
-                    f
-                } else {
-                    format!("%v{}", args[0].0)
+                let fv = match aty {
+                    IrType::I32 | IrType::I64 => {
+                        let f = self.fresh_tmp("sqf");
+                        let ty = wasm_llvm_type_name(aty).unwrap();
+                        let _ = writeln!(out, "  {} = sitofp {} %v{} to double", f, ty, args[0].0);
+                        f
+                    }
+                    IrType::F32 => {
+                        let f = self.fresh_tmp("sqf");
+                        let _ = writeln!(out, "  {} = fpext float %v{} to double", f, args[0].0);
+                        f
+                    }
+                    _ => format!("%v{}", args[0].0),
                 };
                 let bad = self.fresh_tmp("sqbad");
                 let trap_bb = self.fresh_block("sqrt_trap");
@@ -1272,15 +1401,25 @@ impl<'a> WasmCodegen<'a> {
             "math.pow" => {
                 self.needs_pow = true;
                 let aty = arg_types.first().copied().unwrap_or(IrType::F64);
-                let (fa, fb) = if aty == IrType::I32 {
-                    let a = self.fresh_tmp("pwa");
-                    let b = self.fresh_tmp("pwb");
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", a, args[0].0);
-                    let _ = writeln!(out, "  {} = sitofp i32 %v{} to double", b, args[1].0);
-                    (a, b)
-                } else {
-                    (format!("%v{}", args[0].0), format!("%v{}", args[1].0))
+                let widen = |out: &mut String, cg: &mut Self, ty: IrType, v: ValueId| -> String {
+                    match ty {
+                        IrType::I32 | IrType::I64 => {
+                            let r = cg.fresh_tmp("pw");
+                            let lty = wasm_llvm_type_name(ty).unwrap();
+                            let _ = writeln!(out, "  {} = sitofp {} %v{} to double", r, lty, v.0);
+                            r
+                        }
+                        IrType::F32 => {
+                            let r = cg.fresh_tmp("pw");
+                            let _ = writeln!(out, "  {} = fpext float %v{} to double", r, v.0);
+                            r
+                        }
+                        _ => format!("%v{}", v.0),
+                    }
                 };
+                let bty = arg_types.get(1).copied().unwrap_or(aty);
+                let fa = widen(out, self, aty, args[0]);
+                let fb = widen(out, self, bty, args[1]);
                 let is_nan = self.fresh_tmp("pwnan");
                 let trap_bb = self.fresh_block("pow_trap");
                 let ok_bb = self.fresh_block("pow_ok");
@@ -1384,7 +1523,7 @@ impl<'a> WasmCodegen<'a> {
                     return;
                 };
                 let es = elem_size(et);
-                let is_str = i32::from(et == IrElemType::String);
+                let is_str = elem_heap_desc(et);
 
                 let target_ptr = if let Some(mvar) = mut_var {
                     let a0 = args[0];
@@ -1896,6 +2035,13 @@ impl<'a> WasmCodegen<'a> {
             IrConst::I32(n) => {
                 let _ = writeln!(out, "  %v{} = add i32 0, {}", dest.0, n);
             }
+            IrConst::I64(n) => {
+                let _ = writeln!(out, "  %v{} = add i64 0, {}", dest.0, n);
+            }
+            IrConst::F32(n) => {
+                let bits = n.to_bits() as i32;
+                let _ = writeln!(out, "  %v{} = bitcast i32 {} to float", dest.0, bits);
+            }
             IrConst::F64(n) => {
                 let bits = n.to_bits() as i64;
                 let _ = writeln!(out, "  %v{} = bitcast i64 {} to double", dest.0, bits);
@@ -1958,6 +2104,28 @@ impl<'a> WasmCodegen<'a> {
                 let _ = writeln!(out, "{}:", ok_bb);
                 let _ = writeln!(out, "  %v{} = sub i32 0, %v{}", dest.0, operand.0);
             }
+            (IrUnaryOp::Neg, IrType::I64) => {
+                let is_min = self.fresh_tmp("ismin");
+                let trap_bb = self.fresh_block("neg_trap");
+                let ok_bb = self.fresh_block("neg_ok");
+                let _ = writeln!(
+                    out,
+                    "  {} = icmp eq i64 %v{}, -9223372036854775808",
+                    is_min, operand.0
+                );
+                let _ = writeln!(
+                    out,
+                    "  br i1 {}, label %{}, label %{}",
+                    is_min, trap_bb, ok_bb
+                );
+                let _ = writeln!(out, "{}:", trap_bb);
+                self.emit_trap(out, 5, file, span, "Integer overflow in unary negation.");
+                let _ = writeln!(out, "{}:", ok_bb);
+                let _ = writeln!(out, "  %v{} = sub i64 0, %v{}", dest.0, operand.0);
+            }
+            (IrUnaryOp::Neg, IrType::F32) => {
+                let _ = writeln!(out, "  %v{} = fneg float %v{}", dest.0, operand.0);
+            }
             (IrUnaryOp::Neg, IrType::F64) => {
                 let _ = writeln!(out, "  %v{} = fneg double %v{}", dest.0, operand.0);
             }
@@ -1989,19 +2157,45 @@ impl<'a> WasmCodegen<'a> {
         ty: IrType,
     ) {
         match (ty, op) {
-            (IrType::I32, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+            (IrType::I32 | IrType::I64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
+                let is64 = ty == "i64";
                 let intr = match op {
                     IrBinOp::Add => {
-                        self.needs_sadd_ovf = true;
-                        "@llvm.sadd.with.overflow.i32"
+                        if is64 {
+                            self.needs_sadd_ovf_i64 = true;
+                        } else {
+                            self.needs_sadd_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.sadd.with.overflow.i64"
+                        } else {
+                            "@llvm.sadd.with.overflow.i32"
+                        }
                     }
                     IrBinOp::Sub => {
-                        self.needs_ssub_ovf = true;
-                        "@llvm.ssub.with.overflow.i32"
+                        if is64 {
+                            self.needs_ssub_ovf_i64 = true;
+                        } else {
+                            self.needs_ssub_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.ssub.with.overflow.i64"
+                        } else {
+                            "@llvm.ssub.with.overflow.i32"
+                        }
                     }
                     IrBinOp::Mul => {
-                        self.needs_smul_ovf = true;
-                        "@llvm.smul.with.overflow.i32"
+                        if is64 {
+                            self.needs_smul_ovf_i64 = true;
+                        } else {
+                            self.needs_smul_ovf = true;
+                        }
+                        if is64 {
+                            "@llvm.smul.with.overflow.i64"
+                        } else {
+                            "@llvm.smul.with.overflow.i32"
+                        }
                     }
                     _ => unreachable!(),
                 };
@@ -2012,11 +2206,11 @@ impl<'a> WasmCodegen<'a> {
                 let ok_bb = self.fresh_block("ovf_ok");
                 let _ = writeln!(
                     out,
-                    "  {} = call {{ i32, i1 }} {}(i32 %v{}, i32 %v{})",
-                    tup, intr, left.0, right.0
+                    "  {} = call {{ {}, i1 }} {}({} %v{}, {} %v{})",
+                    tup, ty, intr, ty, left.0, ty, right.0
                 );
-                let _ = writeln!(out, "  {} = extractvalue {{ i32, i1 }} {}, 0", val, tup);
-                let _ = writeln!(out, "  {} = extractvalue {{ i32, i1 }} {}, 1", flag, tup);
+                let _ = writeln!(out, "  {} = extractvalue {{ {}, i1 }} {}, 0", val, ty, tup);
+                let _ = writeln!(out, "  {} = extractvalue {{ {}, i1 }} {}, 1", flag, ty, tup);
                 let _ = writeln!(
                     out,
                     "  br i1 {}, label %{}, label %{}",
@@ -2031,9 +2225,15 @@ impl<'a> WasmCodegen<'a> {
                     &format!("Integer overflow in '{}' operation.", op),
                 );
                 let _ = writeln!(out, "{}:", ok_bb);
-                let _ = writeln!(out, "  %v{} = add i32 0, {}", dest.0, val);
+                let _ = writeln!(out, "  %v{} = add {} 0, {}", dest.0, ty, val);
             }
-            (IrType::I32, IrBinOp::Div | IrBinOp::Mod) => {
+            (IrType::I32 | IrType::I64, IrBinOp::Div | IrBinOp::Mod) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
+                let min_lit = if ty == "i64" {
+                    "-9223372036854775808"
+                } else {
+                    "-2147483648"
+                };
                 let is_mod = op == IrBinOp::Mod;
                 let z_cmp = self.fresh_tmp("izero");
                 let z_trap = self.fresh_block("idivz_trap");
@@ -2044,7 +2244,7 @@ impl<'a> WasmCodegen<'a> {
                 let o_trap = self.fresh_block("idivovf_trap");
                 let ok_bb = self.fresh_block("idiv_ok");
 
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, 0", z_cmp, right.0);
+                let _ = writeln!(out, "  {} = icmp eq {} %v{}, 0", z_cmp, ty, right.0);
                 let _ = writeln!(out, "  br i1 {}, label %{}, label %{}", z_cmp, z_trap, z_ok);
                 let _ = writeln!(out, "{}:", z_trap);
                 self.emit_trap(
@@ -2059,8 +2259,12 @@ impl<'a> WasmCodegen<'a> {
                     },
                 );
                 let _ = writeln!(out, "{}:", z_ok);
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, -2147483648", min_cmp, left.0);
-                let _ = writeln!(out, "  {} = icmp eq i32 %v{}, -1", neg1_cmp, right.0);
+                let _ = writeln!(
+                    out,
+                    "  {} = icmp eq {} %v{}, {}",
+                    min_cmp, ty, left.0, min_lit
+                );
+                let _ = writeln!(out, "  {} = icmp eq {} %v{}, -1", neg1_cmp, ty, right.0);
                 let _ = writeln!(out, "  {} = and i1 {}, {}", both_cmp, min_cmp, neg1_cmp);
                 let _ = writeln!(
                     out,
@@ -2083,11 +2287,12 @@ impl<'a> WasmCodegen<'a> {
                 let llvm_op = if is_mod { "srem" } else { "sdiv" };
                 let _ = writeln!(
                     out,
-                    "  %v{} = {} i32 %v{}, %v{}",
-                    dest.0, llvm_op, left.0, right.0
+                    "  %v{} = {} {} %v{}, %v{}",
+                    dest.0, llvm_op, ty, left.0, right.0
                 );
             }
-            (IrType::I32, op) => {
+            (IrType::I32 | IrType::I64, op) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
                 let pred = match op {
                     IrBinOp::Eq => "eq",
                     IrBinOp::NotEq => "ne",
@@ -2099,11 +2304,12 @@ impl<'a> WasmCodegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = icmp {} i32 %v{}, %v{}",
-                    dest.0, pred, left.0, right.0
+                    "  %v{} = icmp {} {} %v{}, %v{}",
+                    dest.0, pred, ty, left.0, right.0
                 );
             }
-            (IrType::F64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+            (IrType::F32 | IrType::F64, IrBinOp::Add | IrBinOp::Sub | IrBinOp::Mul) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
                 let llvm_op = match op {
                     IrBinOp::Add => "fadd",
                     IrBinOp::Sub => "fsub",
@@ -2112,19 +2318,25 @@ impl<'a> WasmCodegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = {} double %v{}, %v{}",
-                    dest.0, llvm_op, left.0, right.0
+                    "  %v{} = {} {} %v{}, %v{}",
+                    dest.0, llvm_op, ty, left.0, right.0
                 );
             }
-            (IrType::F64, IrBinOp::Div | IrBinOp::Mod) => {
+            (IrType::F32 | IrType::F64, IrBinOp::Div | IrBinOp::Mod) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
+                let zero_lit = if ty == "float" {
+                    "0x00000000"
+                } else {
+                    "0x0000000000000000"
+                };
                 let is_mod = op == IrBinOp::Mod;
                 let z_cmp = self.fresh_tmp("fzero");
                 let z_trap = self.fresh_block("fdivz_trap");
                 let ok_bb = self.fresh_block("fdiv_ok");
                 let _ = writeln!(
                     out,
-                    "  {} = fcmp oeq double %v{}, 0x0000000000000000",
-                    z_cmp, right.0
+                    "  {} = fcmp oeq {} %v{}, {}",
+                    z_cmp, ty, right.0, zero_lit
                 );
                 let _ = writeln!(
                     out,
@@ -2146,20 +2358,35 @@ impl<'a> WasmCodegen<'a> {
                 let _ = writeln!(out, "{}:", ok_bb);
                 if is_mod {
                     self.needs_fmod = true;
-                    let _ = writeln!(
-                        out,
-                        "  %v{} = call double @veyxon_host_fmod(double %v{}, double %v{})",
-                        dest.0, left.0, right.0
-                    );
+                    if ty == "float" {
+                        let lw = self.fresh_tmp("fmodlw");
+                        let rw = self.fresh_tmp("fmodrw");
+                        let res = self.fresh_tmp("fmodres");
+                        let _ = writeln!(out, "  {} = fpext float %v{} to double", lw, left.0);
+                        let _ = writeln!(out, "  {} = fpext float %v{} to double", rw, right.0);
+                        let _ = writeln!(
+                            out,
+                            "  {} = call double @veyxon_host_fmod(double {}, double {})",
+                            res, lw, rw
+                        );
+                        let _ = writeln!(out, "  %v{} = fptrunc double {} to float", dest.0, res);
+                    } else {
+                        let _ = writeln!(
+                            out,
+                            "  %v{} = call double @veyxon_host_fmod(double %v{}, double %v{})",
+                            dest.0, left.0, right.0
+                        );
+                    }
                 } else {
                     let _ = writeln!(
                         out,
-                        "  %v{} = fdiv double %v{}, %v{}",
-                        dest.0, left.0, right.0
+                        "  %v{} = fdiv {} %v{}, %v{}",
+                        dest.0, ty, left.0, right.0
                     );
                 }
             }
-            (IrType::F64, op) => {
+            (IrType::F32 | IrType::F64, op) => {
+                let ty = wasm_llvm_type_name(ty).unwrap();
                 let pred = match op {
                     IrBinOp::Eq => "oeq",
                     IrBinOp::NotEq => "une",
@@ -2171,9 +2398,22 @@ impl<'a> WasmCodegen<'a> {
                 };
                 let _ = writeln!(
                     out,
-                    "  %v{} = fcmp {} double %v{}, %v{}",
-                    dest.0, pred, left.0, right.0
+                    "  %v{} = fcmp {} {} %v{}, %v{}",
+                    dest.0, pred, ty, left.0, right.0
                 );
+            }
+            (IrType::List(_) | IrType::Map(_, _), IrBinOp::Eq | IrBinOp::NotEq) => {
+                self.err(
+                    "WASM001",
+                    file,
+                    span,
+                    format!(
+                        "Equality on '{}' is not supported in WebAssembly backend.",
+                        ty
+                    ),
+                    "Compare elements individually or execute with the interpreter/VM/native.",
+                );
+                let _ = writeln!(out, "  %v{} = add i1 false, 0", dest.0);
             }
             (IrType::Bool, IrBinOp::Eq | IrBinOp::NotEq) => {
                 let pred = if op == IrBinOp::Eq { "eq" } else { "ne" };
@@ -2292,6 +2532,28 @@ impl<'a> WasmCodegen<'a> {
                             );
                             (format!("ptr {}", slot), l)
                         }
+                        IrType::I64 => {
+                            let slot = format!("%interp_buf_{}", num_slot_idx);
+                            num_slot_idx += 1;
+                            let l = self.fresh_tmp("ipil");
+                            let _ = writeln!(
+                                out,
+                                "  {} = call i32 @veyxon_host_fmt_i64(i64 %v{}, ptr {}, i32 512)",
+                                l, vid.0, slot
+                            );
+                            (format!("ptr {}", slot), l)
+                        }
+                        IrType::F32 => {
+                            let slot = format!("%interp_buf_{}", num_slot_idx);
+                            num_slot_idx += 1;
+                            let l = self.fresh_tmp("ipfl");
+                            let _ = writeln!(
+                                out,
+                                "  {} = call i32 @veyxon_host_fmt_f32(float %v{}, ptr {}, i32 512)",
+                                l, vid.0, slot
+                            );
+                            (format!("ptr {}", slot), l)
+                        }
                         IrType::F64 => {
                             let slot = format!("%interp_buf_{}", num_slot_idx);
                             num_slot_idx += 1;
@@ -2350,7 +2612,7 @@ impl<'a> WasmCodegen<'a> {
                                 file,
                                 span,
                                 format!("Cannot interpolate value of type '{}' in M8.1 WebAssembly backend.", other),
-                                "Interpolate primitives (i32, f64, Bool) or Strings cleanly.",
+                                "Interpolate primitives (i32, i64, f32, f64, Bool) or Strings cleanly.",
                             );
                             continue;
                         }
@@ -2537,10 +2799,14 @@ pub fn emit_wasm_llvm_ir_for_target(
     // Host imports in namespace "veyxon" (Web) or C-ABI runtime symbols (WASI).
     if cg.target == WasmTarget::Wasm32Wasip2 {
         let _ = writeln!(ir, "declare void @veyxon_host_show_i32(i32)");
+        let _ = writeln!(ir, "declare void @veyxon_host_show_i64(i64)");
+        let _ = writeln!(ir, "declare void @veyxon_host_show_f32(float)");
         let _ = writeln!(ir, "declare void @veyxon_host_show_f64(double)");
         let _ = writeln!(ir, "declare void @veyxon_host_show_bool(i32)");
         let _ = writeln!(ir, "declare void @veyxon_host_show_str(ptr, i32)");
         let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_i32(i32, ptr, i32)");
+        let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_i64(i64, ptr, i32)");
+        let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_f32(float, ptr, i32)");
         let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_f64(double, ptr, i32)");
         let _ = writeln!(
             ir,
@@ -2680,6 +2946,10 @@ pub fn emit_wasm_llvm_ir_for_target(
         let _ = writeln!(ir, "declare void @veyxon_host_show_str(ptr, i32) #4");
         let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_i32(i32, ptr, i32) #5");
         let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_f64(double, ptr, i32) #6");
+        let _ = writeln!(ir, "declare void @veyxon_host_show_i64(i64) #16");
+        let _ = writeln!(ir, "declare void @veyxon_host_show_f32(float) #17");
+        let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_i64(i64, ptr, i32) #18");
+        let _ = writeln!(ir, "declare i32 @veyxon_host_fmt_f32(float, ptr, i32) #19");
         let _ = writeln!(
             ir,
             "declare void @veyxon_host_trap(i32, ptr, i32, i32, i32, ptr, i32) #7"
@@ -2739,6 +3009,27 @@ pub fn emit_wasm_llvm_ir_for_target(
             ir,
             "declare {{ i32, i1 }} @llvm.umul.with.overflow.i32(i32, i32)"
         );
+    }
+    if cg.needs_sadd_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.sadd.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_ssub_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.ssub.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_smul_ovf_i64 {
+        let _ = writeln!(
+            ir,
+            "declare {{ i64, i1 }} @llvm.smul.with.overflow.i64(i64, i64)"
+        );
+    }
+    if cg.needs_fabs_f32 {
+        let _ = writeln!(ir, "declare float @llvm.fabs.f32(float)");
     }
     if cg.needs_fabs {
         let _ = writeln!(ir, "declare double @llvm.fabs.f64(double)");
@@ -2834,6 +3125,7 @@ pub fn emit_wasm_llvm_ir_for_target(
             emit_list_helpers(
                 &mut ir, f_ptr, f_len, oom_p, oom_l, oob_p, oob_l, ep_p, ep_l,
             );
+            emit_heap_kind_helpers(&mut ir);
         }
         if cg.rt.map {
             emit_map_helpers(&mut ir, f_ptr, f_len, oom_p, oom_l, mk_p, mk_l);
@@ -2932,6 +3224,22 @@ pub fn emit_wasm_llvm_ir_for_target(
                 "attributes #15 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"show_map\" }}"
             );
         }
+        let _ = writeln!(
+            ir,
+            "attributes #16 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"show_i64\" }}"
+        );
+        let _ = writeln!(
+            ir,
+            "attributes #17 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"show_f32\" }}"
+        );
+        let _ = writeln!(
+            ir,
+            "attributes #18 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"fmt_i64\" }}"
+        );
+        let _ = writeln!(
+            ir,
+            "attributes #19 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"fmt_f32\" }}"
+        );
     }
 
     Ok(WasmLlvmModule {

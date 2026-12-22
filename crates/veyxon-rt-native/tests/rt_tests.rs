@@ -27,6 +27,7 @@ fn static_str(s: &str) -> VeyxonStrObj {
     VeyxonStrObj {
         rc: AtomicUsize::new(IMMORTAL_RC),
         len: s.len(),
+        cap: 0,
         data: s.as_ptr(),
     }
 }

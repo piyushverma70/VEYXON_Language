@@ -735,7 +735,7 @@ done:
   ret ptr %l
 }}
 
-define internal void @vy_list_release(ptr %l, i32 %is_str) nounwind {{
+define internal void @vy_list_release(ptr %l, i32 %heap_desc) nounwind {{
 entry:
   %is_null = icmp eq ptr %l, null
   br i1 %is_null, label %done, label %dec
@@ -750,21 +750,30 @@ store_rc:
 free_elems_chk:
   %dp = getelementptr inbounds i8, ptr %l, i32 12
   %data = load ptr, ptr %dp
-  %str_flag = icmp ne i32 %is_str, 0
+  %str_flag = icmp ne i32 %heap_desc, 0
   br i1 %str_flag, label %drop_strs, label %free_buf
 drop_strs:
   %lp = getelementptr inbounds i8, ptr %l, i32 4
   %len = load i32, ptr %lp
   br label %loop
 loop:
-  %i = phi i32 [ 0, %drop_strs ], [ %next, %step ]
+  %i = phi i32 [ 0, %drop_strs ], [ %next, %rel_done ]
   %end = icmp eq i32 %i, %len
   br i1 %end, label %free_buf, label %step
 step:
   %off = mul i32 %i, 4
   %ep = getelementptr inbounds i8, ptr %data, i32 %off
   %s = load ptr, ptr %ep
+  %is_str_elem = icmp eq i32 %heap_desc, 1
+  br i1 %is_str_elem, label %rel_str, label %rel_list
+rel_str:
   call void @vy_str_release(ptr %s)
+  br label %rel_done
+rel_list:
+  %inner_desc = sub i32 %heap_desc, 2
+  call void @vy_list_release(ptr %s, i32 %inner_desc)
+  br label %rel_done
+rel_done:
   %next = add i32 %i, 1
   br label %loop
 free_buf:
@@ -825,7 +834,7 @@ w8:
   ret void
 }}
 
-define internal ptr @vy_list_ensure_unique(ptr %l, i32 %elem_size, i32 %is_str) nounwind {{
+define internal ptr @vy_list_ensure_unique(ptr %l, i32 %elem_size, i32 %heap_desc) nounwind {{
 entry:
   %rc = load i32, ptr %l
   %uniq = icmp eq i32 %rc, 1
@@ -849,17 +858,25 @@ copy_data:
   %ndata = load ptr, ptr %ndp
   %bytes = mul i32 %len, %elem_size
   call void @vy_memcpy(ptr %ndata, ptr %odata, i32 %bytes)
-  %str_flag = icmp ne i32 %is_str, 0
+  %str_flag = icmp ne i32 %heap_desc, 0
   br i1 %str_flag, label %ret_loop, label %done
 ret_loop:
-  %i = phi i32 [ 0, %copy_data ], [ %next, %ret_step ]
+  %i = phi i32 [ 0, %copy_data ], [ %next, %ret_done ]
   %end = icmp eq i32 %i, %len
   br i1 %end, label %done, label %ret_step
 ret_step:
   %off = mul i32 %i, 4
   %ep = getelementptr inbounds i8, ptr %ndata, i32 %off
   %s = load ptr, ptr %ep
+  %is_str_elem = icmp eq i32 %heap_desc, 1
+  br i1 %is_str_elem, label %ret_str, label %ret_list
+ret_str:
   %unused = call ptr @vy_str_retain(ptr %s)
+  br label %ret_done
+ret_list:
+  %unused_l = call ptr @vy_list_retain(ptr %s)
+  br label %ret_done
+ret_done:
   %next = add i32 %i, 1
   br label %ret_loop
 done:
@@ -909,7 +926,7 @@ done:
   ret void
 }}
 
-define internal i64 @vy_list_get(ptr %l, i32 %idx, i32 %elem_size, i32 %is_str, ptr %file, i32 %flen, i32 %line, i32 %col) nounwind {{
+define internal i64 @vy_list_get(ptr %l, i32 %idx, i32 %elem_size, i32 %heap_desc, ptr %file, i32 %flen, i32 %line, i32 %col) nounwind {{
 entry:
   %lp = getelementptr inbounds i8, ptr %l, i32 4
   %len = load i32, ptr %lp
@@ -924,17 +941,24 @@ ok:
   %dp = getelementptr inbounds i8, ptr %l, i32 12
   %data = load ptr, ptr %dp
   %val = call i64 @vy_list_read_slot(ptr %data, i32 %idx, i32 %elem_size)
-  %str_flag = icmp ne i32 %is_str, 0
+  %str_flag = icmp ne i32 %heap_desc, 0
   br i1 %str_flag, label %ret_s, label %done
 ret_s:
-  %sp = inttoptr i64 %val to ptr
+  %vi = trunc i64 %val to i32
+  %sp = inttoptr i32 %vi to ptr
+  %is_str_elem = icmp eq i32 %heap_desc, 1
+  br i1 %is_str_elem, label %ret_str, label %ret_list
+ret_str:
   %unused = call ptr @vy_str_retain(ptr %sp)
+  br label %done
+ret_list:
+  %unused_l = call ptr @vy_list_retain(ptr %sp)
   br label %done
 done:
   ret i64 %val
 }}
 
-define internal void @vy_list_set(ptr %l, i32 %idx, i64 %val, i32 %elem_size, i32 %is_str, ptr %file, i32 %flen, i32 %line, i32 %col) nounwind {{
+define internal void @vy_list_set(ptr %l, i32 %idx, i64 %val, i32 %elem_size, i32 %heap_desc, ptr %file, i32 %flen, i32 %line, i32 %col) nounwind {{
 entry:
   %lp = getelementptr inbounds i8, ptr %l, i32 4
   %len = load i32, ptr %lp
@@ -948,31 +972,54 @@ trap_oob:
 ok:
   %dp = getelementptr inbounds i8, ptr %l, i32 12
   %data = load ptr, ptr %dp
-  %str_flag = icmp ne i32 %is_str, 0
+  %str_flag = icmp ne i32 %heap_desc, 0
   br i1 %str_flag, label %rc_swap, label %write
 rc_swap:
-  %nsp = inttoptr i64 %val to ptr
+  %nvi = trunc i64 %val to i32
+  %nsp = inttoptr i32 %nvi to ptr
+  %is_str_elem = icmp eq i32 %heap_desc, 1
+  br i1 %is_str_elem, label %ret_new_str, label %ret_new_list
+ret_new_str:
   %unused = call ptr @vy_str_retain(ptr %nsp)
+  br label %rel_old
+ret_new_list:
+  %unused_l = call ptr @vy_list_retain(ptr %nsp)
+  br label %rel_old
+rel_old:
   %old = call i64 @vy_list_read_slot(ptr %data, i32 %idx, i32 %elem_size)
-  %osp = inttoptr i64 %old to ptr
+  %ovi = trunc i64 %old to i32
+  %osp = inttoptr i32 %ovi to ptr
+  br i1 %is_str_elem, label %rel_old_str, label %rel_old_list
+rel_old_str:
   call void @vy_str_release(ptr %osp)
+  br label %write
+rel_old_list:
+  %inner_desc = sub i32 %heap_desc, 2
+  call void @vy_list_release(ptr %osp, i32 %inner_desc)
   br label %write
 write:
   call void @vy_list_write_slot(ptr %data, i32 %idx, i32 %elem_size, i64 %val)
   ret void
 }}
 
-define internal void @vy_list_push(ptr %l, i64 %val, i32 %elem_size, i32 %is_str) nounwind {{
+define internal void @vy_list_push(ptr %l, i64 %val, i32 %elem_size, i32 %heap_desc) nounwind {{
 entry:
   %lp = getelementptr inbounds i8, ptr %l, i32 4
   %len = load i32, ptr %lp
   %new_len = add i32 %len, 1
   call void @vy_list_reserve(ptr %l, i32 %new_len, i32 %elem_size)
-  %str_flag = icmp ne i32 %is_str, 0
+  %str_flag = icmp ne i32 %heap_desc, 0
   br i1 %str_flag, label %ret_s, label %write
 ret_s:
-  %sp = inttoptr i64 %val to ptr
+  %vi = trunc i64 %val to i32
+  %sp = inttoptr i32 %vi to ptr
+  %is_str_elem = icmp eq i32 %heap_desc, 1
+  br i1 %is_str_elem, label %ret_str, label %ret_list
+ret_str:
   %unused = call ptr @vy_str_retain(ptr %sp)
+  br label %write
+ret_list:
+  %unused_l = call ptr @vy_list_retain(ptr %sp)
   br label %write
 write:
   %dp = getelementptr inbounds i8, ptr %l, i32 12
@@ -1044,9 +1091,74 @@ finish:
     );
 }
 
+/// Heap retain/release by encoded element kind (see `elem_kind` in
+/// codegen): kind 2 = String, kind >= 100 = nested list with inner
+/// element kind `kind - 100`. Emitted with the list helpers so map
+/// helpers (emitted afterwards) can call them.
+pub fn emit_heap_kind_helpers(ir: &mut String) {
+    let _ = writeln!(
+        ir,
+        r#"define internal i32 @vy_kind_to_desc(i32 %kind) nounwind {{
+entry:
+  %is_str = icmp eq i32 %kind, 2
+  br i1 %is_str, label %ret_str, label %chk_list
+ret_str:
+  ret i32 1
+chk_list:
+  %is_list = icmp sge i32 %kind, 100
+  br i1 %is_list, label %list_desc, label %ret_scalar
+ret_scalar:
+  ret i32 0
+list_desc:
+  %inner = sub i32 %kind, 100
+  %inner_desc = call i32 @vy_kind_to_desc(i32 %inner)
+  %desc = add i32 %inner_desc, 2
+  ret i32 %desc
+}}
+
+define internal void @vy_heap_retain_kind(ptr %p, i32 %kind) nounwind {{
+entry:
+  %is_str = icmp eq i32 %kind, 2
+  br i1 %is_str, label %ret_str, label %chk_list
+ret_str:
+  %unused_s = call ptr @vy_str_retain(ptr %p)
+  ret void
+chk_list:
+  %is_list = icmp sge i32 %kind, 100
+  br i1 %is_list, label %ret_list, label %done
+ret_list:
+  %unused_l = call ptr @vy_list_retain(ptr %p)
+  ret void
+done:
+  ret void
+}}
+
+define internal void @vy_heap_release_kind(ptr %p, i32 %kind) nounwind {{
+entry:
+  %is_str = icmp eq i32 %kind, 2
+  br i1 %is_str, label %rel_str, label %chk_list
+rel_str:
+  call void @vy_str_release(ptr %p)
+  ret void
+chk_list:
+  %is_list = icmp sge i32 %kind, 100
+  br i1 %is_list, label %rel_list, label %done
+rel_list:
+  %inner = sub i32 %kind, 100
+  %desc = call i32 @vy_kind_to_desc(i32 %inner)
+  call void @vy_list_release(ptr %p, i32 %desc)
+  ret void
+done:
+  ret void
+}}
+"#
+    );
+}
+
 /// Emit open-addressed linear-probing Map helpers (`%VeyxonWasmMap = { i32 rc, i32 len, i32 cap, i32 tombstones, ptr buckets }`).
 /// Bucket layout (24 bytes): `[+0] i8 state (0=empty, 1=occupied, 2=tombstone), [+8] i64 key, [+16] i64 val`.
-/// `key_kind`: 0=I32, 1=String, 2=Bool. `val_kind`: 0=I32, 1=F64, 2=String, 3=Bool.
+/// `key_kind`: 0=I32, 1=String, 2=Bool, 3=I64. `val_kind`: 0=I32, 1=F64, 2=String, 3=Bool,
+/// 4=I64, 5=F32, >=100 nested list (inner kind = val_kind - 100).
 pub fn emit_map_helpers(
     ir: &mut String,
     f_ptr: &str,
@@ -1064,7 +1176,20 @@ entry:
   br i1 %is_str, label %hash_str, label %chk_bool
 chk_bool:
   %is_bool = icmp eq i32 %key_kind, 2
-  br i1 %is_bool, label %hash_bool, label %hash_i32
+  br i1 %is_bool, label %hash_bool, label %chk_i64
+chk_i64:
+  %is_i64 = icmp eq i32 %key_kind, 3
+  br i1 %is_i64, label %hash_i64, label %hash_i32
+hash_i64:
+  %hi = lshr i64 %key, 32
+  %fold = xor i64 %key, %hi
+  %x0_64 = trunc i64 %fold to i32
+  %s1_64 = lshr i32 %x0_64, 16
+  %x1_64 = xor i32 %x0_64, %s1_64
+  %x2_64 = mul i32 %x1_64, 73244475
+  %s2_64 = lshr i32 %x2_64, 16
+  %x3_64 = xor i32 %x2_64, %s2_64
+  ret i32 %x3_64
 hash_bool:
   %bk = trunc i64 %key to i32
   %b1 = and i32 %bk, 1
@@ -1126,7 +1251,16 @@ entry:
   br i1 %is_str, label %cmp_str, label %chk_bool
 chk_bool:
   %is_bool = icmp eq i32 %key_kind, 2
-  br i1 %is_bool, label %cmp_bool, label %cmp_i32
+  br i1 %is_bool, label %cmp_bool, label %chk_i64
+chk_i64:
+  %is_i64 = icmp eq i32 %key_kind, 3
+  br i1 %is_i64, label %cmp_i64, label %cmp_i32
+cmp_i64:
+  %slt64 = icmp slt i64 %a, %b
+  br i1 %slt64, label %lt, label %chk_sgt64
+chk_sgt64:
+  %sgt64 = icmp sgt i64 %a, %b
+  br i1 %sgt64, label %gt, label %eq
 cmp_i32:
   %ai = trunc i64 %a to i32
   %bi = trunc i64 %b to i32
@@ -1204,7 +1338,9 @@ free_entries_chk:
   %bp = getelementptr inbounds i8, ptr %m, i32 16
   %buckets = load ptr, ptr %bp
   %k_str = icmp eq i32 %key_kind, 1
-  %v_str = icmp eq i32 %val_kind, 2
+  %v_str_eq = icmp eq i32 %val_kind, 2
+  %v_list = icmp sge i32 %val_kind, 100
+  %v_str = or i1 %v_str_eq, %v_list
   %any_str = or i1 %k_str, %v_str
   %need_loop = and i1 %any_str, true
   %has_cap = icmp sgt i32 %cap, 0
@@ -1236,7 +1372,7 @@ rel_v:
   %vv = load i64, ptr %vp
   %vi = trunc i64 %vv to i32
   %vsp = inttoptr i32 %vi to ptr
-  call void @vy_str_release(ptr %vsp)
+  call void @vy_heap_release_kind(ptr %vsp, i32 %val_kind)
   br label %next_it
 next_it:
   %next = add i32 %i, 1
@@ -1349,7 +1485,9 @@ alloc_bkts:
   store i32 %otomb, ptr %ntp
   store ptr %nbkts, ptr %nbpp
   %k_str = icmp eq i32 %key_kind, 1
-  %v_str = icmp eq i32 %val_kind, 2
+  %v_str_eq = icmp eq i32 %val_kind, 2
+  %v_list = icmp sge i32 %val_kind, 100
+  %v_str = or i1 %v_str_eq, %v_list
   %any_str = or i1 %k_str, %v_str
   br i1 %any_str, label %loop, label %done
 loop:
@@ -1378,7 +1516,7 @@ do_rv:
   %vv = load i64, ptr %vp
   %vi = trunc i64 %vv to i32
   %vsp = inttoptr i32 %vi to ptr
-  %unusedv = call ptr @vy_str_retain(ptr %vsp)
+  call void @vy_heap_retain_kind(ptr %vsp, i32 %val_kind)
   br label %next_it
 next_it:
   %next = add i32 %i, 1
@@ -1407,16 +1545,18 @@ hit_existing:
   %off_ex = mul i32 %ex_idx, 24
   %bkt_ex = getelementptr inbounds i8, ptr %bkts_ex, i32 %off_ex
   %vp_ex0 = getelementptr inbounds i8, ptr %bkt_ex, i32 16
-  %v_str_ex0 = icmp eq i32 %val_kind, 2
+  %v_str_ex0_eq = icmp eq i32 %val_kind, 2
+  %v_list_ex0 = icmp sge i32 %val_kind, 100
+  %v_str_ex0 = or i1 %v_str_ex0_eq, %v_list_ex0
   br i1 %v_str_ex0, label %rc_upd0, label %write_ex0
 rc_upd0:
   %nv_i0 = trunc i64 %val to i32
   %nv_p0 = inttoptr i32 %nv_i0 to ptr
-  %unused_nv0 = call ptr @vy_str_retain(ptr %nv_p0)
+  call void @vy_heap_retain_kind(ptr %nv_p0, i32 %val_kind)
   %ov_v0 = load i64, ptr %vp_ex0
   %ov_i0 = trunc i64 %ov_v0 to i32
   %ov_p0 = inttoptr i32 %ov_i0 to ptr
-  call void @vy_str_release(ptr %ov_p0)
+  call void @vy_heap_release_kind(ptr %ov_p0, i32 %val_kind)
   br label %write_ex0
 write_ex0:
   store i64 %val, ptr %vp_ex0
@@ -1489,16 +1629,18 @@ probe_next:
   br label %probe
 update_existing:
   %vp_ex = getelementptr inbounds i8, ptr %bkt, i32 16
-  %v_str_ex = icmp eq i32 %val_kind, 2
+  %v_str_ex_eq = icmp eq i32 %val_kind, 2
+  %v_list_ex = icmp sge i32 %val_kind, 100
+  %v_str_ex = or i1 %v_str_ex_eq, %v_list_ex
   br i1 %v_str_ex, label %rc_upd, label %write_ex
 rc_upd:
   %nv_i = trunc i64 %val to i32
   %nv_p = inttoptr i32 %nv_i to ptr
-  %unused_nv = call ptr @vy_str_retain(ptr %nv_p)
+  call void @vy_heap_retain_kind(ptr %nv_p, i32 %val_kind)
   %ov_v = load i64, ptr %vp_ex
   %ov_i = trunc i64 %ov_v to i32
   %ov_p = inttoptr i32 %ov_i to ptr
-  call void @vy_str_release(ptr %ov_p)
+  call void @vy_heap_release_kind(ptr %ov_p, i32 %val_kind)
   br label %write_ex
 write_ex:
   store i64 %val, ptr %vp_ex
@@ -1527,12 +1669,14 @@ rk_in:
   br label %sk_in
 sk_in:
   store i64 %key, ptr %ikp
-  %v_str_in = icmp eq i32 %val_kind, 2
+  %v_str_in_eq = icmp eq i32 %val_kind, 2
+  %v_list_in = icmp sge i32 %val_kind, 100
+  %v_str_in = or i1 %v_str_in_eq, %v_list_in
   br i1 %v_str_in, label %rv_in, label %sv_in
 rv_in:
   %vi_in = trunc i64 %val to i32
   %vp_in = inttoptr i32 %vi_in to ptr
-  %unused_vi = call ptr @vy_str_retain(ptr %vp_in)
+  call void @vy_heap_retain_kind(ptr %vp_in, i32 %val_kind)
   br label %sv_in
 sv_in:
   store i64 %val, ptr %ivp
@@ -1594,12 +1738,14 @@ hit:
   %bkt = getelementptr inbounds i8, ptr %bkts, i32 %off
   %vp = getelementptr inbounds i8, ptr %bkt, i32 16
   %val = load i64, ptr %vp
-  %v_str = icmp eq i32 %val_kind, 2
+  %v_str_eq = icmp eq i32 %val_kind, 2
+  %v_list = icmp sge i32 %val_kind, 100
+  %v_str = or i1 %v_str_eq, %v_list
   br i1 %v_str, label %ret_s, label %done
 ret_s:
   %vi = trunc i64 %val to i32
   %vsp = inttoptr i32 %vi to ptr
-  %unused = call ptr @vy_str_retain(ptr %vsp)
+  call void @vy_heap_retain_kind(ptr %vsp, i32 %val_kind)
   br label %done
 done:
   ret i64 %val
@@ -1635,14 +1781,16 @@ rel_k:
   call void @vy_str_release(ptr %ksp)
   br label %chk_v
 chk_v:
-  %v_str = icmp eq i32 %val_kind, 2
+  %v_str_eq = icmp eq i32 %val_kind, 2
+  %v_list = icmp sge i32 %val_kind, 100
+  %v_str = or i1 %v_str_eq, %v_list
   br i1 %v_str, label %rel_v, label %upd_cnt
 rel_v:
   %vp = getelementptr inbounds i8, ptr %bkt, i32 16
   %vv = load i64, ptr %vp
   %vi = trunc i64 %vv to i32
   %vsp = inttoptr i32 %vi to ptr
-  call void @vy_str_release(ptr %vsp)
+  call void @vy_heap_release_kind(ptr %vsp, i32 %val_kind)
   br label %upd_cnt
 upd_cnt:
   %lp = getelementptr inbounds i8, ptr %m, i32 4
@@ -1750,8 +1898,11 @@ emit_prep:
   %odata = load ptr, ptr %odp
   %want_v_b = icmp ne i32 %want_vals, 0
   %k_str = icmp eq i32 %key_kind, 1
-  %v_str = icmp eq i32 %val_kind, 2
+  %v_str_eq = icmp eq i32 %val_kind, 2
+  %v_list = icmp sge i32 %val_kind, 100
+  %v_str = or i1 %v_str_eq, %v_list
   %elem_is_str = select i1 %want_v_b, i1 %v_str, i1 %k_str
+  %elem_kind = select i1 %want_v_b, i32 %val_kind, i32 2
   br label %emit_loop
 emit_loop:
   %ei = phi i32 [ 0, %emit_prep ], [ %ei_next, %emit_next ]
@@ -1768,7 +1919,7 @@ emit_step:
 emit_ret_s:
   %esi = trunc i64 %chosen to i32
   %esp = inttoptr i32 %esi to ptr
-  %unused_es = call ptr @vy_str_retain(ptr %esp)
+  call void @vy_heap_retain_kind(ptr %esp, i32 %elem_kind)
   br label %emit_wr
 emit_wr:
   call void @vy_list_write_slot(ptr %odata, i32 %ei, i32 %out_elem_size, i64 %chosen)

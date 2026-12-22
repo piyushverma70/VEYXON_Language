@@ -1,5 +1,13 @@
 //! VEYXON self-contained Windows MSI bootstrapper and optional IDE integration wizard.
 
+// GUI subsystem on Windows: double-clicking the setup shows no console
+// window flash. When launched from a terminal with CLI arguments we
+// re-attach to the parent console (see `attach_parent_console`) so
+// --help / silent / error output still appears there.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg_attr(not(feature = "gui"), allow(dead_code))] // Welcome-screen only
+mod detect;
 mod editors;
 #[cfg(feature = "gui")]
 mod gui;
@@ -154,16 +162,23 @@ pub(crate) fn default_install_dir(opts: &SetupOptions) -> PathBuf {
         return PathBuf::from(dir);
     }
     if opts.per_machine {
-        PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string()))
-            .join("VEYXON")
+        per_machine_install_dir()
     } else {
-        PathBuf::from(
-            env::var("LOCALAPPDATA")
-                .unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
-        )
-        .join("Programs")
-        .join("VEYXON")
+        per_user_install_dir()
     }
+}
+
+pub(crate) fn per_machine_install_dir() -> PathBuf {
+    PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string()))
+        .join("VEYXON")
+}
+
+pub(crate) fn per_user_install_dir() -> PathBuf {
+    PathBuf::from(
+        env::var("LOCALAPPDATA").unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
+    )
+    .join("Programs")
+    .join("VEYXON")
 }
 
 fn is_msi_success(code: i32) -> bool {
@@ -289,7 +304,14 @@ pub(crate) fn execute_install(
     if opts.action == SetupAction::Install {
         cleanup_legacy_rc1_manifest(&target_dir);
     }
-    progress(0.15, "Installing VEYXON CLI...");
+    progress(
+        0.15,
+        match opts.action {
+            SetupAction::Repair => "Repairing VEYXON CLI...",
+            SetupAction::Uninstall => "Removing VEYXON CLI...",
+            _ => "Installing VEYXON CLI...",
+        },
+    );
     let msi_args = build_msiexec_args(&msi_file, opts);
     let status = Command::new("msiexec.exe")
         .args(&msi_args)
@@ -303,7 +325,14 @@ pub(crate) fn execute_install(
             code
         ));
     }
-    progress(0.7, "VEYXON CLI installed.");
+    progress(
+        0.7,
+        match opts.action {
+            SetupAction::Repair => "VEYXON CLI repaired.",
+            SetupAction::Uninstall => "VEYXON CLI removed.",
+            _ => "VEYXON CLI installed.",
+        },
+    );
 
     let mut editor_outcomes = Vec::new();
     if opts.action == SetupAction::Install && !selected_editors.is_empty() {
@@ -440,7 +469,33 @@ fn run_setup() -> Result<i32, String> {
     Ok(0)
 }
 
+/// With `windows_subsystem = "windows"` there is no console by default.
+/// If the user passed CLI arguments (terminal / silent / script use),
+/// attach to the parent process console so println!/eprintln! and the
+/// interactive prompts work exactly as before. No arguments = pure GUI
+/// launch = no console window, no flash. Failure (no parent console,
+/// e.g. silent run from a service) is harmless and ignored.
+#[cfg(windows)]
+fn attach_parent_console_if_cli() {
+    if env::args_os().len() <= 1 {
+        return;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = 0xFFFF_FFFF;
+    extern "system" {
+        fn AttachConsole(dw_process_id: u32) -> i32;
+    }
+    // SAFETY: plain Win32 call; must run before any stdio use so the
+    // standard handles resolve to the attached console.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
+#[cfg(not(windows))]
+fn attach_parent_console_if_cli() {}
+
 fn main() -> ExitCode {
+    attach_parent_console_if_cli();
     match run_setup() {
         Ok(0) => ExitCode::SUCCESS,
         Ok(code) => ExitCode::from((code & 0xff) as u8),

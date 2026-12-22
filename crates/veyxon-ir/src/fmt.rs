@@ -62,6 +62,12 @@ fn format_function(out: &mut String, func: &IrFunction) {
                     operand,
                     ty,
                 } => format!("{} = {} {}: {}", dest, op, operand, ty),
+                IrInstKind::Convert {
+                    dest,
+                    src,
+                    from,
+                    to,
+                } => format!("{} = convert {}: {} -> {}", dest, src, from, to),
                 IrInstKind::Binary {
                     dest,
                     op,

@@ -28,7 +28,7 @@ pub fn std_param_accepts(expected: StdType, actual: IrType, arg0: Option<IrType>
         StdType::String => actual == IrType::String,
         StdType::Bool => actual == IrType::Bool,
         StdType::Unit => actual == IrType::Unit,
-        StdType::Number => matches!(actual, IrType::I32 | IrType::F64),
+        StdType::Number => actual.is_numeric(),
         StdType::AnyList => matches!(actual, IrType::List(_)),
         StdType::AnyMap => matches!(actual, IrType::Map(_, _)),
         StdType::ListElem => match arg0 {
@@ -72,7 +72,9 @@ pub fn std_return_expectation(
     let exact = |ty: IrType| Ok(StdReturnExpectation::Exact(ty));
     match sig.ret {
         None => match arg_types.first().copied() {
-            Some(ty @ (IrType::I32 | IrType::F64)) => exact(ty),
+            Some(ty) if ty.is_numeric() => {
+                exact(arg_types.get(1).and_then(|b| ty.promoted(*b)).unwrap_or(ty))
+            }
             Some(other) => Err(format!(
                 "matching numeric result type is not available for '{}'",
                 other
@@ -367,16 +369,19 @@ fn validate_function(
                             "Match Const type with the constant payload.",
                         ));
                     }
-                    if let crate::ir::IrConst::F64(n) = value {
-                        if !n.is_finite() {
-                            diagnostics.push(Diagnostic::error(
-                                "IR105",
-                                file,
-                                inst.span,
-                                format!("Non-finite floating-point constant '{}' is invalid.", n),
-                                "Use a finite f64 literal.",
-                            ));
-                        }
+                    let non_finite = match value {
+                        crate::ir::IrConst::F64(n) => !n.is_finite(),
+                        crate::ir::IrConst::F32(n) => !n.is_finite(),
+                        _ => false,
+                    };
+                    if non_finite {
+                        diagnostics.push(Diagnostic::error(
+                            "IR105",
+                            file,
+                            inst.span,
+                            format!("Non-finite floating-point constant '{}' is invalid.", value),
+                            "Use a finite floating-point literal.",
+                        ));
                     }
                 }
                 IrInstKind::DeclVar {
@@ -499,9 +504,7 @@ fn validate_function(
                         lookup_val(file, &value_types, *operand, inst.span, diagnostics)
                     {
                         let valid = match op {
-                            IrUnaryOp::Neg => {
-                                matches!(op_ty, IrType::I32 | IrType::F64) && *ty == op_ty
-                            }
+                            IrUnaryOp::Neg => op_ty.is_numeric() && *ty == op_ty,
                             IrUnaryOp::Not => op_ty == IrType::Bool && *ty == IrType::Bool,
                         };
                         if !valid {
@@ -518,6 +521,24 @@ fn validate_function(
                         }
                     }
                 }
+                IrInstKind::Convert { src, from, to, .. } => {
+                    if let Some(src_ty) =
+                        lookup_val(file, &value_types, *src, inst.span, diagnostics)
+                    {
+                        if src_ty != *from || !from.can_convert_to(*to) || from == to {
+                            diagnostics.push(Diagnostic::error(
+                                "IR105",
+                                file,
+                                inst.span,
+                                format!(
+                                    "Invalid numeric conversion '{}' -> '{}' from value of type '{}'.",
+                                    from, to, src_ty
+                                ),
+                                "Convert only between numeric types with an implicit conversion.",
+                            ));
+                        }
+                    }
+                }
                 IrInstKind::Binary {
                     op,
                     left,
@@ -530,23 +551,21 @@ fn validate_function(
                     if let (Some(lt), Some(rt)) = (l, r) {
                         let ok = match op {
                             IrBinOp::Add => {
-                                lt == rt
-                                    && matches!(lt, IrType::I32 | IrType::F64 | IrType::String)
-                                    && *ty == lt
+                                lt == rt && (lt.is_numeric() || lt == IrType::String) && *ty == lt
                             }
                             IrBinOp::Sub | IrBinOp::Mul | IrBinOp::Div | IrBinOp::Mod => {
-                                lt == rt && matches!(lt, IrType::I32 | IrType::F64) && *ty == lt
+                                lt == rt && lt.is_numeric() && *ty == lt
                             }
                             IrBinOp::Lt | IrBinOp::LtEq | IrBinOp::Gt | IrBinOp::GtEq => {
-                                lt == rt
-                                    && matches!(lt, IrType::I32 | IrType::F64)
-                                    && *ty == IrType::Bool
+                                lt == rt && lt.is_numeric() && *ty == IrType::Bool
                             }
                             IrBinOp::Eq | IrBinOp::NotEq => {
                                 lt == rt
                                     && matches!(
                                         lt,
                                         IrType::I32
+                                            | IrType::I64
+                                            | IrType::F32
                                             | IrType::F64
                                             | IrType::String
                                             | IrType::Bool

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use veyxon_diag::{Diagnostic, Span};
 use veyxon_ir::IrConst;
-use veyxon_runtime::Value;
+use veyxon_runtime::{numeric_arith, numeric_cmp, ArithError, Value};
 use veyxon_std::NetworkPolicy;
 
 use crate::bytecode::{BcInterpPart, BytecodeModule, Op};
@@ -12,14 +12,21 @@ use crate::validate::validate_bytecode;
 #[derive(Debug, Clone, Copy)]
 pub struct VmConfig {
     pub max_call_depth: usize,
+    /// Hard cap on executed bytecode instructions (VM201 when exceeded).
+    /// Configurable per run (`veyxon vm --max-steps N`); the default is
+    /// high enough for ordinary recursive programs such as fib(25)
+    /// (~5M instructions) while still bounding infinite loops.
     pub max_instructions: u64,
 }
+
+/// Default VM instruction limit.
+pub const DEFAULT_MAX_INSTRUCTIONS: u64 = 100_000_000;
 
 impl Default for VmConfig {
     fn default() -> Self {
         Self {
             max_call_depth: 256,
-            max_instructions: 1_000_000,
+            max_instructions: DEFAULT_MAX_INSTRUCTIONS,
         }
     }
 }
@@ -146,6 +153,16 @@ impl Vm {
                                 "The value exceeds the signed 32-bit integer range.",
                             )]
                         })?,
+                        Value::Int64(n) => n.checked_neg().map(Value::Int64).ok_or_else(|| {
+                            vec![Diagnostic::error(
+                                "R005",
+                                file,
+                                span,
+                                format!("Integer overflow while negating '{}'.", n),
+                                "The value exceeds the signed 64-bit integer range (i64).",
+                            )]
+                        })?,
+                        Value::Float32(n) => Value::Float32(-n),
                         Value::Float(n) => Value::Float(-n),
                         other => {
                             return Err(vec![Diagnostic::error(
@@ -158,6 +175,20 @@ impl Vm {
                         }
                     };
                     frames[frame_idx].regs[dst.0 as usize] = val;
+                    frames[frame_idx].pc += 1;
+                }
+                Op::Convert { dst, src, to } => {
+                    let val = &frames[frame_idx].regs[src.0 as usize];
+                    let converted = val.convert_numeric(&to.to_string()).ok_or_else(|| {
+                        vec![Diagnostic::error(
+                            "R003",
+                            file,
+                            span,
+                            format!("Cannot convert '{}' to '{}'.", val.type_name(), to),
+                            "Implicit conversion only applies between numeric types.",
+                        )]
+                    })?;
+                    frames[frame_idx].regs[dst.0 as usize] = converted;
                     frames[frame_idx].pc += 1;
                 }
                 Op::Not { dst, src } => {
@@ -176,150 +207,75 @@ impl Vm {
                     frames[frame_idx].regs[dst.0 as usize] = val;
                     frames[frame_idx].pc += 1;
                 }
-                Op::Add { dst, a, b } => {
-                    let l = &frames[frame_idx].regs[a.0 as usize];
-                    let r = &frames[frame_idx].regs[b.0 as usize];
-                    let res = match (l, r) {
-                        (Value::Int(x), Value::Int(y)) => {
-                            x.checked_add(*y).map(Value::Int).ok_or_else(|| {
-                                vec![Diagnostic::error(
+                Op::Add { dst, a, b }
+                | Op::Sub { dst, a, b }
+                | Op::Mul { dst, a, b }
+                | Op::Div { dst, a, b }
+                | Op::Mod { dst, a, b } => {
+                    let op_char = match &inst.op {
+                        Op::Add { .. } => '+',
+                        Op::Sub { .. } => '-',
+                        Op::Mul { .. } => '*',
+                        Op::Div { .. } => '/',
+                        _ => '%',
+                    };
+                    let l = frames[frame_idx].regs[a.0 as usize].clone();
+                    let r = frames[frame_idx].regs[b.0 as usize].clone();
+                    let res = if let (Value::String(x), Value::String(y)) = (&l, &r) {
+                        if op_char != '+' {
+                            return Err(vec![type_err(file, span, &op_char.to_string(), &l, &r)]);
+                        }
+                        let mut out = String::with_capacity(x.len() + y.len());
+                        out.push_str(x);
+                        out.push_str(y);
+                        Value::String(out)
+                    } else {
+                        match numeric_arith(op_char, &l, &r) {
+                            Some(Ok(v)) => v,
+                            Some(Err(ArithError::Overflow)) => {
+                                return Err(vec![Diagnostic::error(
                                     "R005",
                                     file,
                                     span,
-                                    format!("Integer overflow in '{} + {}'.", x, y),
-                                    "Result exceeds the signed 32-bit integer range (i32).",
-                                )]
-                            })?
-                        }
-                        (Value::Float(x), Value::Float(y)) => Value::Float(x + y),
-                        (Value::String(x), Value::String(y)) => {
-                            Value::String(format!("{}{}", x, y))
-                        }
-                        _ => return Err(vec![type_err(file, span, "+", l, r)]),
-                    };
-                    frames[frame_idx].regs[dst.0 as usize] = res;
-                    frames[frame_idx].pc += 1;
-                }
-                Op::Sub { dst, a, b } => {
-                    let l = &frames[frame_idx].regs[a.0 as usize];
-                    let r = &frames[frame_idx].regs[b.0 as usize];
-                    let res = match (l, r) {
-                        (Value::Int(x), Value::Int(y)) => {
-                            x.checked_sub(*y).map(Value::Int).ok_or_else(|| {
-                                vec![Diagnostic::error(
-                                    "R005",
-                                    file,
-                                    span,
-                                    format!("Integer overflow in '{} - {}'.", x, y),
-                                    "Result exceeds the signed 32-bit integer range (i32).",
-                                )]
-                            })?
-                        }
-                        (Value::Float(x), Value::Float(y)) => Value::Float(x - y),
-                        _ => return Err(vec![type_err(file, span, "-", l, r)]),
-                    };
-                    frames[frame_idx].regs[dst.0 as usize] = res;
-                    frames[frame_idx].pc += 1;
-                }
-                Op::Mul { dst, a, b } => {
-                    let l = &frames[frame_idx].regs[a.0 as usize];
-                    let r = &frames[frame_idx].regs[b.0 as usize];
-                    let res = match (l, r) {
-                        (Value::Int(x), Value::Int(y)) => {
-                            x.checked_mul(*y).map(Value::Int).ok_or_else(|| {
-                                vec![Diagnostic::error(
-                                    "R005",
-                                    file,
-                                    span,
-                                    format!("Integer overflow in '{} * {}'.", x, y),
-                                    "Result exceeds the signed 32-bit integer range (i32).",
-                                )]
-                            })?
-                        }
-                        (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
-                        _ => return Err(vec![type_err(file, span, "*", l, r)]),
-                    };
-                    frames[frame_idx].regs[dst.0 as usize] = res;
-                    frames[frame_idx].pc += 1;
-                }
-                Op::Div { dst, a, b } => {
-                    let l = &frames[frame_idx].regs[a.0 as usize];
-                    let r = &frames[frame_idx].regs[b.0 as usize];
-                    let res = match (l, r) {
-                        (Value::Int(x), Value::Int(y)) => {
-                            if *y == 0 {
+                                    format!(
+                                        "Integer overflow in '{} {} {}'.",
+                                        l.display_text(),
+                                        op_char,
+                                        r.display_text()
+                                    ),
+                                    format!("Result exceeds the {} integer range.", l.type_name()),
+                                )]);
+                            }
+                            Some(Err(ArithError::DivZero)) => {
+                                let noun = if op_char == '%' {
+                                    "Remainder"
+                                } else {
+                                    "Division"
+                                };
                                 return Err(vec![Diagnostic::error(
                                     "R006",
                                     file,
                                     span,
-                                    format!("Division by zero in '{} / 0'.", x),
+                                    format!(
+                                        "{} by zero in '{} {} {}'.",
+                                        noun,
+                                        l.display_text(),
+                                        op_char,
+                                        r.display_text()
+                                    ),
                                     "Ensure the divisor is not zero before dividing.",
                                 )]);
                             }
-                            x.checked_div(*y).map(Value::Int).ok_or_else(|| {
-                                vec![Diagnostic::error(
-                                    "R005",
+                            None => {
+                                return Err(vec![type_err(
                                     file,
                                     span,
-                                    format!("Integer overflow in '{} / {}'.", x, y),
-                                    "Result exceeds the signed 32-bit integer range (i32).",
-                                )]
-                            })?
-                        }
-                        (Value::Float(x), Value::Float(y)) => {
-                            if *y == 0.0 {
-                                return Err(vec![Diagnostic::error(
-                                    "R006",
-                                    file,
-                                    span,
-                                    format!("Division by zero in '{} / 0.0'.", x),
-                                    "Ensure the divisor is not zero before dividing.",
+                                    &op_char.to_string(),
+                                    &l,
+                                    &r,
                                 )]);
                             }
-                            Value::Float(x / y)
                         }
-                        _ => return Err(vec![type_err(file, span, "/", l, r)]),
-                    };
-                    frames[frame_idx].regs[dst.0 as usize] = res;
-                    frames[frame_idx].pc += 1;
-                }
-                Op::Mod { dst, a, b } => {
-                    let l = &frames[frame_idx].regs[a.0 as usize];
-                    let r = &frames[frame_idx].regs[b.0 as usize];
-                    let res = match (l, r) {
-                        (Value::Int(x), Value::Int(y)) => {
-                            if *y == 0 {
-                                return Err(vec![Diagnostic::error(
-                                    "R006",
-                                    file,
-                                    span,
-                                    format!("Remainder by zero in '{} % 0'.", x),
-                                    "Ensure the divisor is not zero before using '%'.",
-                                )]);
-                            }
-                            x.checked_rem(*y).map(Value::Int).ok_or_else(|| {
-                                vec![Diagnostic::error(
-                                    "R005",
-                                    file,
-                                    span,
-                                    format!("Integer overflow in '{} % {}'.", x, y),
-                                    "Result exceeds the signed 32-bit integer range (i32).",
-                                )]
-                            })?
-                        }
-                        (Value::Float(x), Value::Float(y)) => {
-                            if *y == 0.0 {
-                                return Err(vec![Diagnostic::error(
-                                    "R006",
-                                    file,
-                                    span,
-                                    format!("Remainder by zero in '{} % 0.0'.", x),
-                                    "Ensure the divisor is not zero before using '%'.",
-                                )]);
-                            }
-                            Value::Float(x % y)
-                        }
-                        _ => return Err(vec![type_err(file, span, "%", l, r)]),
                     };
                     frames[frame_idx].regs[dst.0 as usize] = res;
                     frames[frame_idx].pc += 1;
@@ -650,6 +606,8 @@ fn acquire_frame(
 fn const_to_value(c: &IrConst) -> Value {
     match c {
         IrConst::I32(n) => Value::Int(*n),
+        IrConst::I64(n) => Value::Int64(*n),
+        IrConst::F32(n) => Value::Float32(*n),
         IrConst::F64(n) => Value::Float(*n),
         IrConst::String(s) => Value::String(s.clone()),
         IrConst::Bool(b) => Value::Bool(*b),
@@ -664,6 +622,18 @@ fn eval_cmp(
     file: &str,
     span: Span,
 ) -> Result<bool, Vec<Diagnostic>> {
+    let op_str = match op {
+        Op::Eq { .. } => "==",
+        Op::NotEq { .. } => "!=",
+        Op::Lt { .. } => "<",
+        Op::LtEq { .. } => "<=",
+        Op::Gt { .. } => ">",
+        Op::GtEq { .. } => ">=",
+        _ => "",
+    };
+    if let Some(res) = numeric_cmp(op_str, l, r) {
+        return Ok(res);
+    }
     let res = match (l, r, op) {
         (Value::Int(a), Value::Int(b), Op::Eq { .. }) => a == b,
         (Value::Int(a), Value::Int(b), Op::NotEq { .. }) => a != b,

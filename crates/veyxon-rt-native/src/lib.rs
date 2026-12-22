@@ -10,15 +10,16 @@ pub mod stdlib;
 pub mod strings;
 pub mod tensors;
 
+pub use lists::ListHandle;
 use lists::VeyxonListBox;
 use maps::VeyxonMapBox;
 pub use mem::{
-    fatal_runtime_error, format_f64, format_runtime_error, veyxon_rt_live_allocs, ArcBox,
-    StrHandle, VeyxonStrObj, IMMORTAL_RC,
+    fatal_runtime_error, format_f32, format_f64, format_runtime_error, veyxon_rt_live_allocs,
+    ArcBox, StrHandle, VeyxonStrObj, IMMORTAL_RC,
 };
 use mem::{
-    ffi_guard, flush_stdout_safe, init_stdout_buf, str_from_raw, str_ref, write_f64_line_safe,
-    write_i32_line_safe, write_line_safe,
+    ffi_guard, flush_stdout_safe, init_stdout_buf, str_from_raw, str_ref, write_f32_line_safe,
+    write_f64_line_safe, write_i32_line_safe, write_i64_line_safe, write_line_safe,
 };
 
 #[no_mangle]
@@ -39,6 +40,16 @@ pub extern "C" fn veyxon_rt_shutdown() {
 #[no_mangle]
 pub extern "C" fn veyxon_rt_show_i32(val: i32) {
     ffi_guard(|| write_i32_line_safe(val));
+}
+
+#[no_mangle]
+pub extern "C" fn veyxon_rt_show_i64(val: i64) {
+    ffi_guard(|| write_i64_line_safe(val));
+}
+
+#[no_mangle]
+pub extern "C" fn veyxon_rt_show_f32(val: f32) {
+    ffi_guard(|| write_f32_line_safe(val));
 }
 
 #[no_mangle]
@@ -149,7 +160,7 @@ pub unsafe extern "C" fn veyxon_rt_trap_overflow(
         line,
         col,
         &msg,
-        "Result exceeds the signed 32-bit integer range (i32).",
+        "Result exceeds the integer range for its type (i32/i64).",
     )
 }
 

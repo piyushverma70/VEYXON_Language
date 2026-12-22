@@ -2,7 +2,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use veyxon_diag::{Diagnostic, Span};
-use veyxon_runtime::{Environment, FunctionValue, Value};
+use veyxon_runtime::{
+    numeric_arith, numeric_cmp, promoted_numeric_type_name, ArithError, Environment, FunctionValue,
+    Value,
+};
 use veyxon_std::{call_std_with_policy, is_std_module, lookup_signature, NetworkPolicy};
 use veyxon_syntax::{BinOp, Expr, ForTarget, Program, Stmt, StringPart, UnaryOp};
 
@@ -27,7 +30,9 @@ pub struct Interpreter {
 }
 
 const MAX_CALL_DEPTH: usize = 256;
-const DEFAULT_MAX_STEPS: u64 = 1_000_000;
+/// Default interpreter step limit (configurable via `with_max_steps` /
+/// CLI `--max-steps`); high enough for fib(25), still bounds infinite loops.
+const DEFAULT_MAX_STEPS: u64 = 100_000_000;
 
 fn tensor_dtype_from_annotation(
     ann: &veyxon_syntax::TypeAnnotation,
@@ -356,12 +361,21 @@ impl Interpreter {
                     } => {
                         let s_val = self.eval_expr(start)?;
                         let e_val = self.eval_expr(end)?;
-                        let (Value::Int(mut cur), Value::Int(end_n)) = (s_val, e_val) else {
+                        // Bounds promote to i64 when either side is i64;
+                        // the loop variable keeps that type.
+                        let wide =
+                            matches!(s_val, Value::Int64(_)) || matches!(e_val, Value::Int64(_));
+                        let to_i64 = |v: &Value| match v {
+                            Value::Int(n) => Some(i64::from(*n)),
+                            Value::Int64(n) => Some(*n),
+                            _ => None,
+                        };
+                        let (Some(mut cur), Some(end_n)) = (to_i64(&s_val), to_i64(&e_val)) else {
                             return Err(Diagnostic::error(
                                 "R003",
                                 &self.file,
                                 *span,
-                                "Range bounds must be i32 integers.",
+                                "Range bounds must be i32 or i64 integers.",
                                 "Use integer expressions like 'for i in 1..5'.",
                             ));
                         };
@@ -376,13 +390,15 @@ impl Interpreter {
                             }
                             self.tick_step(*span)?;
                             self.env.push_scope();
-                            if let Err(e) = self.env.define_var(
-                                var_name.clone(),
-                                Value::Int(cur),
-                                false,
-                                None,
-                                *span,
-                            ) {
+                            let iter_val = if wide {
+                                Value::Int64(cur)
+                            } else {
+                                Value::Int(cur as i32)
+                            };
+                            if let Err(e) =
+                                self.env
+                                    .define_var(var_name.clone(), iter_val, false, None, *span)
+                            {
                                 self.env.pop_scope();
                                 return Err(e);
                             }
@@ -406,11 +422,16 @@ impl Interpreter {
             Stmt::Break { .. } => Ok(ControlFlow::Break),
             Stmt::Continue { .. } => Ok(ControlFlow::Continue),
             Stmt::Function {
-                name, params, body, ..
+                name,
+                params,
+                return_ty,
+                body,
+                ..
             } => {
                 self.env.define_function(FunctionValue {
                     name: name.clone(),
                     params: params.clone(),
+                    return_ty: return_ty.clone(),
                     body: body.clone(),
                 });
                 Ok(ControlFlow::None)
@@ -480,20 +501,24 @@ impl Interpreter {
 
     fn eval_expr(&mut self, expr: &Expr) -> Result<Value, Diagnostic> {
         match expr {
-            Expr::Int { value, span } => value.parse::<i32>().map(Value::Int).map_err(|_| {
-                Diagnostic::error(
+            Expr::Int { value, span } => match value.parse::<i64>() {
+                Ok(n) => Ok(match i32::try_from(n) {
+                    Ok(v) => Value::Int(v),
+                    Err(_) => Value::Int64(n),
+                }),
+                Err(_) => Err(Diagnostic::error(
                     "R005",
                     &self.file,
                     *span,
                     format!(
-                        "Integer literal '{}' is out of range for i32 ({}..={}).",
+                        "Integer literal '{}' is out of range for i64 ({}..={}).",
                         value,
-                        i32::MIN,
-                        i32::MAX
+                        i64::MIN,
+                        i64::MAX
                     ),
-                    "Use an integer within the signed 32-bit range.",
-                )
-            }),
+                    "Use an integer within the signed 64-bit range.",
+                )),
+            },
             Expr::Float { value, span } => value.parse::<f64>().map(Value::Float).map_err(|_| {
                 Diagnostic::error(
                     "R003",
@@ -509,7 +534,7 @@ impl Interpreter {
                 for e in elements {
                     items.push(self.eval_expr(e)?);
                 }
-                Ok(Value::list(items))
+                Ok(Value::list(normalize_list_items(items)))
             }
             Expr::Index {
                 target,
@@ -596,6 +621,16 @@ impl Interpreter {
                                 "The value exceeds the signed 32-bit integer range.",
                             )
                         }),
+                        Value::Int64(n) => n.checked_neg().map(Value::Int64).ok_or_else(|| {
+                            Diagnostic::error(
+                                "R005",
+                                &self.file,
+                                *span,
+                                format!("Integer overflow while negating '{}'.", n),
+                                "The value exceeds the signed 64-bit integer range (i64).",
+                            )
+                        }),
+                        Value::Float32(n) => Ok(Value::Float32(-n)),
                         Value::Float(n) => Ok(Value::Float(-n)),
                         other => Err(Diagnostic::error(
                             "R003",
@@ -730,146 +765,78 @@ impl Interpreter {
         right: Value,
         span: Span,
     ) -> Result<Value, Diagnostic> {
+        // Arithmetic with numeric promotion + checked integer overflow.
+        if matches!(
+            op,
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod
+        ) {
+            if let (Value::String(a), BinOp::Add, Value::String(b)) = (&left, op, &right) {
+                let mut out = String::with_capacity(a.len() + b.len());
+                out.push_str(a);
+                out.push_str(b);
+                return Ok(Value::String(out));
+            }
+            let op_char = op_symbol(op).chars().next().unwrap();
+            return match numeric_arith(op_char, &left, &right) {
+                Some(Ok(v)) => Ok(v),
+                Some(Err(ArithError::Overflow)) => Err(Diagnostic::error(
+                    "R005",
+                    &self.file,
+                    span,
+                    format!(
+                        "Integer overflow in '{} {} {}'.",
+                        left.display_text(),
+                        op_char,
+                        right.display_text()
+                    ),
+                    format!("Result exceeds the {} integer range.", left.type_name()),
+                )),
+                Some(Err(ArithError::DivZero)) => Err(Diagnostic::error(
+                    "R006",
+                    &self.file,
+                    span,
+                    format!(
+                        "{} by zero in '{} {} {}'.",
+                        if op_char == '%' {
+                            "Remainder"
+                        } else {
+                            "Division"
+                        },
+                        left.display_text(),
+                        op_char,
+                        right.display_text()
+                    ),
+                    "Ensure the divisor is not zero before dividing.",
+                )),
+                None => Err(Diagnostic::error(
+                    "R003",
+                    &self.file,
+                    span,
+                    format!(
+                        "Cannot apply '{}' to '{}' and '{}'.",
+                        op_symbol(op),
+                        left.type_name(),
+                        right.type_name()
+                    ),
+                    "Use numeric operands (mixed numerics promote), or two 'String' values for '+'.",
+                )),
+            };
+        }
+
+        // Comparisons with numeric promotion.
+        if let Some(res) = numeric_cmp(op_symbol(op), &left, &right) {
+            return Ok(Value::Bool(res));
+        }
+
         match (left, op, right) {
-            // i32 arithmetic (checked)
-            (Value::Int(a), BinOp::Add, Value::Int(b)) => {
-                a.checked_add(b).map(Value::Int).ok_or_else(|| {
-                    Diagnostic::error(
-                        "R005",
-                        &self.file,
-                        span,
-                        format!("Integer overflow in '{} + {}'.", a, b),
-                        "Result exceeds the signed 32-bit integer range (i32).",
-                    )
-                })
-            }
-            (Value::Int(a), BinOp::Sub, Value::Int(b)) => {
-                a.checked_sub(b).map(Value::Int).ok_or_else(|| {
-                    Diagnostic::error(
-                        "R005",
-                        &self.file,
-                        span,
-                        format!("Integer overflow in '{} - {}'.", a, b),
-                        "Result exceeds the signed 32-bit integer range (i32).",
-                    )
-                })
-            }
-            (Value::Int(a), BinOp::Mul, Value::Int(b)) => {
-                a.checked_mul(b).map(Value::Int).ok_or_else(|| {
-                    Diagnostic::error(
-                        "R005",
-                        &self.file,
-                        span,
-                        format!("Integer overflow in '{} * {}'.", a, b),
-                        "Result exceeds the signed 32-bit integer range (i32).",
-                    )
-                })
-            }
-            (Value::Int(a), BinOp::Div, Value::Int(b)) => {
-                if b == 0 {
-                    return Err(Diagnostic::error(
-                        "R006",
-                        &self.file,
-                        span,
-                        format!("Division by zero in '{} / 0'.", a),
-                        "Ensure the divisor is not zero before dividing.",
-                    ));
-                }
-                a.checked_div(b).map(Value::Int).ok_or_else(|| {
-                    Diagnostic::error(
-                        "R005",
-                        &self.file,
-                        span,
-                        format!("Integer overflow in '{} / {}'.", a, b),
-                        "Result exceeds the signed 32-bit integer range (i32).",
-                    )
-                })
-            }
-            (Value::Int(a), BinOp::Mod, Value::Int(b)) => {
-                if b == 0 {
-                    return Err(Diagnostic::error(
-                        "R006",
-                        &self.file,
-                        span,
-                        format!("Remainder by zero in '{} % 0'.", a),
-                        "Ensure the divisor is not zero before using '%'.",
-                    ));
-                }
-                a.checked_rem(b).map(Value::Int).ok_or_else(|| {
-                    Diagnostic::error(
-                        "R005",
-                        &self.file,
-                        span,
-                        format!("Integer overflow in '{} % {}'.", a, b),
-                        "Result exceeds the signed 32-bit integer range (i32).",
-                    )
-                })
-            }
-
-            // f64 arithmetic
-            (Value::Float(a), BinOp::Add, Value::Float(b)) => Ok(Value::Float(a + b)),
-            (Value::Float(a), BinOp::Sub, Value::Float(b)) => Ok(Value::Float(a - b)),
-            (Value::Float(a), BinOp::Mul, Value::Float(b)) => Ok(Value::Float(a * b)),
-            (Value::Float(a), BinOp::Div, Value::Float(b)) => {
-                if b == 0.0 {
-                    return Err(Diagnostic::error(
-                        "R006",
-                        &self.file,
-                        span,
-                        format!("Division by zero in '{} / 0.0'.", a),
-                        "Ensure the divisor is not zero before dividing.",
-                    ));
-                }
-                Ok(Value::Float(a / b))
-            }
-            (Value::Float(a), BinOp::Mod, Value::Float(b)) => {
-                if b == 0.0 {
-                    return Err(Diagnostic::error(
-                        "R006",
-                        &self.file,
-                        span,
-                        format!("Remainder by zero in '{} % 0.0'.", a),
-                        "Ensure the divisor is not zero before using '%'.",
-                    ));
-                }
-                Ok(Value::Float(a % b))
-            }
-
-            // String concatenation
-            (Value::String(a), BinOp::Add, Value::String(b)) => {
-                Ok(Value::String(format!("{}{}", a, b)))
-            }
-
-            // i32 comparisons
-            (Value::Int(a), BinOp::Eq, Value::Int(b)) => Ok(Value::Bool(a == b)),
-            (Value::Int(a), BinOp::NotEq, Value::Int(b)) => Ok(Value::Bool(a != b)),
-            (Value::Int(a), BinOp::Lt, Value::Int(b)) => Ok(Value::Bool(a < b)),
-            (Value::Int(a), BinOp::LtEq, Value::Int(b)) => Ok(Value::Bool(a <= b)),
-            (Value::Int(a), BinOp::Gt, Value::Int(b)) => Ok(Value::Bool(a > b)),
-            (Value::Int(a), BinOp::GtEq, Value::Int(b)) => Ok(Value::Bool(a >= b)),
-
-            // f64 comparisons
-            (Value::Float(a), BinOp::Eq, Value::Float(b)) => Ok(Value::Bool(a == b)),
-            (Value::Float(a), BinOp::NotEq, Value::Float(b)) => Ok(Value::Bool(a != b)),
-            (Value::Float(a), BinOp::Lt, Value::Float(b)) => Ok(Value::Bool(a < b)),
-            (Value::Float(a), BinOp::LtEq, Value::Float(b)) => Ok(Value::Bool(a <= b)),
-            (Value::Float(a), BinOp::Gt, Value::Float(b)) => Ok(Value::Bool(a > b)),
-            (Value::Float(a), BinOp::GtEq, Value::Float(b)) => Ok(Value::Bool(a >= b)),
-
-            // String equality
             (Value::String(a), BinOp::Eq, Value::String(b)) => Ok(Value::Bool(a == b)),
             (Value::String(a), BinOp::NotEq, Value::String(b)) => Ok(Value::Bool(a != b)),
-
-            // Bool equality
             (Value::Bool(a), BinOp::Eq, Value::Bool(b)) => Ok(Value::Bool(a == b)),
             (Value::Bool(a), BinOp::NotEq, Value::Bool(b)) => Ok(Value::Bool(a != b)),
-
-            // List & Map equality
             (Value::List(a), BinOp::Eq, Value::List(b)) => Ok(Value::Bool(a == b)),
             (Value::List(a), BinOp::NotEq, Value::List(b)) => Ok(Value::Bool(a != b)),
             (Value::Map(a), BinOp::Eq, Value::Map(b)) => Ok(Value::Bool(a == b)),
             (Value::Map(a), BinOp::NotEq, Value::Map(b)) => Ok(Value::Bool(a != b)),
-
             (l, op, r) => Err(Diagnostic::error(
                 "R003",
                 &self.file,
@@ -1067,6 +1034,28 @@ impl Interpreter {
 
         self.env.pop_scope();
         self.call_depth -= 1;
+        if let Some(ann) = &func.return_ty {
+            let expected = ann.display_name();
+            return match return_value.coerce_to_type_name(&expected) {
+                Some(v) => Ok(v),
+                None => Err(Diagnostic::error(
+                    "R003",
+                    &self.file,
+                    span,
+                    format!(
+                        "Return type mismatch in '{}': annotated '-> {}', got '{}' ({}).",
+                        callee,
+                        expected,
+                        return_value.type_name(),
+                        return_value.display_text()
+                    ),
+                    format!(
+                        "Return a value of type '{}', or change the annotation.",
+                        expected
+                    ),
+                )),
+            };
+        }
         Ok(return_value)
     }
 
@@ -1124,6 +1113,49 @@ impl Interpreter {
             },
             _ => unreachable!(),
         }
+    }
+}
+
+/// Promote numeric list elements to a common type (recursing into nested
+/// lists) so `[1, 2.5]` is `List<f64>` and `[[1], [2.5]]` is
+/// `List<List<f64>>`, matching the typed IR/VM/native behavior.
+fn normalize_list_items(items: Vec<Value>) -> Vec<Value> {
+    fn unify_type_name(a: &str, b: &str) -> Option<String> {
+        if a == b {
+            return Some(a.to_string());
+        }
+        if a == "List" && b.starts_with("List<") {
+            return Some(b.to_string());
+        }
+        if b == "List" && a.starts_with("List<") {
+            return Some(a.to_string());
+        }
+        if let (Some(x), Some(y)) = (
+            a.strip_prefix("List<").and_then(|s| s.strip_suffix('>')),
+            b.strip_prefix("List<").and_then(|s| s.strip_suffix('>')),
+        ) {
+            return unify_type_name(x, y).map(|u| format!("List<{}>", u));
+        }
+        promoted_numeric_type_name(a, b).map(str::to_string)
+    }
+
+    let mut unified: Option<String> = None;
+    for item in &items {
+        let ty = item.type_name();
+        unified = Some(match unified {
+            None => ty,
+            Some(u) => match unify_type_name(&u, &ty) {
+                Some(n) => n,
+                None => return items,
+            },
+        });
+    }
+    match unified {
+        Some(target) if target != "List" => items
+            .into_iter()
+            .map(|item| item.coerce_to_type_name(&target).unwrap_or(item))
+            .collect(),
+        _ => items,
     }
 }
 

@@ -195,6 +195,7 @@ pub fn analyze_document(
             Stmt::Function {
                 name,
                 params,
+                return_ty: _,
                 body,
                 span,
             } => {

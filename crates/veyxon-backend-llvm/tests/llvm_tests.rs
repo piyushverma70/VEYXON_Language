@@ -597,3 +597,100 @@ show list.length(vs)
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn native_v110_ranges_nested_lists_return_annotation() {
+    assert_four_way_parity(
+        "v110_ranges_nested.vy",
+        r#"
+function add(a, b) -> i32
+    return a + b
+end
+var total = 0
+for i in 1..10
+    total = total + i
+end
+show total
+var total2 = 0
+for i in 1..=10
+    total2 = total2 + i
+end
+show total2
+show add(10, 20)
+grid = [[1, 2], [3, 4]]
+show grid
+show grid[1][0]
+use list
+var typed: List<List<i32>> = [[], [7]]
+list.push(typed, [8, 9])
+typed[0] = [5]
+show typed
+var sum = 0
+for row in grid
+    for cell in row
+        sum = sum + cell
+    end
+end
+show sum
+"#,
+    );
+}
+
+#[test]
+fn native_v110_i64_f32_promotion_and_maps() {
+    assert_four_way_parity(
+        "v110_numeric.vy",
+        r#"
+big: i64 = 5000000000
+show big + 1
+small: f32 = 0.1
+show small
+show small + 1
+price: f64 = 9.5
+show price * 2
+show [1, 2.5]
+xs: List<i64> = [5000000000, 2]
+show xs
+ys: List<f32> = [1.5, 2]
+show ys
+use math
+show math.min(3, 2.5)
+show math.max(big, 7)
+show math.abs(0 - big)
+use map
+var m: Map<i64, List<i32>> = map.new()
+map.set(m, 5000000000, [1, 2])
+map.set(m, 7, [3])
+show map.get(m, 7)
+show map.keys(m)
+show map.values(m)
+show m
+show "big={big} small={small}"
+"#,
+    );
+}
+
+#[test]
+fn native_v110_overflow_traps_and_string_concat() {
+    assert_four_way_parity(
+        "v110_overflow_i32.vy",
+        "var x: i32 = 2147483647\nx = x + 1\nshow x\n",
+    );
+    assert_four_way_parity(
+        "v110_overflow_i64.vy",
+        "var x: i64 = 9223372036854775807\nx = x + 1\nshow x\n",
+    );
+    assert_four_way_parity(
+        "v110_concat.vy",
+        r#"
+var s = ""
+for i in 0..200
+    s = s + "ab"
+end
+use string
+show string.length(s)
+var t = "x" + "y" + "z" + "w"
+show t
+"#,
+    );
+}

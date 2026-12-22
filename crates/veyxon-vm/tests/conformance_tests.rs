@@ -95,3 +95,283 @@ fn missing_end_is_a_parse_error() {
         .expect_err("missing end must not parse");
     assert!(!errs.is_empty());
 }
+
+// ---- v1.1.0 language features ----
+
+#[test]
+fn v110_ranges_exclusive_and_inclusive() {
+    let src = "\
+var total = 0
+for i in 1..10
+    total = total + i
+end
+show total
+var total2 = 0
+for i in 1..=10
+    total2 = total2 + i
+end
+show total2
+for i in 5..5
+    show i
+end
+for i in 5..1
+    show i
+end
+show \"done\"
+";
+    assert_eq!(run_both(src), vec!["45", "55", "done"]);
+}
+
+#[test]
+fn v110_range_i64_bounds() {
+    let src = "\
+var total: i64 = 0
+for i in 5000000000..5000000003
+    total = total + i
+end
+show total
+";
+    assert_eq!(run_both(src), vec!["15000000003"]);
+}
+
+#[test]
+fn v110_nested_lists() {
+    let src = "\
+grid = [[1, 2], [3, 4]]
+show grid
+show grid[1][0]
+var typed: List<List<i32>> = [[], [7]]
+show typed
+use list
+list.push(typed, [8, 9])
+show typed
+typed[0] = [5]
+show typed
+var sum = 0
+for row in grid
+    for cell in row
+        sum = sum + cell
+    end
+end
+show sum
+";
+    assert_eq!(
+        run_both(src),
+        vec![
+            "[[1, 2], [3, 4]]",
+            "3",
+            "[[], [7]]",
+            "[[], [7], [8, 9]]",
+            "[[5], [7], [8, 9]]",
+            "10",
+        ]
+    );
+}
+
+#[test]
+fn v110_nested_list_mixed_numeric_unifies() {
+    let src = "grid = [[1], [2.5]]\nshow grid\n";
+    assert_eq!(run_both(src), vec!["[[1.0], [2.5]]"]);
+}
+
+#[test]
+fn v110_return_type_annotation() {
+    let src = "\
+function add(a, b) -> i32
+    return a + b
+end
+function widen(x: i32) -> f64
+    return x
+end
+function make() -> List<i32>
+    return [1, 2]
+end
+show add(10, 20)
+show widen(3)
+show make()
+";
+    assert_eq!(run_both(src), vec!["30", "3.0", "[1, 2]"]);
+    run_both_err(
+        "function bad() -> i32\n    return \"nope\"\nend\nshow bad()\n",
+        "R003",
+        "S010",
+    );
+    run_both_err(
+        "function missing() -> i32\n    x = 1\nend\nshow missing()\n",
+        "R003",
+        "S010",
+    );
+}
+
+#[test]
+fn v110_i64_and_f32_types() {
+    let src = "\
+big: i64 = 5000000000
+show big + 1
+inferred = 6000000000
+show inferred * 2
+small: f32 = 1.5
+show small + small
+show 0.1
+tenth: f32 = 0.1
+show tenth
+xs: List<i64> = [5000000000, 2]
+show xs
+ys: List<f32> = [1.5, 2]
+show ys
+function twice(x: i64) -> i64
+    return x * 2
+end
+show twice(big)
+function half(x: f32) -> f32
+    return x / 2
+end
+show half(small)
+show -9223372036854775808
+";
+    assert_eq!(
+        run_both(src),
+        vec![
+            "5000000001",
+            "12000000000",
+            "3.0",
+            "0.1",
+            "0.1",
+            "[5000000000, 2]",
+            "[1.5, 2.0]",
+            "10000000000",
+            "0.75",
+            "-9223372036854775808",
+        ]
+    );
+}
+
+#[test]
+fn v110_numeric_promotion() {
+    let src = "\
+price: f64 = 9.5
+show price * 2
+show 2 * price
+show price + 1
+big: i64 = 5000000000
+show big + 1
+small: f32 = 1.5
+show small + 1
+show small * 2.0
+show 1 + 2.5
+show [1, 2.5]
+var total: f64 = 2
+show total
+show price > 9
+show 2 == 2.0
+show big == 5000000000
+use math
+show math.min(3, 2.5)
+show math.max(big, 7)
+show math.abs(0 - 5)
+";
+    assert_eq!(
+        run_both(src),
+        vec![
+            "19.0",
+            "19.0",
+            "10.5",
+            "5000000001",
+            "2.5",
+            "3.0",
+            "3.5",
+            "[1.0, 2.5]",
+            "2.0",
+            "true",
+            "true",
+            "true",
+            "2.5",
+            "5000000000",
+            "5",
+        ]
+    );
+}
+
+#[test]
+fn v110_overflow_is_a_clear_error() {
+    // i32 overflow via variables (literal 2147483647 is i32, +1 promotes
+    // only if the other side is wider; here both are i32).
+    run_both_err(
+        "var x: i32 = 2147483647\nx = x + 1\nshow x\n",
+        "R005",
+        "R005",
+    );
+    run_both_err(
+        "var x: i64 = 9223372036854775807\nx = x + 1\nshow x\n",
+        "R005",
+        "R005",
+    );
+    run_both_err("var x: i32 = 100000\nx = x * x\nshow x\n", "R005", "R005");
+    run_both_err(
+        "var x: i32 = 0 - 2147483647 - 1\nshow x / (0 - 1)\n",
+        "R005",
+        "R005",
+    );
+    run_both_err(
+        "var x: i64 = 0 - 9223372036854775807 - 1\nshow 0 - x\n",
+        "R005",
+        "R005",
+    );
+}
+
+#[test]
+fn v110_map_i64_keys_and_list_values() {
+    let src = "\
+use map
+var m: Map<i64, List<i32>> = map.new()
+map.set(m, 5000000000, [1, 2])
+map.set(m, 7, [3])
+show map.get(m, 5000000000)
+show map.get(m, 7)
+show map.contains(m, 5000000000)
+show map.keys(m)
+show map.values(m)
+show m
+";
+    assert_eq!(
+        run_both(src),
+        vec![
+            "[1, 2]",
+            "[3]",
+            "true",
+            "[7, 5000000000]",
+            "[[3], [1, 2]]",
+            "{7: [3], 5000000000: [1, 2]}",
+        ]
+    );
+}
+
+#[test]
+fn v110_string_concat_loop() {
+    let src = "\
+var s = \"\"
+for i in 0..100
+    s = s + \"ab\"
+end
+use string
+show string.length(s)
+show s == s + \"\"
+var t = \"x\" + \"y\" + \"z\"
+show t
+";
+    assert_eq!(run_both(src), vec!["200", "true", "xyz"]);
+}
+
+#[test]
+fn v110_fib25_within_default_instruction_limit() {
+    let src = "\
+function fib(n)
+    if n < 2
+        return n
+    end
+    return fib(n - 1) + fib(n - 2)
+end
+show fib(25)
+";
+    assert_eq!(run_both(src), vec!["75025"]);
+}

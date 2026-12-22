@@ -3,6 +3,7 @@
   "displayName": "VEYXON",
   "description": "VEYXON programming language support (LSP diagnostics, autocomplete, hover, Go to Definition, document symbols, syntax highlighting, snippets) and optional VEYXON Icons theme. Created by Piyush Verma.",
   "version": "1.0.0",
+  "icon": "icon.png",
   "publisher": "veyxon-lang",
   "author": {
     "name": "Piyush Verma"
