@@ -22,7 +22,29 @@ try {
     Copy-Item -Path (Join-Path $extDir 'package.json') -Destination $payload
     Copy-Item -Path (Join-Path $extDir 'language-configuration.json') -Destination $payload
     Copy-Item -Path (Join-Path $extDir 'README.md') -Destination $payload
-    Copy-Item -Path (Join-Path $extDir 'icon.png') -Destination $payload
+    # Icon may be stored as a real PNG or as base64 text; always package
+    # real PNG bytes so editors show the VEYXON logo, not the default icon.
+    $iconSrc = Join-Path $extDir 'icon.png'
+    $iconBytes = [System.IO.File]::ReadAllBytes($iconSrc)
+    $pngSig = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    $isPng = $iconBytes.Length -ge 8
+    if ($isPng) {
+        for ($i = 0; $i -lt 8; $i++) {
+            if ($iconBytes[$i] -ne $pngSig[$i]) { $isPng = $false; break }
+        }
+    }
+    if (-not $isPng) {
+        $iconText = [System.Text.Encoding]::UTF8.GetString($iconBytes).Trim()
+        try {
+            $iconBytes = [Convert]::FromBase64String($iconText)
+        } catch {
+            throw "Extension icon is neither a PNG nor base64 PNG text: $iconSrc"
+        }
+        if ($iconBytes.Length -lt 8 -or $iconBytes[0] -ne 0x89 -or $iconBytes[1] -ne 0x50) {
+            throw "Extension icon does not decode to a PNG: $iconSrc"
+        }
+    }
+    [System.IO.File]::WriteAllBytes((Join-Path $payload 'icon.png'), $iconBytes)
     $repoRoot = (Resolve-Path (Join-Path $extDir '..\..')).Path
     foreach ($rootFile in @('ASSET_PROVENANCE.md', 'LICENSE-MIT', 'LICENSE-APACHE')) {
         $p = Join-Path $repoRoot $rootFile
