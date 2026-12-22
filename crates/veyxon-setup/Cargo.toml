@@ -8,3 +8,11 @@ publish = false
 [[bin]]
 name = "veyxon-setup"
 path = "src/main.rs"
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:egui_extras"]
+
+[dependencies]
+eframe = { version = "0.32", optional = true, default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+egui_extras = { version = "0.32", optional = true, default-features = false, features = ["svg"] }
