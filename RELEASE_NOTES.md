@@ -1,12 +1,25 @@
-# VEYXON Release Notes — v1.1.1
+# VEYXON Release Notes — v1.1.2
 
-**Release Type:** v1.1.1<br>
+**Release Type:** v1.1.2<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
 **License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
 
 > **Release Notice:** Windows binaries are currently unsigned; SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
 
 ---
+
+## v1.1.2 Highlights
+
+- **Input & Conversion:** New `io.input(prompt)` reads one line from the keyboard; `convert.to_number`, `convert.to_int`, and `convert.to_string` convert between text and numbers with clear errors. Interpreter, VM, and native behave the same.
+- **JSON:** New `json` module (`parse`, `stringify`, `is_valid`) with 1 MiB input and depth-32 limits.
+- **Files & Environment:** `fs` and `env` now work in interpreter, VM, and native Windows/Linux programs, safe by default: `fs` stays inside the program folder and `env` only reads allowlisted names.
+- **Bundled Tools:** Packages stage the LLVM tools (and the MinGW-w64 linker subset on Windows) into `<install>/tools/`, so new users need no separate install or PATH editing for native builds.
+- **Dependency Updates:** webpki-roots 1.0, ed25519-dalek 3.0, sha2 0.11, hmac 0.13, and egui/eframe 0.38.
+- **Assets:** `veyxon-1.1.2-windows-x64-setup.exe`, `veyxon-1.1.2-windows-x64.msi`, `veyxon_1.1.2_amd64.deb`, `veyxon-1.1.2-linux-x86_64.tar.gz`, `veyxon-extension-1.1.2.vsix`, and `veyxon-1.1.2-SHA256SUMS.txt`.
+
+---
+
+## Previous Release — v1.1.1 (historical)
 
 ## v1.1.1 Highlights
 

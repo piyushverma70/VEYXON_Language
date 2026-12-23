@@ -81,7 +81,7 @@ try {
 
     $InstallDir = [System.IO.Path]::GetFullPath($InstallDir)
     if (-not $Silent) {
-        Write-Host "Installing VEYXON 1.1.1 - Created by Piyush Verma"
+        Write-Host "Installing VEYXON 1.1.2 - Created by Piyush Verma"
         Write-Host "Target directory: $InstallDir"
     }
 
@@ -134,7 +134,7 @@ try {
             $lnk.TargetPath = 'powershell.exe'
             $lnk.Arguments = "-NoExit -Command `"`$env:PATH = '$binDir;' + `$env:PATH; Set-Location '$InstallDir'; & '$binDir\veyxon.exe' --version`""
             $lnk.WorkingDirectory = $InstallDir
-            $lnk.Description = 'Open PowerShell with VEYXON 1.1.1 on PATH'
+            $lnk.Description = 'Open PowerShell with VEYXON 1.1.2 on PATH'
             $lnk.Save()
 
             $docPath = Join-Path $InstallDir 'docs\USER_GUIDE.md'
@@ -153,8 +153,8 @@ try {
     if (-not $NoRegistry) {
         $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON'
         New-Item -Path $regPath -Force | Out-Null
-        Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'VEYXON 1.1.1 - Created by Piyush Verma'
-        Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '1.1.1'
+        Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'VEYXON 1.1.2 - Created by Piyush Verma'
+        Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '1.1.2'
         Set-ItemProperty -Path $regPath -Name 'Publisher' -Value 'Piyush Verma'
         Set-ItemProperty -Path $regPath -Name 'URLInfoAbout' -Value 'https://github.com/piyushverma70/VEYXON_Language'
         Set-ItemProperty -Path $regPath -Name 'InstallLocation' -Value $InstallDir
@@ -164,7 +164,7 @@ try {
     }
 
     $manifest = @{
-        version = '1.1.1'
+        version = '1.1.2'
         installDir = $InstallDir
         binDir = $binDir
         pathScope = $pathScope

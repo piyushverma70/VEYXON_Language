@@ -31,7 +31,7 @@ if [[ ! -x "${SRC_DIR}/bin/veyxon" ]] || [[ ! -f "${SRC_DIR}/bin/libveyxon_rt_na
   exit 1
 fi
 
-echo "Installing VEYXON 1.1.1 — Created by Piyush Verma"
+echo "Installing VEYXON 1.1.2 — Created by Piyush Verma"
 echo "Target directory: ${PREFIX}"
 
 mkdir -p "${PREFIX}"
