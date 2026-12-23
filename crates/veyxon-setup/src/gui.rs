@@ -111,9 +111,9 @@ fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
         format!("{percent}%"),
         egui::FontId::proportional(20.0),
         TEXT,
-);
+    );
     ui.ctx().request_repaint();
-    }
+}
 
 enum Msg {
     Editors(Vec<DetectedEditor>),
