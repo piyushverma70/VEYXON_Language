@@ -23,6 +23,12 @@
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
+    <!-- Real VEYXON logo (editors/veyxon-language-support/icon.png),
+         wrapped as .ico by package-windows.ps1 and passed in as
+         $(var.VeyxonIconPath). Shown in Apps &amp; Features / ARP. -->
+    <Icon Id="VeyxonIcon" SourceFile="$(var.VeyxonIconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="VeyxonIcon" />
+
     <!-- Default to per-user installation (%LOCALAPPDATA%\Programs\VEYXON); callers may pass ALLUSERS=1 MSIINSTALLPERUSER="" for per-machine. -->
     <Property Id="ALLUSERS" Value="2" />
     <Property Id="MSIINSTALLPERUSER" Value="1" />

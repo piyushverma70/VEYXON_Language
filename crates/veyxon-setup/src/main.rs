@@ -127,10 +127,12 @@ fn build_msiexec_args(msi_path: &Path, opts: &SetupOptions) -> Vec<String> {
     } else if opts.passive {
         args.push("/passive".to_string());
         args.push("REBOOT=ReallySuppress".to_string());
-    } else if opts.action == SetupAction::Install {
-        // Use clean passive MSI progress UI inside bootstrapper interactive flow so
-        // optional IDE discovery and VSIX installation run smoothly afterward.
-        args.push("/passive".to_string());
+    } else {
+        // Default: run the MSI quietly (/qn) for install, repair and
+        // uninstall alike. The GUI's circular loader is the progress UI;
+        // the white Windows Installer window must never appear. Only an
+        // explicit --passive (above) may show MSI's own progress window.
+        args.push("/qn".to_string());
         args.push("REBOOT=ReallySuppress".to_string());
     }
 
@@ -307,9 +309,9 @@ pub(crate) fn execute_install(
     progress(
         0.15,
         match opts.action {
-            SetupAction::Repair => "Repairing VEYXON CLI...",
-            SetupAction::Uninstall => "Removing VEYXON CLI...",
-            _ => "Installing VEYXON CLI...",
+            SetupAction::Repair => "Repairing VEYXON…",
+            SetupAction::Uninstall => "Removing VEYXON…",
+            _ => "Installing VEYXON…",
         },
     );
     let msi_args = build_msiexec_args(&msi_file, opts);
@@ -509,6 +511,28 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interactive_install_is_quiet_by_default() {
+        // Regression: the GUI install must never pop up the white
+        // Windows Installer window; /qn keeps the MSI invisible and
+        // the bootstrapper's circular loader shows progress instead.
+        let opts = parse_args(["--install"]).expect("default install args parse");
+        let args = build_msiexec_args(&opts, Path::new("veyxon.msi"));
+        assert!(args.iter().any(|a| a == "/qn"), "args: {args:?}");
+        assert!(!args.iter().any(|a| a == "/passive"), "args: {args:?}");
+    }
+
+    #[test]
+    fn explicit_passive_still_shows_msi_progress() {
+        let opts = SetupOptions {
+            passive: true,
+            ..parse_args(["--install"]).expect("default install args parse")
+        };
+        let args = build_msiexec_args(&opts, Path::new("veyxon.msi"));
+        assert!(args.iter().any(|a| a == "/passive"), "args: {args:?}");
+        assert!(!args.iter().any(|a| a == "/qn"), "args: {args:?}");
+    }
 
     #[test]
     fn parses_quiet_and_per_machine_flags() {
