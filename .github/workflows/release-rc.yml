@@ -363,4 +363,4 @@ jobs:
           echo "Release assets to publish: ${COUNT}"
           test "${COUNT}" -eq 6
           gh release create v1.2.2 bundle/release-1.2.2/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.2.2" --notes-file RELEASE_NOTES.md
-          gh release view v1.2.2 --repo piyushverma70/VEYXON_Language --json url,isLatest,assets
+          gh release view v1.2.2 --repo piyushverma70/VEYXON_Language --json url,tagName,assets
