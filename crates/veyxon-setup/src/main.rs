@@ -517,7 +517,7 @@ mod tests {
         // Regression: the GUI install must never pop up the white
         // Windows Installer window; /qn keeps the MSI invisible and
         // the bootstrapper's circular loader shows progress instead.
-        let opts = parse_args(["--install"]).expect("default install args parse");
+        let opts = parse_args([] as [&str; 0]).expect("default install args parse");
         let args = build_msiexec_args(Path::new("veyxon.msi"), &opts);
         assert!(args.iter().any(|a| a == "/qn"), "args: {args:?}");
         assert!(!args.iter().any(|a| a == "/passive"), "args: {args:?}");
@@ -527,7 +527,7 @@ mod tests {
     fn explicit_passive_still_shows_msi_progress() {
         let opts = SetupOptions {
             passive: true,
-            ..parse_args(["--install"]).expect("default install args parse")
+            ..parse_args([] as [&str; 0]).expect("default install args parse")
         };
         let args = build_msiexec_args(Path::new("veyxon.msi"), &opts);
         assert!(args.iter().any(|a| a == "/passive"), "args: {args:?}");

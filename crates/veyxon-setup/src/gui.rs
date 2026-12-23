@@ -119,7 +119,7 @@ fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
 /// with eframe's built-in PNG support (no extra image dependency).
 fn logo_image(ui: &mut egui::Ui, size: f32) {
     let ctx = ui.ctx().clone();
-    let id = egui::Id::new("veyxon-logo");
+    let id = egui::Id::unique("veyxon-logo");
     let texture = ctx.data_mut(|data| {
         if let Some(texture) = data.get_temp::<egui::TextureHandle>(id) {
             return texture;
