@@ -164,10 +164,30 @@ try {
             throw "WiX heat.exe failed (exit=$LASTEXITCODE)."
         }
 
+        # Wrap the real VEYXON logo (icon.png) as a PNG-in-ICO for the MSI
+        # product icon (Apps & Features). ICO header + one directory entry
+        # + the PNG bytes; width/height come from the PNG IHDR chunk.
+        $logoPng = Join-Path $repoRoot 'editors\veyxon-language-support\icon.png'
+        if (-not (Test-Path $logoPng)) { throw "VEYXON logo not found: $logoPng" }
+        $pngBytes = [System.IO.File]::ReadAllBytes($logoPng)
+        $pngWidth = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($pngBytes, 16))
+        $pngHeight = [System.Net.IPAddress]::NetworkToHostOrder([System.BitConverter]::ToInt32($pngBytes, 20))
+        if ($pngWidth -gt 256 -or $pngHeight -gt 256) { throw "Logo PNG is ${pngWidth}x${pngHeight}; ICO entries cap at 256x256." }
+        $iconPath = Join-Path $wixWork 'veyxon.ico'
+        $ico = New-Object System.IO.MemoryStream
+        $writer = New-Object System.IO.BinaryWriter($ico)
+        $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]1)
+        $writer.Write([byte]($pngWidth % 256)); $writer.Write([byte]($pngHeight % 256))
+        $writer.Write([byte]0); $writer.Write([byte]0)
+        $writer.Write([uint16]1); $writer.Write([uint16]32)
+        $writer.Write([uint32]$pngBytes.Length); $writer.Write([uint32]22)
+        $writer.Write($pngBytes); $writer.Flush()
+        [System.IO.File]::WriteAllBytes($iconPath, $ico.ToArray())
+        $writer.Dispose(); $ico.Dispose()
         & (Join-Path $wixBin 'candle.exe') -nologo -arch x64 `
             "-dVeyxonDisplayVersion=$ReleaseVersion" `
             "-dVeyxonMsiVersion=$msiVersion" `
-            "-dVeyxonStageDir=$stage" `
+            "-dVeyxonStageDir=$stage" `            "-dVeyxonIconPath=$iconPath" `
             -out "$wixWork\" $mainWxs $harvestWxs
         if ($LASTEXITCODE -ne 0) {
             throw "WiX candle.exe failed (exit=$LASTEXITCODE)."

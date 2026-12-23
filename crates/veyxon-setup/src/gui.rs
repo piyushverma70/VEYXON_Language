@@ -33,10 +33,109 @@ const MUTED: egui::Color32 = egui::Color32::from_rgb(0x94, 0xA3, 0xB8);
 const ERROR: egui::Color32 = egui::Color32::from_rgb(0xF8, 0x71, 0x71);
 const WARN: egui::Color32 = egui::Color32::from_rgb(0xFB, 0xBF, 0x24);
 const SUCCESS: egui::Color32 = egui::Color32::from_rgb(0x34, 0xD3, 0x99);
+const SUCCESS_FILL: egui::Color32 = egui::Color32::from_rgb(0x16, 0xA3, 0x4A);
 
-const MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/veyxon-mark.svg");
+const LOGO_PNG: &[u8] = include_bytes!("../../../editors/veyxon-language-support/icon.png");
 const STEPS: [&str; 5] = ["Welcome", "Options", "Editors", "Install", "Finish"];
 const BTN: egui::Vec2 = egui::vec2(118.0, 36.0);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StepState {
+    Done,
+    Current,
+    Upcoming,
+}
+
+/// Round step marker: a green circle with a white tick once the step is
+/// complete, an accent ring with a dot for the current step, and a muted
+/// ring for steps still to come. Drawn, not a font glyph, so it renders
+/// identically on every Windows font setup.
+fn step_badge(ui: &mut egui::Ui, state: StepState, diameter: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(diameter, diameter), egui::Sense::hover());
+    let center = rect.center();
+    let painter = ui.painter();
+    match state {
+        StepState::Done => {
+            painter.circle_filled(center, diameter * 0.45, SUCCESS_FILL);
+            let tick = egui::Stroke::new(diameter * 0.11, egui::Color32::WHITE);
+            painter.line_segment(
+                [
+                    center + egui::vec2(-0.20 * diameter, 0.02 * diameter),
+                    center + egui::vec2(-0.06 * diameter, 0.17 * diameter),
+                ],
+                tick,
+            );
+            painter.line_segment(
+                [
+                    center + egui::vec2(-0.06 * diameter, 0.17 * diameter),
+                    center + egui::vec2(0.22 * diameter, -0.16 * diameter),
+                ],
+                tick,
+            );
+        }
+        StepState::Current => {
+            painter.circle_stroke(center, diameter * 0.40, egui::Stroke::new(2.0, ACCENT));
+            painter.circle_filled(center, diameter * 0.17, ACCENT);
+        }
+        StepState::Upcoming => {
+            painter.circle_stroke(center, diameter * 0.40, egui::Stroke::new(1.5, MUTED));
+        }
+    }
+}
+
+/// Large circular loader shown while the MSI runs quietly (/qn) behind
+/// this window: a muted track, a rotating accent arc, and the percentage
+/// in the middle. `fraction` is the best-known progress (0.0..=1.0).
+fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
+    let size = 96.0;
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), size), egui::Sense::hover());
+    let center = rect.center();
+    let radius = size / 2.0 - 6.0;
+    let painter = ui.painter();
+    painter.circle_stroke(center, radius, egui::Stroke::new(6.0, BORDER));
+    let time = ui.input(|i| i.time) as f32;
+    let start = time * 2.4 - std::f32::consts::FRAC_PI_2;
+    let sweep = std::f32::consts::TAU * (0.22 + 0.55 * fraction.clamp(0.0, 1.0));
+    let points: Vec<egui::Pos2> = (0..=48)
+        .map(|i| {
+            let angle = start + sweep * (i as f32 / 48.0);
+            center + egui::vec2(angle.cos(), angle.sin()) * radius
+        })
+        .collect();
+    painter.add(egui::Shape::line(points, egui::Stroke::new(6.0, ACCENT)));
+    let percent = (fraction.clamp(0.0, 1.0) * 100.0).round() as i32;
+    painter.text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        format!("{percent}%"),
+        egui::FontId::proportional(20.0),
+        TEXT,
+    );
+    ui.ctx().request_repaint();
+}
+
+/// The real VEYXON logo as a texture, decoded from the bundled PNG
+/// with eframe's built-in PNG support (no extra image dependency).
+fn logo_image(ui: &mut egui::Ui, size: f32) {
+    let ctx = ui.ctx().clone();
+    let id = egui::Id::unique("veyxon-logo");
+    let texture = ctx.data_mut(|data| {
+        if let Some(texture) = data.get_temp::<egui::TextureHandle>(id) {
+            return texture;
+        }
+        let icon = eframe::icon_data::from_png_bytes(LOGO_PNG)
+            .expect("bundled VEYXON logo is a valid PNG");
+        let image = egui::ColorImage::from_rgba_unmultiplied(
+            [icon.width as usize, icon.height as usize],
+            &icon.rgba,
+        );
+        let texture = ctx.load_texture("veyxon-logo", image, egui::TextureOptions::LINEAR);
+        data.insert_temp(id, texture.clone());
+        texture
+    });
+    ui.image((texture.id(), egui::vec2(size, size)));
+}
 
 enum Msg {
     Editors(Vec<DetectedEditor>),
@@ -48,6 +147,10 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("VEYXON Setup")
+            .with_icon(std::sync::Arc::new(
+                eframe::icon_data::from_png_bytes(LOGO_PNG)
+                    .expect("bundled VEYXON logo is a valid PNG"),
+            ))
             .with_inner_size([820.0, 540.0])
             .with_min_inner_size([820.0, 540.0])
             .with_resizable(false),
@@ -206,14 +309,16 @@ impl App {
             );
             return;
         }
-        self.status = "Preparing...".to_string();
+        self.status = "Preparing…".to_string();
         self.installing_since = Some(Instant::now());
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let opts = SetupOptions {
             action: self.action_done.clone(),
-            silent: false,
-            passive: true,
+            // /qn: no white Windows Installer window; the circular
+            // loader on the installing screen is the progress UI.
+            silent: true,
+            passive: false,
             per_machine: self.opts.per_machine,
             install_dir: self.opts.install_dir.clone(),
             install_editors: None,
@@ -380,10 +485,7 @@ impl eframe::App for App {
 impl App {
     fn rail(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.add(
-                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
-                    .fit_to_exact_size(egui::vec2(40.0, 40.0)),
-            );
+            logo_image(ui, 40.0);
             ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new("VEYXON")
@@ -396,16 +498,20 @@ impl App {
         });
         ui.add_space(36.0);
         for (i, name) in STEPS.iter().enumerate() {
-            let (glyph, color) = if i < self.step {
-                ("✓", SUCCESS)
+            let (state, color) = if i < self.step {
+                (StepState::Done, SUCCESS)
             } else if i == self.step {
-                ("●", TEXT)
+                (StepState::Current, TEXT)
             } else {
-                ("○", MUTED)
+                (StepState::Upcoming, MUTED)
             };
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(glyph).size(13.0).color(color));
-                ui.label(egui::RichText::new(*name).size(14.0).color(color).strong());
+                step_badge(ui, state, 20.0);
+                let mut label = egui::RichText::new(*name).size(14.0).color(color);
+                if state == StepState::Current {
+                    label = label.strong();
+                }
+                ui.label(label);
             });
             ui.add_space(14.0);
         }
@@ -503,10 +609,7 @@ impl App {
     fn welcome(&mut self, ui: &mut egui::Ui) {
         ui.add_space(18.0);
         ui.horizontal(|ui| {
-            ui.add(
-                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
-                    .fit_to_exact_size(egui::vec2(72.0, 72.0)),
-            );
+            logo_image(ui, 72.0);
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.label(
@@ -842,20 +945,22 @@ impl App {
                     ui.label(egui::RichText::new(err).size(13.5).color(TEXT));
                 });
         } else {
+            circular_loader(ui, self.shown_progress);
+            ui.add_space(18.0);
             ui.add(
                 egui::ProgressBar::new(self.shown_progress.clamp(0.0, 1.0))
-                    .show_percentage()
+                    // Percentage is shown inside the circular loader.
                     .fill(ACCENT)
-                    .desired_height(20.0)
+                    .desired_height(8.0)
                     .animate(true),
             );
             ui.add_space(14.0);
             ui.horizontal(|ui| {
-                ui.spinner();
+                // No second spinner: the circular loader above is it.
                 ui.label(egui::RichText::new(&self.status).size(14.0).color(TEXT));
                 if let Some(since) = self.installing_since {
                     ui.label(
-                        egui::RichText::new(format!("({}s)", since.elapsed().as_secs()))
+                        egui::RichText::new(format!("· {}s elapsed", since.elapsed().as_secs()))
                             .size(12.0)
                             .color(MUTED),
                     );
@@ -863,7 +968,7 @@ impl App {
             });
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new("Please wait — this usually takes under a minute.")
+                egui::RichText::new("Windows Installer is running quietly in the background — no extra window will appear. This usually takes under a minute; please keep this window open.")
                     .size(12.5)
                     .color(MUTED),
             );
@@ -901,7 +1006,7 @@ impl App {
     fn finish(&mut self, ui: &mut egui::Ui) {
         ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("✓").size(34.0).strong().color(SUCCESS));
+            step_badge(ui, StepState::Done, 44.0);
             ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new(match self.action_done {
