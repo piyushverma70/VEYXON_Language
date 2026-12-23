@@ -419,6 +419,12 @@ where
         link_args.push(format!("--target=aarch64-linux-android{}", api).into());
         link_args.push("-pie".into());
     }
+    if opts.target == BuildTarget::WindowsX64 {
+        // The slim Windows bundle omits liblto_plugin.dll, but some MinGW
+        // gcc builds enable -fuse-linker-plugin by default and then fail
+        // to link at all. No LTO objects are linked, so opt out.
+        link_args.push("-fno-use-linker-plugin".into());
+    }
     link_args.push(stage_obj.clone().into());
     link_args.push(tools.rt_lib.clone().into());
     link_args.push("-o".into());

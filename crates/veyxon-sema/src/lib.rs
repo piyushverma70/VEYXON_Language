@@ -1038,6 +1038,8 @@ impl Checker {
                 }
             }
             Stmt::Use { .. } => {}
+            // Desugared away at parse time (v1.2); never reaches sema.
+            Stmt::StructDecl { .. } | Stmt::FieldAssign { .. } | Stmt::Import { .. } => {}
             Stmt::UseStd { module, span } => {
                 if !is_std_module(module) {
                     self.error(
@@ -1525,6 +1527,8 @@ impl Checker {
                 let r = self.check_expr(right);
                 self.check_binary(l, *op, r, *span)
             }
+            // Desugared away at parse time (v1.2); never reaches sema.
+            Expr::Field { .. } | Expr::ErrorValue { .. } | Expr::IsError { .. } => Type::Unknown,
             Expr::Call { callee, args, span } => {
                 let arg_types: Vec<Type> = args.iter().map(|a| self.check_expr(a)).collect();
 

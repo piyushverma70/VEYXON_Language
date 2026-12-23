@@ -21,6 +21,9 @@
       Schedule="afterInstallInitialize"
       DowngradeErrorMessage="A newer version of VEYXON is already installed." />
 
+    <!-- Cabinet embedded in the MSI at the highest MSZIP compression
+         level WiX/MSI supports ("high" is the maximum; there is no
+         stronger cabinet level to select). -->
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Real VEYXON logo (editors/veyxon-language-support/icon.png),

@@ -474,3 +474,79 @@ fn fs_and_env_outside_sandbox_are_denied() {
     );
     run_both_err("use env\nshow env.get(\"VEYXON_TEST\")\n", "R021", "R021");
 }
+
+#[test]
+fn v12_struct_fields_and_methods() {
+    let out = run_both(
+        "\
+struct Point
+    x: i32
+    y: i32
+    function sum(self)
+        return self.x + self.y
+    end
+end
+var p = Point(3, 4)
+show p.x
+show p.sum()
+p.x = 10
+show p.sum()
+",
+    );
+    assert_eq!(out, vec!["3", "7", "14"]);
+}
+
+#[test]
+fn v12_struct_mixed_field_types() {
+    let out = run_both(
+        "\
+struct User
+    name: String
+    age: i32
+    active: Bool
+    function greet(self)
+        return \"Hi {self.name}\"
+    end
+end
+u = User(\"Piyush\", 22, true)
+show u.greet()
+show u.age + 1
+show u.active
+",
+    );
+    assert_eq!(out, vec!["Hi Piyush", "23", "true"]);
+}
+
+#[test]
+fn v12_error_handling_result_style() {
+    let out = run_both(
+        "\
+function divide(a, b)
+    if b == 0
+        return error \"Cannot divide by zero\"
+    end
+    return a / b
+end
+ok = divide(10, 2)
+if ok is error
+    show \"failed\"
+else
+    show ok.value
+end
+bad = divide(10, 0)
+if bad is error
+    show bad.message
+end
+if bad is not error
+    show \"unexpected\"
+end
+",
+    );
+    assert_eq!(out, vec!["5", "Cannot divide by zero"]);
+}
+
+#[test]
+fn v12_namespaced_std_import() {
+    let out = run_both("import math\nshow math.abs(0 - 5)\nshow math.max(3, 9)\n");
+    assert_eq!(out, vec!["5", "9"]);
+}

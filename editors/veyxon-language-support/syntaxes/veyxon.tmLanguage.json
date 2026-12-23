@@ -54,7 +54,7 @@
         },
         {
           "name": "keyword.other.veyxon",
-          "match": "\\b(function|var|use|show|and|or|not)\\b"
+          "match": "\\b(function|var|use|import|struct|error|is|self|show|and|or|not)\\b"
         }
       ]
     },

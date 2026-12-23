@@ -568,7 +568,10 @@ fn estimate_block_end(body: &[Stmt], fallback_start: usize, max_line: usize) -> 
             | Stmt::Use { span, .. }
             | Stmt::UseStd { span, .. }
             | Stmt::Return { span, .. }
-            | Stmt::Expr { span, .. } => span.line,
+            | Stmt::Expr { span, .. }
+            | Stmt::StructDecl { span, .. }
+            | Stmt::FieldAssign { span, .. }
+            | Stmt::Import { span, .. } => span.line,
         };
         if l > max_seen {
             max_seen = l;

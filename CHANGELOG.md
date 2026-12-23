@@ -2,6 +2,14 @@
 
 This file records user-facing changes. VEYXON v1.1.2 follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
 
+## [Unreleased] — v1.2
+
+- **Structs + Methods:** `struct Point` with typed fields, constructor `Point(3, 4)`, field access/assignment, and methods taking `self`. No inheritance; composition instead.
+- **Error Handling:** Result-style `return error "message"`, `if result is error`, `result.message`, `result.value`. No exceptions.
+- **Namespaced Imports:** `import math`, `import helpers` with `helpers.add(...)` calls. Legacy `use` forms keep working.
+- **Online Playground:** Static no-login playground in `playground/` — write and run VEYXON in the browser.
+- **Smaller Windows Setup:** Packaging now bundles only the tools and DLLs the native build actually needs (PE import closure for LLVM/MinGW, linker-only MinGW subset, debug-symbol stripping), instead of whole tool folders.
+
 ## [1.1.2]
 
 - **Input & Conversion:** New `io` module (`io.input(prompt)` reads one line from the keyboard, `R036` on end-of-input) and `convert` module (`to_number`, `to_int`, `to_string`) with clear errors on invalid number text (`R037`). Interpreter, VM, and native behave the same.

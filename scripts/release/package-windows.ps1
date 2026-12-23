@@ -46,6 +46,142 @@ function ConvertTo-MsiNumericVersion([string]$Ver) {
     throw "Cannot map release version '$Ver' to numeric Windows Installer version."
 }
 
+# --- Slim tool bundling helpers -------------------------------------------
+# Native builds (crates/veyxon-backend-llvm/src/builder.rs) only run
+# llvm-as, opt and llc, then invoke gcc purely as a linker driver over a
+# prebuilt object + libveyxon_rt_native.a. Nothing compiles C/C++, so
+# cc1/cc1plus, headers, docs and unrelated DLLs/tools are dead weight and
+# are excluded below; each exclusion is commented where it happens.
+
+function Get-PeImportedDllNames([string]$Path) {
+    # Minimal PE import-table reader: returns the DLL names $Path imports.
+    # Used to bundle only the DLLs a tool actually loads instead of every
+    # sibling DLL in the source bin folder. System DLLs (kernel32.dll
+    # etc.) are returned too; callers ignore names not found next to the
+    # tool because Windows resolves those from System32 at runtime.
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { return @() }
+    $peOff = [System.BitConverter]::ToInt32($bytes, 0x3C)
+    if ($peOff -le 0 -or ($peOff + 24) -gt $bytes.Length) { return @() }
+    $numSections = [System.BitConverter]::ToUInt16($bytes, $peOff + 6)
+    $optSize = [System.BitConverter]::ToUInt16($bytes, $peOff + 20)
+    $optOff = $peOff + 24
+    if (($optOff + $optSize) -gt $bytes.Length) { return @() }
+    $magic = [System.BitConverter]::ToUInt16($bytes, $optOff)
+    # Data directories start at +96 in PE32, +112 in PE32+; the import
+    # table is entry 1 (8 bytes per entry).
+    $dirBase = if ($magic -eq 0x20B) { 112 } else { 96 }
+    $importRva = [System.BitConverter]::ToUInt32($bytes, $optOff + $dirBase + 8)
+    # Delay-load import table is directory entry 13; tools such as the
+    # LLVM binaries delay-load some sibling DLLs, and missing one breaks
+    # them at runtime, so those names are collected too.
+    $delayRva = [System.BitConverter]::ToUInt32($bytes, $optOff + $dirBase + (13 * 8))
+    if ($importRva -eq 0 -and $delayRva -eq 0) { return @() }
+    $sections = @()
+    for ($i = 0; $i -lt $numSections; $i++) {
+        $s = $optOff + $optSize + ($i * 40)
+        $sections += , @(
+            [System.BitConverter]::ToUInt32($bytes, $s + 12),  # VirtualAddress
+            [System.BitConverter]::ToUInt32($bytes, $s + 8),   # VirtualSize
+            [System.BitConverter]::ToUInt32($bytes, $s + 20))  # PointerToRawData
+    }
+    $rvaToOffset = {
+        param([uint32]$Rva)
+        foreach ($sec in $sections) {
+            if ($Rva -ge $sec[0] -and $Rva -lt ($sec[0] + $sec[1])) {
+                return [int]($sec[2] + ($Rva - $sec[0]))
+            }
+        }
+        return -1
+    }
+    $names = @()
+    # Import descriptors are 20 bytes with the name RVA at +12;
+    # delay-load descriptors are 32 bytes with the name RVA at +4.
+    foreach ($table in @(@($importRva, 20, 12), @($delayRva, 32, 4))) {
+        if ($table[0] -eq 0) { continue }
+        $descOff = & $rvaToOffset $table[0]
+        while ($descOff -ge 0 -and ($descOff + $table[1]) -le $bytes.Length) {
+            $nameRva = [System.BitConverter]::ToUInt32($bytes, $descOff + $table[2])
+            if ($nameRva -eq 0) { break }
+            $nameOff = & $rvaToOffset $nameRva
+            if ($nameOff -lt 0) { break }
+            $end = $nameOff
+            while ($end -lt $bytes.Length -and $bytes[$end] -ne 0) { $end++ }
+            $names += [System.Text.Encoding]::ASCII.GetString($bytes, $nameOff, $end - $nameOff)
+            $descOff += $table[1]
+        }
+    }
+    return $names
+}
+
+function Copy-ToolWithDllClosure([string]$ExePath, [string]$DestDir, [string[]]$ExtraSearchDirs = @()) {
+    # Copies one tool exe plus the transitive closure of DLLs it imports
+    # that sit next to it (or in $ExtraSearchDirs). Imported names not
+    # found there are Windows system DLLs, resolved from System32 at
+    # runtime, so they are deliberately not bundled.
+    New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
+    Copy-Item -Force $ExePath (Join-Path $DestDir (Split-Path -Leaf $ExePath))
+    $searchDirs = @((Split-Path -Parent $ExePath)) + $ExtraSearchDirs
+    $seen = @{}
+    $queue = [System.Collections.Generic.Queue[string]]::new()
+    foreach ($n in @(Get-PeImportedDllNames $ExePath)) { $queue.Enqueue($n) }
+    while ($queue.Count -gt 0) {
+        $name = $queue.Dequeue()
+        $key = $name.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        if (Test-Path (Join-Path $DestDir $name)) { continue }
+        foreach ($dir in $searchDirs) {
+            $candidate = Join-Path $dir $name
+            if (Test-Path $candidate) {
+                Copy-Item -Force $candidate (Join-Path $DestDir $name)
+                foreach ($n in @(Get-PeImportedDllNames $candidate)) { $queue.Enqueue($n) }
+                break
+            }
+        }
+    }
+}
+
+function Copy-MingwLibFiles([string]$SrcDir, [string]$DestDir) {
+    # Link-time inputs only: CRT objects (crt2.o, crtbegin.o, crtend.o),
+    # libgcc/libgcc_eh, libmingw32/libmingwex, libwinpthread and every
+    # Windows import library (kernel32, ntdll, userenv, ws2_32, bcrypt,
+    # dbghelp, synchronization from target.rs sys_libs, plus whatever the
+    # distro's default gcc link spec adds: advapi32, shell32, user32,
+    # msvcrt/ucrt, ...). The exact spec varies by MinGW distro and
+    # version, so all import libraries stay; only the large libraries
+    # for languages VEYXON never links are dropped: C++ (libstdc++,
+    # libsupc++), Fortran (libgfortran, libquadmath), Objective-C
+    # (libobjc), OpenMP (libgomp), transactional memory (libitm) and
+    # GCJ (libgcj). Headers, .la libtool files and subfolders are not
+    # read by the linker driver and are skipped.
+    if (-not (Test-Path $SrcDir)) { return }
+    New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
+    $exclude = @('libstdc++*', 'libsupc++*', 'libgfortran*', 'libquadmath*',
+                 'libobjc*', 'libgomp*', 'libitm*', 'libgcj*')
+    foreach ($file in Get-ChildItem -Path $SrcDir -File) {
+        if ($file.Extension -notin @('.a', '.o', '.specs') -and $file.Name -ne 'specs') { continue }
+        $skip = $false
+        foreach ($pattern in $exclude) {
+            if ($file.Name -like $pattern) { $skip = $true; break }
+        }
+        if (-not $skip) { Copy-Item -Force $file.FullName (Join-Path $DestDir $file.Name) }
+    }
+}
+
+function Invoke-StripDebug([string[]]$Paths) {
+    # Removes DWARF/debug sections only. Archive symbol tables and
+    # exe/dll exports are kept, so linking and loading are unaffected;
+    # this only drops data nothing reads at runtime. No-op when no
+    # strip.exe is on PATH at packaging time.
+    $strip = Get-Command 'strip.exe' -ErrorAction SilentlyContinue
+    if (-not $strip) { return }
+    foreach ($p in $Paths) {
+        & $strip.Source --strip-debug $p
+        if ($LASTEXITCODE -ne 0) { Write-Warning "strip --strip-debug failed for $p (kept unstripped)" }
+    }
+}
+
 $wixBin = Resolve-WixBinDir $WixBinDir
 $msiVersion = ConvertTo-MsiNumericVersion $ReleaseVersion
 
@@ -87,21 +223,34 @@ try {
                 throw "VEYXON_BUNDLE_TOOLS_DIR does not exist: $env:VEYXON_BUNDLE_TOOLS_DIR"
             }
             Copy-Item -Recurse -Force $env:VEYXON_BUNDLE_TOOLS_DIR (Join-Path $stage 'tools')
+            # Prune obvious dead weight from a prebuilt bundle too: the
+            # linker-driver-only usage never reads headers, man/info/
+            # locale data or PDBs, and never runs the C/C++/LTO compiler
+            # front ends (cc1/cc1plus/lto1). doc/ folders stay because
+            # they may carry the bundled tools' license texts.
+            $pruneDirs = @('man', 'info', 'locale', 'include', 'include-fixed')
+            Get-ChildItem -Path (Join-Path $stage 'tools') -Recurse -Directory |
+                Where-Object { $_.Name -in $pruneDirs } |
+                Sort-Object { $_.FullName.Length } -Descending |
+                ForEach-Object { Remove-Item -Recurse -Force $_.FullName -ErrorAction SilentlyContinue }
+            Get-ChildItem -Path (Join-Path $stage 'tools') -Recurse -File |
+                Where-Object { $_.Extension -in @('.pdb', '.la') -or $_.Name -like 'cc1*.exe' -or $_.Name -eq 'lto1.exe' } |
+                ForEach-Object { Remove-Item -Force $_.FullName -ErrorAction SilentlyContinue }
             Write-Host "Bundled tools from $env:VEYXON_BUNDLE_TOOLS_DIR into tools\"
         } else {
-            # Auto-stage LLVM tools (with sibling DLLs) and the MinGW-w64
-            # linker subset from PATH so new users need no separate
-            # LLVM/MinGW install and no PATH editing. Missing tools only
-            # warn; local packaging must not fail.
+            # Auto-stage LLVM tools and the MinGW-w64 linker subset from
+            # PATH so new users need no separate LLVM/MinGW install and
+            # no PATH editing. Missing tools only warn; local packaging
+            # must not fail.
             $llvmBin = Join-Path $stage 'tools\llvm\bin'
             foreach ($tool in @('llvm-as.exe', 'opt.exe', 'llc.exe')) {
                 $cmd = Get-Command $tool -ErrorAction SilentlyContinue
                 if ($cmd) {
-                    New-Item -ItemType Directory -Force -Path $llvmBin | Out-Null
-                    Copy-Item -Force $cmd.Source (Join-Path $llvmBin $tool)
-                    $toolDir = Split-Path -Parent $cmd.Source
-                    Get-ChildItem -Path $toolDir -Filter '*.dll' -ErrorAction SilentlyContinue |
-                        ForEach-Object { Copy-Item -Force $_.FullName (Join-Path $llvmBin $_.Name) }
+                    # Only the DLLs the tool actually imports
+                    # (transitively), not every sibling DLL: a full
+                    # LLVM bin folder also carries clang/lld and other
+                    # library DLLs these three tools never load.
+                    Copy-ToolWithDllClosure $cmd.Source $llvmBin
                 } else {
                     Write-Warning "$tool not found on PATH; not bundled"
                 }
@@ -110,13 +259,68 @@ try {
             if ($gcc) {
                 $mingwRoot = Split-Path -Parent (Split-Path -Parent $gcc.Source)
                 $mingwStage = Join-Path $stage 'tools\mingw'
-                foreach ($sub in @('bin', 'lib\gcc', 'x86_64-w64-mingw32\lib', 'libexec\gcc')) {
-                    $src = Join-Path $mingwRoot $sub
+                $mingwBinSrc = Join-Path $mingwRoot 'bin'
+                # bin: only the linker-driver chain. gcc.exe drives and
+                # collect2 (libexec, below) invokes ld.exe; as.exe stays
+                # because the driver/collect2 can shell out to it for
+                # assembler inputs. Everything else in a MinGW bin
+                # (g++, gdb, dlltool, windres, objdump, ...) is never
+                # invoked by a VEYXON native build. Runtime DLLs are
+                # included via each tool's import closure, not wholesale.
+                foreach ($tool in @('gcc.exe', 'ld.exe', 'as.exe')) {
+                    $src = Join-Path $mingwBinSrc $tool
                     if (Test-Path $src) {
-                        $dst = Join-Path $mingwStage $sub
-                        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
-                        Copy-Item -Recurse -Force $src $dst
+                        Copy-ToolWithDllClosure $src (Join-Path $mingwStage 'bin')
+                    } else {
+                        Write-Warning "$tool not found in $mingwBinSrc; not bundled"
                     }
+                }
+                # libexec: collect2.exe only, kept at its original
+                # relative path so gcc finds it. cc1/cc1plus/lto-wrapper
+                # are the C/C++/LTO compiler front ends; gcc here only
+                # links a prebuilt object, so they are never executed.
+                # DLLs collect2 imports are copied next to it (Windows
+                # searches the exe's own folder first), searched in bin
+                # too, where MinGW keeps its runtime DLLs.
+                $libexecSrc = Join-Path $mingwRoot 'libexec\gcc'
+                if (Test-Path $libexecSrc) {
+                    foreach ($collect2 in Get-ChildItem -Path $libexecSrc -Recurse -Filter 'collect2.exe' -File) {
+                        $rel = $collect2.DirectoryName.Substring($mingwRoot.Length).TrimStart('\')
+                        Copy-ToolWithDllClosure $collect2.FullName (Join-Path $mingwStage $rel) @($mingwBinSrc)
+                    }
+                }
+                # lib\gcc\<triple>\<version>: crtbegin/crtend objects,
+                # libgcc, libgcc_eh and a specs file if present (see
+                # Copy-MingwLibFiles). include/, include-fixed/,
+                # plugin/ and 32-bit multilib subfolders are
+                # compile-time only or the wrong word size.
+                $libGccSrc = Join-Path $mingwRoot 'lib\gcc'
+                if (Test-Path $libGccSrc) {
+                    foreach ($verDir in Get-ChildItem -Path $libGccSrc -Recurse -Directory) {
+                        if ($verDir.Name -ne '32' -and (Test-Path (Join-Path $verDir.FullName 'crtbegin.o'))) {
+                            $rel = $verDir.FullName.Substring($mingwRoot.Length).TrimStart('\')
+                            Copy-MingwLibFiles $verDir.FullName (Join-Path $mingwStage $rel)
+                        }
+                    }
+                }
+                # x86_64-w64-mingw32\bin: gcc/collect2 also search the
+                # target-prefixed bin folder for ld/as, so keep those two
+                # there as well (with their DLL closure).
+                $targetBinSrc = Join-Path $mingwRoot 'x86_64-w64-mingw32\bin'
+                foreach ($tool in @('ld.exe', 'as.exe')) {
+                    $src = Join-Path $targetBinSrc $tool
+                    if (Test-Path $src) {
+                        Copy-ToolWithDllClosure $src (Join-Path $mingwStage 'x86_64-w64-mingw32\bin') @($mingwBinSrc)
+                    }
+                }
+                # x86_64-w64-mingw32\lib: CRT + import libraries (see
+                # Copy-MingwLibFiles). ldscripts stay: tiny text files
+                # ld may read for its default script on some distros.
+                $targetLibSrc = Join-Path $mingwRoot 'x86_64-w64-mingw32\lib'
+                Copy-MingwLibFiles $targetLibSrc (Join-Path $mingwStage 'x86_64-w64-mingw32\lib')
+                $ldscripts = Join-Path $targetLibSrc 'ldscripts'
+                if (Test-Path $ldscripts) {
+                    Copy-Item -Recurse -Force $ldscripts (Join-Path $mingwStage 'x86_64-w64-mingw32\lib\ldscripts')
                 }
                 Write-Host "Bundled MinGW-w64 linker subset from $mingwRoot into tools\mingw"
             } else {
@@ -135,6 +339,19 @@ try {
                 'LICENSE-APACHE in the install folder.'
             ) | Set-Content -Path (Join-Path $toolsStage 'TOOLS_LICENSE.txt') -Encoding ASCII
         }
+
+        # Strip debug sections from everything staged that can carry
+        # them (see Invoke-StripDebug), after bundling so both the
+        # auto-staged and VEYXON_BUNDLE_TOOLS_DIR paths benefit. Docs
+        # and examples are plain text (examples are ~150 KB total), so
+        # they stay as-is; the size is in the bundled tools above.
+        $stripTargets = @((Join-Path $stage 'bin\veyxon.exe'))
+        if (Test-Path $toolsStage) {
+            $stripTargets += @(Get-ChildItem -Path $toolsStage -Recurse -File |
+                Where-Object { $_.Extension -in @('.exe', '.dll') } |
+                ForEach-Object { $_.FullName })
+        }
+        Invoke-StripDebug $stripTargets
 
         foreach ($doc in @('README.md', 'USER_GUIDE.md', 'INSTALL.md', 'RELEASE_NOTES.md', 'CHANGELOG.md', 'LANGUAGE_SPECIFICATION.md', 'ARCHITECTURE.md', 'NETWORK_RUNTIME_DESIGN.md')) {
             $p = Join-Path $repoRoot $doc
