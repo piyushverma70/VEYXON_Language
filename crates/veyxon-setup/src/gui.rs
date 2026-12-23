@@ -87,34 +87,32 @@ fn step_badge(ui: &mut egui::Ui, state: StepState, diameter: f32) {
 /// this window: a muted track, a rotating accent arc, and the percentage
 /// in the middle. `fraction` is the best-known progress (0.0..=1.0).
 fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
-
-            let size         = 96.0;
-        let (rect, _) =
+    let size = 96.0;
+    let (rect, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), size), egui::Sense::hover());
-        let center = rect.center();
-        let radius = size / 2.0 - 6.0;
-        let painter = ui.painter();
-        painter.circle_stroke(center, radius, egui::Stroke::new(6.0, BORDER));
-        let time = ui.input(|i| i.time) as f32;
-        let start = time * 2.4 - std::f32::consts::FRAC_PI_2;
-        let sweep = std::f32::consts::TAU * (0.22 + 0.55 * fraction.clamp(0.0, 1.0));
-        let points: Vec<egui::Pos2> = (0..=48)
-            .map(|i| {
-                let angle = start + sweep * (i as f32 / 48.0);
-                center + egui::vec2(angle.cos(), angle.sin()) * radius
-            })
-            .collect();
-        painter.add(egui::Shape::line(points, egui::Stroke::new(6.0, ACCENT)));
-        let percent = (fraction.clamp(0.0, 1.0) * 100.0).round() as i32;
-        painter.text(
-            center,
-            egui::Align2::CENTER_CENTER,
-            format!("{percent}%"),
-            egui::FontId::proportional(20.0),
-            TEXT,
-    );
+    let center = rect.center();
+    let radius = size / 2.0 - 6.0;
+    let painter = ui.painter();
+    painter.circle_stroke(center, radius, egui::Stroke::new(6.0, BORDER));
+    let time = ui.input(|i| i.time) as f32;
+    let start = time * 2.4 - std::f32::consts::FRAC_PI_2;
+    let sweep = std::f32::consts::TAU * (0.22 + 0.55 * fraction.clamp(0.0, 1.0));
+    let points: Vec<egui::Pos2> = (0..=48)
+        .map(|i| {
+            let angle = start + sweep * (i as f32 / 48.0);
+            center + egui::vec2(angle.cos(), angle.sin()) * radius
+        })
+        .collect();
+    painter.add(egui::Shape::line(points, egui::Stroke::new(6.0, ACCENT)));
+    let percent = (fraction.clamp(0.0, 1.0) * 100.0).round() as i32;
+    painter.text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        format!("{percent}%"),
+        egui::FontId::proportional(20.0),
+        TEXT,
+);
     ui.ctx().request_repaint();
-
     }
 
 enum Msg {
@@ -931,7 +929,7 @@ impl App {
                     ui.label(egui::RichText::new(err).size(13.5).color(TEXT));
                 });
         } else {
-                circular_loader(ui, self.shown_progress);
+            circular_loader(ui, self.shown_progress);
             ui.add_space(18.0);
             ui.add(
                 egui::ProgressBar::new(self.shown_progress.clamp(0.0, 1.0))
