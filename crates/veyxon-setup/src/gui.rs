@@ -115,6 +115,28 @@ fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
     ui.ctx().request_repaint();
 }
 
+/// The real VEYXON logo as a texture, decoded from the bundled PNG
+/// with eframe's built-in PNG support (no extra image dependency).
+fn logo_image(ui: &mut egui::Ui, size: f32) {
+    let ctx = ui.ctx().clone();
+    let id = egui::Id::new("veyxon-logo");
+    let texture = ctx.data_mut(|data| {
+        if let Some(texture) = data.get_temp::<egui::TextureHandle>(id) {
+            return texture;
+        }
+        let icon = eframe::icon_data::from_png_bytes(LOGO_PNG)
+            .expect("bundled VEYXON logo is a valid PNG");
+        let image = egui::ColorImage::from_rgba_unmultiplied(
+            [icon.width as usize, icon.height as usize],
+            &icon.rgba,
+        );
+        let texture = ctx.load_texture("veyxon-logo", image, egui::TextureOptions::LINEAR);
+        data.insert_temp(id, texture.clone());
+        texture
+    });
+    ui.image((texture.id(), egui::vec2(size, size)));
+}
+
 enum Msg {
     Editors(Vec<DetectedEditor>),
     Progress(f32, String),
@@ -463,11 +485,8 @@ impl eframe::App for App {
 impl App {
     fn rail(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.add(
-                egui::Image::from_bytes("bytes://veyxon-icon.png", LOGO_PNG)
-                    .fit_to_exact_size(egui::vec2(40.0, 40.0)),
-            );
-            ui.vertical(|ui| {
+            logo_image(ui, 40.0); //
+        ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new("VEYXON")
                         .size(16.0)
@@ -590,10 +609,7 @@ impl App {
     fn welcome(&mut self, ui: &mut egui::Ui) {
         ui.add_space(18.0);
         ui.horizontal(|ui| {
-            ui.add(
-                egui::Image::from_bytes("bytes://veyxon-icon.png", LOGO_PNG)
-                    .fit_to_exact_size(egui::vec2(72.0, 72.0)),
-            );
+            logo_image(ui, 72.0); //
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.label(
