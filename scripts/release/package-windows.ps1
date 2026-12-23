@@ -72,7 +72,11 @@ function Get-PeImportedDllNames([string]$Path) {
     # table is entry 1 (8 bytes per entry).
     $dirBase = if ($magic -eq 0x20B) { 112 } else { 96 }
     $importRva = [System.BitConverter]::ToUInt32($bytes, $optOff + $dirBase + 8)
-    if ($importRva -eq 0) { return @() }
+    # Delay-load import table is directory entry 13; tools such as the
+    # LLVM binaries delay-load some sibling DLLs, and missing one breaks
+    # them at runtime, so those names are collected too.
+    $delayRva = [System.BitConverter]::ToUInt32($bytes, $optOff + $dirBase + (13 * 8))
+    if ($importRva -eq 0 -and $delayRva -eq 0) { return @() }
     $sections = @()
     for ($i = 0; $i -lt $numSections; $i++) {
         $s = $optOff + $optSize + ($i * 40)
@@ -91,16 +95,21 @@ function Get-PeImportedDllNames([string]$Path) {
         return -1
     }
     $names = @()
-    $descOff = & $rvaToOffset $importRva
-    while ($descOff -ge 0 -and ($descOff + 20) -le $bytes.Length) {
-        $nameRva = [System.BitConverter]::ToUInt32($bytes, $descOff + 12)
-        if ($nameRva -eq 0) { break }
-        $nameOff = & $rvaToOffset $nameRva
-        if ($nameOff -lt 0) { break }
-        $end = $nameOff
-        while ($end -lt $bytes.Length -and $bytes[$end] -ne 0) { $end++ }
-        $names += [System.Text.Encoding]::ASCII.GetString($bytes, $nameOff, $end - $nameOff)
-        $descOff += 20
+    # Import descriptors are 20 bytes with the name RVA at +12;
+    # delay-load descriptors are 32 bytes with the name RVA at +4.
+    foreach ($table in @(@($importRva, 20, 12), @($delayRva, 32, 4))) {
+        if ($table[0] -eq 0) { continue }
+        $descOff = & $rvaToOffset $table[0]
+        while ($descOff -ge 0 -and ($descOff + $table[1]) -le $bytes.Length) {
+            $nameRva = [System.BitConverter]::ToUInt32($bytes, $descOff + $table[2])
+            if ($nameRva -eq 0) { break }
+            $nameOff = & $rvaToOffset $nameRva
+            if ($nameOff -lt 0) { break }
+            $end = $nameOff
+            while ($end -lt $bytes.Length -and $bytes[$end] -ne 0) { $end++ }
+            $names += [System.Text.Encoding]::ASCII.GetString($bytes, $nameOff, $end - $nameOff)
+            $descOff += $table[1]
+        }
     }
     return $names
 }
