@@ -381,11 +381,11 @@ const host = require(process.argv[1]);
 const bytes = fs.readFileSync(process.argv[2]);
 (async () => {
   const inst = await host.run(bytes, () => {});
-  if (typeof inst.exports.ve_live_allocs !== "function") {
+  if (typeof inst.exports.vy_live_allocs !== "function") {
     console.error("MISSING_VY_LIVE_ALLOCS");
     process.exit(3);
   }
-  const live = inst.exports.ve_live_allocs();
+  const live = inst.exports.vy_live_allocs();
   if (live !== 0) {
     console.error("LEAK_DETECTED=" + live);
     process.exit(2);
@@ -490,7 +490,7 @@ const bytes = fs.readFileSync(process.argv[2]);
 (async () => {
   const inst = await host.run(bytes, () => {});
   const memBytes = inst.exports.memory.buffer.byteLength;
-  const live = inst.exports.ve_live_allocs();
+  const live = inst.exports.vy_live_allocs();
   if (live !== 0) { console.error("LEAK=" + live); process.exit(2); }
   if (memBytes > 262144) { console.error("MEM_TOO_HIGH=" + memBytes); process.exit(3); }
 })();
