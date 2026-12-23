@@ -485,8 +485,8 @@ impl eframe::App for App {
 impl App {
     fn rail(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            logo_image(ui, 40.0); //
-        ui.vertical(|ui| {
+            logo_image(ui, 40.0);
+            ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new("VEYXON")
                         .size(16.0)
@@ -609,7 +609,7 @@ impl App {
     fn welcome(&mut self, ui: &mut egui::Ui) {
         ui.add_space(18.0);
         ui.horizontal(|ui| {
-            logo_image(ui, 72.0); //
+            logo_image(ui, 72.0);
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.label(
