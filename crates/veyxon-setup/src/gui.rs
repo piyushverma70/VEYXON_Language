@@ -68,7 +68,7 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
 
 /// Style is applied once at startup, never rebuilt per frame.
 fn apply_style(ctx: &egui::Context) {
-    let mut style = (*ctx.style()).clone();
+    let mut style = (*ctx.style_of(egui::Theme::Dark)).clone();
     style.visuals.dark_mode = true;
     style.visuals.panel_fill = BG;
     style.visuals.window_fill = BG;
@@ -90,7 +90,7 @@ fn apply_style(ctx: &egui::Context) {
     style.visuals.widgets.hovered.weak_bg_fill = CARD_HOVER;
     style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, ACCENT);
     style.visuals.widgets.active.weak_bg_fill = CARD_HOVER;
-    ctx.set_style(style);
+    ctx.set_style_of(egui::Theme::Dark, style);
 }
 
 struct App {
@@ -314,7 +314,8 @@ fn friendly_error(raw: &str) -> String {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &ui.ctx().clone();
         self.poll(ctx);
         // Smooth progress so the bar glides instead of jumping/freezing.
         if (self.shown_progress - self.progress).abs() > 0.001 {
@@ -322,18 +323,18 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
 
-        egui::SidePanel::left("rail")
-            .exact_width(196.0)
+        egui::Panel::left("rail")
+            .exact_size(196.0)
             .frame(egui::Frame::new().fill(RAIL).inner_margin(22.0))
-            .show(ctx, |ui| self.rail(ui));
+            .show(ui, |ui| self.rail(ui));
 
-        egui::TopBottomPanel::bottom("nav")
+        egui::Panel::bottom("nav")
             .frame(
                 egui::Frame::new()
                     .fill(RAIL)
                     .inner_margin(egui::Margin::symmetric(22, 14)),
             )
-            .show(ctx, |ui| self.nav_bar(ui, ctx));
+            .show(ui, |ui| self.nav_bar(ui, ctx));
 
         egui::CentralPanel::default()
             .frame(
@@ -341,7 +342,7 @@ impl eframe::App for App {
                     .fill(BG)
                     .inner_margin(egui::Margin::symmetric(40, 34)),
             )
-            .show(ctx, |ui| match self.step {
+            .show(ui, |ui| match self.step {
                 0 => self.welcome(ui),
                 1 => self.options(ui),
                 2 => self.editors_step(ui),
