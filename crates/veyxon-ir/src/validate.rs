@@ -31,6 +31,13 @@ pub fn std_param_accepts(expected: StdType, actual: IrType, arg0: Option<IrType>
         StdType::Number => actual.is_numeric(),
         StdType::AnyList => matches!(actual, IrType::List(_)),
         StdType::AnyMap => matches!(actual, IrType::Map(_, _)),
+        StdType::StringMap => {
+            actual
+                == IrType::Map(
+                    crate::ir::IrMapKeyType::String,
+                    crate::ir::IrElemType::String,
+                )
+        }
         StdType::ListElem => match arg0 {
             Some(IrType::List(el)) => actual == el.to_ir_type(),
             _ => false,
@@ -103,6 +110,10 @@ pub fn std_return_expectation(
             _ => Err("cannot resolve Map value list return type".to_string()),
         },
         Some(StdType::StringList) => exact(IrType::List(crate::ir::IrElemType::String)),
+        Some(StdType::StringMap) => exact(IrType::Map(
+            crate::ir::IrMapKeyType::String,
+            crate::ir::IrElemType::String,
+        )),
         Some(StdType::I32List) => exact(IrType::List(crate::ir::IrElemType::I32)),
         Some(StdType::TensorI32) => exact(IrType::Tensor(TensorDtype::I32)),
         Some(StdType::TensorF32) => exact(IrType::Tensor(TensorDtype::F32)),

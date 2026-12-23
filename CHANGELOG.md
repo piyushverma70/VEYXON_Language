@@ -2,6 +2,14 @@
 
 This file records user-facing changes. VEYXON v1.1.1 follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
 
+## [Unreleased]
+
+- **Input & Conversion:** New `io` module (`io.input(prompt)` reads one line from the keyboard, `R036` on end-of-input) and `convert` module (`to_number`, `to_int`, `to_string`) with clear errors on invalid number text (`R037`). Interpreter, VM, and native behave the same.
+- **JSON:** New `json` module (`parse` to `Map<String, String>`, `stringify`, `is_valid`) with 1 MiB input and depth-32 limits (`R038`).
+- **Files & Environment Everywhere:** `fs` and `env` now work in the interpreter, VM, and native Windows/Linux programs, safe by default: `fs` is confined to the program folder (`VEYXON_FS_ROOT` or the current directory; outside paths are rejected with `R021`), and `env` only reads names listed in `VEYXON_ALLOW_ENV`.
+- **Bundled Tools in Packages:** Packaging now auto-stages the LLVM tools (and the MinGW-w64 linker subset on Windows) into `<install>/tools/` when they are available at packaging time, with a `TOOLS_LICENSE.txt` note, so new users need no separate LLVM/MinGW install or PATH editing for native builds.
+- **Docs Sync:** User guide, language specification, README, and INSTALL updated to v1.1.1 (nested lists, ranges, block comments, new modules).
+
 ## [1.1.1]
 
 - **Block Comments:** `#= ... =#` multi-line comments (nesting allowed) alongside `#` line comments; unclosed block comments report `L007`. Editor syntax highlighting and block-comment toggling updated.

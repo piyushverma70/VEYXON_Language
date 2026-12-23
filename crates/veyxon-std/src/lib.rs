@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use veyxon_diag::{Diagnostic, Span};
 pub use veyxon_net_crypto::policy::{CliAllowNet, ManifestNetworkSpec, NetworkOp, NetworkPolicy};
+use veyxon_runtime::core_std;
 use veyxon_runtime::{promote_numeric_pair, MapKey, Value};
 pub use veyxon_tensor::Dtype as TensorDtypeExport;
 use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
@@ -23,6 +24,7 @@ pub enum StdType {
     ListKeys,       // Returns List<K> from arg 0 Map<K, V>
     ListVals,       // Returns List<V> from arg 0 Map<K, V>
     StringList,     // Returns List<String>
+    StringMap,      // Map<String, String> (json.parse result)
     EmptyMap,       // Returns empty Map<K, V> (requires context annotation)
     I32List,        // Accepts/returns List<i32>
     AnyTensor,      // Accepts Tensor<i32|f32|f64>
@@ -48,7 +50,8 @@ pub struct StdFnSig {
 }
 
 pub const STD_MODULES: &[&str] = &[
-    "math", "string", "time", "list", "map", "fs", "env", "net", "http", "crypto", "tensor",
+    "math", "string", "time", "list", "map", "io", "convert", "json", "fs", "env", "net", "http",
+    "crypto", "tensor",
 ];
 
 pub fn is_std_module(name: &str) -> bool {
@@ -232,6 +235,62 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             matching_args: false,
             mutates_first_arg: false,
             ret: Some(StdType::ListVals),
+        }),
+        "io.input" => Some(StdFnSig {
+            module: "io",
+            name: "input",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "convert.to_number" => Some(StdFnSig {
+            module: "convert",
+            name: "to_number",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::F64),
+        }),
+        "convert.to_int" => Some(StdFnSig {
+            module: "convert",
+            name: "to_int",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "convert.to_string" => Some(StdFnSig {
+            module: "convert",
+            name: "to_string",
+            params: &[StdType::Number],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "json.parse" => Some(StdFnSig {
+            module: "json",
+            name: "parse",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::StringMap),
+        }),
+        "json.stringify" => Some(StdFnSig {
+            module: "json",
+            name: "stringify",
+            params: &[StdType::AnyMap],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "json.is_valid" => Some(StdFnSig {
+            module: "json",
+            name: "is_valid",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
         }),
         "fs.read_text" => Some(StdFnSig {
             module: "fs",
@@ -1298,17 +1357,260 @@ pub fn call_std_with_policy(
             }
             _ => err_args(file, span, callee, "1 Tensor and 1 List<i32> indices"),
         },
-        "fs.read_text" | "fs.write_text" | "fs.exists" | "fs.list_dir" | "fs.size"
-        | "env.get" | "env.exists" => Err(Diagnostic::error(
-            "R021",
-            file,
-            span,
-            format!(
-                "Standard library function '{}' requires a capability-scoped WASI runtime and is disabled on unrestricted host execution.",
-                callee
-            ),
-            "Compile with 'veyxon build <file.vy> --target wasm32-wasip2' and run with explicit Wasmtime --dir / --env permissions.",
-        )),
+        "io.input" => match &args {
+            [Value::String(prompt)] => {
+                use std::io::Write as _;
+                print!("{}", prompt);
+                let _ = std::io::stdout().flush();
+                let mut line = String::new();
+                match std::io::stdin().read_line(&mut line) {
+                    Ok(0) => Err(Diagnostic::error(
+                        "R036",
+                        file,
+                        span,
+                        "No input available: standard input reached end-of-file in 'io.input'.",
+                        "Run the program in a terminal and type a line, or pipe input into it.",
+                    )),
+                    Ok(_) => {
+                        if line.ends_with('\n') {
+                            line.pop();
+                            if line.ends_with('\r') {
+                                line.pop();
+                            }
+                        }
+                        Ok(Value::String(line))
+                    }
+                    Err(e) => Err(Diagnostic::error(
+                        "R036",
+                        file,
+                        span,
+                        format!("Could not read input in 'io.input': {}.", e),
+                        "Run the program in a terminal and type a line, or pipe input into it.",
+                    )),
+                }
+            }
+            _ => err_args(file, span, callee, "1 String prompt"),
+        },
+        "convert.to_number" => match &args {
+            [Value::String(s)] => core_std::parse_number(s).map(Value::Float).map_err(|e| {
+                Diagnostic::error(
+                    "R037",
+                    file,
+                    span,
+                    format!("Cannot convert to a number in 'convert.to_number': {}", e),
+                    "Pass numeric text such as \"42\" or \"2.5\", for example from 'io.input'.",
+                )
+            }),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "convert.to_int" => match &args {
+            [Value::String(s)] => core_std::parse_int(s).map(Value::Int).map_err(|e| {
+                Diagnostic::error(
+                    "R037",
+                    file,
+                    span,
+                    format!("Cannot convert to an integer in 'convert.to_int': {}", e),
+                    "Pass integer text such as \"42\" or \"-7\"; float text like \"42.0\" is not accepted.",
+                )
+            }),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "convert.to_string" => match &args {
+            [v] if v.is_numeric() => Ok(Value::String(v.display_text())),
+            _ => err_args(file, span, callee, "1 number (i32, i64, f32, or f64)"),
+        },
+        "json.parse" => match &args {
+            [Value::String(s)] => core_std::json_parse_object(s)
+                .map(|map| {
+                    Value::map(
+                        map.into_iter()
+                            .map(|(k, v)| (MapKey::String(k), Value::String(v)))
+                            .collect(),
+                    )
+                })
+                .map_err(|e| {
+                    Diagnostic::error(
+                        "R038",
+                        file,
+                        span,
+                        format!("Cannot parse JSON in 'json.parse': {}", e),
+                        "Pass a JSON object such as \"{\\\"name\\\": \\\"value\\\"}\".",
+                    )
+                }),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "json.stringify" => match &args {
+            [Value::Map(rc)] => {
+                let mut map = BTreeMap::new();
+                for (k, v) in rc.borrow().iter() {
+                    match (k, v) {
+                        (MapKey::String(key), Value::String(val)) => {
+                            map.insert(key.clone(), val.clone());
+                        }
+                        _ => {
+                            return Err(Diagnostic::error(
+                                "R003",
+                                file,
+                                span,
+                                format!(
+                                    "Type mismatch in 'json.stringify': expected 'Map<String, String>', got '{}'.",
+                                    args[0].type_name()
+                                ),
+                                "Pass a Map<String, String>, for example the result of 'json.parse'.",
+                            ));
+                        }
+                    }
+                }
+                Ok(Value::String(core_std::json_stringify_object(&map)))
+            }
+            _ => err_args(file, span, callee, "1 Map<String, String>"),
+        },
+        "json.is_valid" => match &args {
+            [Value::String(s)] => Ok(Value::Bool(core_std::json_is_valid(s))),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "fs.read_text" => match &args {
+            [Value::String(path)] => {
+                let resolved = sandbox_path(file, span, path)?;
+                use std::io::Read as _;
+                let meta = std::fs::metadata(&resolved).map_err(|e| fs_error(file, span, callee, path, &e))?;
+                if meta.is_dir() {
+                    return Err(fs_error_msg(
+                        file,
+                        span,
+                        format!("'{}' is a folder, not a file, in 'fs.read_text'.", path),
+                        "Pass the path of a text file inside the program folder.",
+                    ));
+                }
+                if meta.len() > FS_MAX_TEXT_BYTES {
+                    return Err(fs_error_msg(
+                        file,
+                        span,
+                        format!(
+                            "File '{}' is too large to read as text ({} bytes); the limit is {} bytes.",
+                            path,
+                            meta.len(),
+                            FS_MAX_TEXT_BYTES
+                        ),
+                        "Read a smaller text file (10 MiB or less).",
+                    ));
+                }
+                let mut content = String::new();
+                std::fs::File::open(&resolved)
+                    .and_then(|f| f.take(FS_MAX_TEXT_BYTES + 1).read_to_string(&mut content))
+                    .map_err(|e| fs_error(file, span, callee, path, &e))?;
+                if content.len() as u64 > FS_MAX_TEXT_BYTES {
+                    return Err(fs_error_msg(
+                        file,
+                        span,
+                        format!("File '{}' is too large to read as text; the limit is {} bytes.", path, FS_MAX_TEXT_BYTES),
+                        "Read a smaller text file (10 MiB or less).",
+                    ));
+                }
+                Ok(Value::String(content))
+            }
+            _ => err_args(file, span, callee, "1 String path"),
+        },
+        "fs.write_text" => match &args {
+            [Value::String(path), Value::String(content)] => {
+                let resolved = sandbox_path(file, span, path)?;
+                if resolved.is_dir() {
+                    return Err(fs_error_msg(
+                        file,
+                        span,
+                        format!("'{}' is a folder, not a file, in 'fs.write_text'.", path),
+                        "Pass the path of a text file inside the program folder.",
+                    ));
+                }
+                match resolved.parent() {
+                    Some(parent) if parent.is_dir() => {}
+                    _ => {
+                        return Err(fs_error_msg(
+                            file,
+                            span,
+                            format!("Parent folder of '{}' does not exist in 'fs.write_text'.", path),
+                            "Create the folder first; 'fs.write_text' does not create folders.",
+                        ));
+                    }
+                }
+                std::fs::write(&resolved, content)
+                    .map(|_| Value::Unit)
+                    .map_err(|e| fs_error(file, span, callee, path, &e))
+            }
+            _ => err_args(file, span, callee, "String path and String content"),
+        },
+        "fs.exists" => match &args {
+            [Value::String(path)] => {
+                let resolved = sandbox_path(file, span, path)?;
+                Ok(Value::Bool(resolved.exists()))
+            }
+            _ => err_args(file, span, callee, "1 String path"),
+        },
+        "fs.list_dir" => match &args {
+            [Value::String(path)] => {
+                let resolved = sandbox_path(file, span, path)?;
+                let entries = std::fs::read_dir(&resolved)
+                    .map_err(|e| fs_error(file, span, callee, path, &e))?;
+                let mut names: Vec<String> = Vec::new();
+                for entry in entries {
+                    let entry = entry.map_err(|e| fs_error(file, span, callee, path, &e))?;
+                    names.push(entry.file_name().to_string_lossy().into_owned());
+                }
+                names.sort();
+                Ok(Value::list(names.into_iter().map(Value::String).collect()))
+            }
+            _ => err_args(file, span, callee, "1 String path"),
+        },
+        "fs.size" => match &args {
+            [Value::String(path)] => {
+                let resolved = sandbox_path(file, span, path)?;
+                let meta = std::fs::metadata(&resolved)
+                    .map_err(|e| fs_error(file, span, callee, path, &e))?;
+                i32::try_from(meta.len()).map(Value::Int).map_err(|_| {
+                    fs_error_msg(
+                        file,
+                        span,
+                        format!("Size of '{}' exceeds the i32 range in 'fs.size'.", path),
+                        "Use 'fs.size' on a file smaller than 2 GiB.",
+                    )
+                })
+            }
+            _ => err_args(file, span, callee, "1 String path"),
+        },
+        "env.get" => match &args {
+            [Value::String(name)] => {
+                if !core_std::env_allowed(name) {
+                    return Err(env_denied(file, span, callee, name));
+                }
+                match std::env::var(name) {
+                    Ok(value) => Ok(Value::String(value)),
+                    Err(std::env::VarError::NotPresent) => Err(Diagnostic::error(
+                        "R023",
+                        file,
+                        span,
+                        format!("Environment variable '{}' is allowed but not set.", name),
+                        "Set the variable before running, or check 'env.exists' first.",
+                    )),
+                    Err(std::env::VarError::NotUnicode(_)) => Err(Diagnostic::error(
+                        "R023",
+                        file,
+                        span,
+                        format!("Environment variable '{}' does not contain valid UTF-8 text.", name),
+                        "Set the variable to UTF-8 text before running.",
+                    )),
+                }
+            }
+            _ => err_args(file, span, callee, "1 String name"),
+        },
+        "env.exists" => match &args {
+            [Value::String(name)] => {
+                if !core_std::env_allowed(name) {
+                    return Err(env_denied(file, span, callee, name));
+                }
+                Ok(Value::Bool(std::env::var_os(name).is_some()))
+            }
+            _ => err_args(file, span, callee, "1 String name"),
+        },
         _ => Err(Diagnostic::error(
             "R007",
             file,
@@ -1317,6 +1619,55 @@ pub fn call_std_with_policy(
             "Check the module name and function spelling.",
         )),
     }
+}
+
+/// Maximum file size `fs.read_text` will load (10 MiB).
+const FS_MAX_TEXT_BYTES: u64 = 10 * 1024 * 1024;
+
+fn sandbox_path(file: &str, span: Span, path: &str) -> Result<std::path::PathBuf, Diagnostic> {
+    core_std::fs_sandbox_path(path).map_err(|e| {
+        Diagnostic::error(
+            "R021",
+            file,
+            span,
+            e,
+            "Use a relative path inside the program folder, such as \"data.txt\" or \"notes/today.txt\".",
+        )
+    })
+}
+
+fn fs_error(file: &str, span: Span, callee: &str, path: &str, err: &std::io::Error) -> Diagnostic {
+    let hint = if err.kind() == std::io::ErrorKind::NotFound {
+        "Check that the path exists inside the program folder, or create it with 'fs.write_text' first."
+    } else if err.kind() == std::io::ErrorKind::InvalidData {
+        "The file is not valid UTF-8 text; 'fs.read_text' reads text files only."
+    } else {
+        "Check the path and file permissions inside the program folder."
+    };
+    Diagnostic::error(
+        "R022",
+        file,
+        span,
+        format!("Filesystem error in '{}' for '{}': {}.", callee, path, err),
+        hint,
+    )
+}
+
+fn fs_error_msg(file: &str, span: Span, message: String, hint: &str) -> Diagnostic {
+    Diagnostic::error("R022", file, span, message, hint)
+}
+
+fn env_denied(file: &str, span: Span, callee: &str, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        "R021",
+        file,
+        span,
+        format!(
+            "Environment variable '{}' is not allowed in '{}'.",
+            name, callee
+        ),
+        "Allow it explicitly by listing it in VEYXON_ALLOW_ENV, for example VEYXON_ALLOW_ENV=NAME.",
+    )
 }
 
 fn tensor_diag(file: &str, span: Span, err: veyxon_tensor::TensorError) -> Diagnostic {

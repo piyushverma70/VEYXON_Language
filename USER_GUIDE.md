@@ -1,12 +1,12 @@
 # VEYXON User Guide & Beginner Tutorial
 
-> **Status:** v1.0.0 Stable (published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.0.0.vsix`), and optional compiler prerequisites.
+> **Status:** v1.1.1 (Easy Setup line; v1.0.0 Stable published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.1.1.vsix`), and optional compiler prerequisites.
 
 ---
 
 ## 1. Installing or Building VEYXON
 
-For prebuilt v1.0.0 Stable Windows and Linux packages, see [INSTALL.md](./INSTALL.md).
+For prebuilt v1.1.1 Windows and Linux packages, see [INSTALL.md](./INSTALL.md). The Windows installer is graphical; Linux installation is command-based.
 
 To build from source (`1.100.1` Rust toolchain pinned in CI):
 
@@ -16,7 +16,7 @@ cargo build --release --locked -p veyxon-rt-native -p veyxon-cli
 # Binary output: target/release/veyxon (or target/release/veyxon.exe on Windows)
 ```
 
-- **Native compilation (`veyxon build`)** additionally requires LLVM (`llvm-as`, `opt`, `llc`) and a target C linker:
+- **Native compilation (`veyxon build`)** uses LLVM (`llvm-as`, `opt`, `llc`) and a target C linker. Release packages bundle the LLVM tools (and, on Windows, the MinGW-w64 linker subset) under `<install>/tools/` when they are available at packaging time, and `veyxon doctor` checks the bundled tools first — so a separate install is usually not needed. Building from source uses:
   - Windows x64: MinGW-w64 `gcc`
   - Linux x64: `gcc` / `cc` / `clang` + `libc6-dev`
   - Android ARM64 (`--target android-arm64`): Android NDK r30+ + Rust `aarch64-linux-android` target
@@ -131,11 +131,52 @@ map.set(ages, "Alice", 25)
 show "alice={map.get(ages, "Alice")}"
 ```
 
-*(Note: Nested collections like `List<List<i32>>` are not yet supported.)*
+Nested lists such as `[[1, 2], [3, 4]]` are supported (since v1.1.0), as are ranges `1..10` / `1..=10`, `i64` and `f32` types, return-type annotations (`-> i32`), and multi-line comments `#= ... =#`.
 
 ---
 
-## 7. Modules, Packages & Testing
+## 7. Input, Conversion, JSON & Files
+
+Ask the user and convert the answer:
+
+```veyxon
+use io
+use convert
+
+name = io.input("Your name: ")
+age = convert.to_int(io.input("Your age: "))
+show "Hello, {name}. Next year you will be {age + 1}."
+show convert.to_number("42.5") * 2
+show convert.to_string(42)
+```
+
+Invalid number text stops the program with a clear error (`R037`); end-of-input on `io.input` reports `R036`.
+
+JSON (values are kept as text, nested values as compact JSON text; input limit 1 MiB, depth limit 32):
+
+```veyxon
+use json
+use map
+
+data = json.parse("\{\"name\": \"Piyush\", \"age\": 25}")
+show map.get(data, "name")
+show json.is_valid("\{\"ok\": true}")
+show json.stringify(data)
+```
+
+Files and environment are safe by default: `fs` only works **inside the program folder** (the current directory, or `VEYXON_FS_ROOT` when set) — paths outside it are rejected (`R021`). `env` only reads names listed in `VEYXON_ALLOW_ENV` (comma-separated).
+
+```veyxon
+use fs
+
+fs.write_text("notes.txt", "Hello from VEYXON")
+show fs.read_text("notes.txt")
+show fs.exists("notes.txt")
+```
+
+---
+
+## 8. Modules, Packages & Testing
 
 Import functions from a local file:
 
@@ -161,13 +202,13 @@ veyxon test examples/stdlib/math_test.vy
 
 ---
 
-## 8. Execution Targets & Limitations
+## 9. Execution Targets & Limitations
 
-- `veyxon file.vy` / `veyxon run file.vy` — Tree-walk interpreter (supports all non-WASI-exclusive modules).
+- `veyxon file.vy` / `veyxon run file.vy` — Tree-walk interpreter.
 - `veyxon vm file.vy` — Register bytecode VM.
 - `veyxon build file.vy --release` — Native executable via LLVM.
 - `veyxon build file.vy --target android-arm64 --release` — Android ARM64 ELF executable (CLI/ADB `/data/local/tmp` only; no APK/JNI yet).
-- `veyxon build file.vy --target wasm32-web` — Browser/Node WebAssembly (`fs`, `env`, `net`, `http`, `crypto`, `tensor` are disabled with `WASM001`).
+- `veyxon build file.vy --target wasm32-web` — Browser/Node WebAssembly (`io`, `convert`, `json`, `fs`, `env`, `net`, `http`, `crypto`, `tensor` are disabled with `WASM001`).
 - `veyxon build file.vy --target wasm32-wasip2` — WASI 0.2 Component Model (supports capability-scoped `fs` and `env` via Wasmtime `--dir` / `--env`, plus `tensor`).
 - `veyxon lsp` — Language Server Protocol over stdio for IDE integration.
 - `veyxon repl` — Interactive REPL.

@@ -1045,7 +1045,7 @@ impl Checker {
                         *span,
                         format!("Unknown standard library module '{}'.", module),
                         format!(
-                            "Available standard library modules are: math, string, time. For a local file, use quotes: use \"{}.vy\".",
+                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.vy\".",
                             module
                         ),
                     );
@@ -1701,7 +1701,7 @@ impl Checker {
                 "S012",
                 span,
                 format!("Unknown standard library module '{}'.", module),
-                "Available standard library modules are: math, string, time, list, map.",
+                "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor.",
             );
             return Type::Unknown;
         }
@@ -1759,6 +1759,7 @@ impl Checker {
                     _ => Type::Unknown,
                 },
                 StdType::StringList => Type::List(Box::new(Type::String)),
+                StdType::StringMap => Type::Map(Box::new(Type::String), Box::new(Type::String)),
                 StdType::I32List => Type::List(Box::new(Type::I32)),
                 StdType::TensorI32 => Type::Tensor(TensorDtype::I32),
                 StdType::TensorF32 => Type::Tensor(TensorDtype::F32),
@@ -1845,7 +1846,7 @@ impl Checker {
                 StdType::Unit => *actual == Type::Unit,
                 StdType::Number => actual.is_numeric(),
                 StdType::AnyList => actual.is_list(),
-                StdType::AnyMap => actual.is_map(),
+                StdType::AnyMap | StdType::StringMap => actual.is_map(),
                 StdType::ListElem => match arg0_ty {
                     Some(Type::List(elem)) => actual.can_convert_to(elem),
                     _ => true,

@@ -11,7 +11,8 @@ pub const MANIFEST_FILE: &str = "veyxon.toml";
 pub const SUPPORTED_EDITION: &str = "1";
 
 pub const RESERVED_STD_MODULES: &[&str] = &[
-    "math", "string", "time", "list", "map", "fs", "env", "net", "http", "crypto", "tensor",
+    "math", "string", "time", "list", "map", "io", "convert", "json", "fs", "env", "net", "http",
+    "crypto", "tensor",
 ];
 
 pub fn is_reserved_std_module(name: &str) -> bool {

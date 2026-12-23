@@ -1,6 +1,6 @@
 # VEYXON Language Specification
 
-**Status:** v1.0.0 Stable Specification (published 21 December 2026; M9.5 freeze baseline + M9.6.1 network sandbox)  
+**Status:** v1.1.1 Specification (v1.0.0 Stable published 21 December 2026; Easy Setup line adds ranges, nested lists, `i64`/`f32`, return annotations, block comments, `io`/`convert`/`json`, and sandboxed native `fs`/`env`)  
 **Labels:** `CONFIRMED` | `PROPOSED` | `OPEN` | `PENDING_FOUNDER_APPROVAL`
 
 > This specification documents the VEYXON programming language as actually implemented and verified across the workspace compiler, interpreter, bytecode VM, LLVM native backend, browser WebAssembly backend, WASI 0.2 backend, and test suite at Milestone 9.5. Unapproved proposals and open design questions are explicitly marked and are **not** frozen without founder approval.
@@ -108,8 +108,11 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 | `time` | `now` | All backends |
 | `list` | `length`, `push`, `pop`, `remove` | All backends |
 | `map` | `new`, `set`, `get`, `contains`, `remove`, `length`, `keys`, `values` | All backends |
-| `fs` | `read_text`, `write_text`, `exists`, `list_dir`, `size` | `wasm32-wasip2` only (`R021`/`LLVM001`/`WASM001` elsewhere) |
-| `env` | `get`, `exists` | `wasm32-wasip2` only (`R021`/`LLVM001`/`WASM001` elsewhere) |
+| `io` | `input` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
+| `convert` | `to_number`, `to_int`, `to_string` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
+| `json` | `parse`, `stringify`, `is_valid` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
+| `fs` | `read_text`, `write_text`, `exists`, `list_dir`, `size` | Native (Win/Linux/Android), Interpreter, VM — sandboxed to the program folder (`VEYXON_FS_ROOT` or cwd; outside paths `R021`); `wasm32-wasip2` via Wasmtime `--dir`; `WASM001` on Web |
+| `env` | `get`, `exists` | Native (Win/Linux/Android), Interpreter, VM — allowlist only (`VEYXON_ALLOW_ENV`; otherwise `R021`); `wasm32-wasip2` via Wasmtime `--env`; `WASM001` on Web |
 | `net` | `resolve`, `tcp_send`, `udp_send` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
 | `http` | `get`, `get_status`, `get_with_timeout`, `post`, `post_status` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
 | `crypto` | `sha256_hex`, `sha512_hex`, `hmac_sha256_hex`, `random_hex`, `ed25519_verify`, `constant_time_eq` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
@@ -124,7 +127,7 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 All stages emit structured diagnostics (`veyxon-diag`) with code, file, line/column, message, and fix hint:
 - `L*`: Lexer errors | `P*`: Parser errors | `M*`: Module/import errors | `S*`: Semantic/type errors
 - `IR*`: Typed IR errors | `VM*`: Bytecode VM errors | `LLVM*`: Native backend errors | `WASM*`: WebAssembly/WASI errors
-- `R*`: Runtime traps (`R005` overflow, `R006` div/mod zero, `R013` list OOB, `R016` missing map key, `R021`–`R023` WASI capability traps, `R024`–`R026` net/http/crypto errors, `R030`–`R035` tensor errors)
+- `R*`: Runtime traps (`R005` overflow, `R006` div/mod zero, `R013` list OOB, `R016` missing map key, `R021`–`R023` capability traps (fs/env sandbox and allowlist), `R036` input end-of-file, `R037` conversion, `R038` JSON, `R024`–`R026` net/http/crypto errors, `R030`–`R035` tensor errors)
 
 ---
 
@@ -132,8 +135,8 @@ All stages emit structured diagnostics (`veyxon-diag`) with code, file, line/col
 
 ### V1.0 Feature Classification (`D-023`)
 - **Supported in V1.0:** Core confirmed syntax (`D-014`–`D-021`), `i32`/`f64`/`Bool`/`String`/`Unit`, `if`/`else if`/`else`, `repeat`/`while`/`for` + ranges, `break`/`continue`, fixpoint function inference, `List<T>`, `Map<K, V>`, `math`/`string`/`time`/`list`/`map`, relative `.vy` modules, `veyxon {run, check, vm, build, test, lsp, pkg}`.
-- **Supported with Documented Limitations:** `use <pkg>` flat top-level function import (`Q-017`), `android-arm64` ELF executable cross-compilation (no APK/JNI), `net`/`http`/`crypto` synchronous bounded APIs (enforced by M9.6.1 manifest/standalone network sandbox `D-024`/`D-025` for VEYXON-managed APIs; not OS-level isolation), `fs`/`env` (`wasm32-wasip2` only), `tensor` (CPU rank 1–8 contiguous only). Platform capabilities are **not** identical across Windows, Linux, Android, and Web; each backend's verified limitations are documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
-- **Deferred Beyond V1.0:** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`structs`/`classes`/`traits`, `Q-006`), `Result<T, E>` / exceptions (`Q-005`), nested collections (`Q-020`), `Option<T>` (`P-004`), sized integer types (`i8`–`u64`), Android APK/Gradle/JNI, GPU/BLAS tensors.
+- **Supported with Documented Limitations:** `use <pkg>` flat top-level function import (`Q-017`), `android-arm64` ELF executable cross-compilation (no APK/JNI), `net`/`http`/`crypto` synchronous bounded APIs (enforced by M9.6.1 manifest/standalone network sandbox `D-024`/`D-025` for VEYXON-managed APIs; not OS-level isolation), `fs`/`env` (sandboxed/allowlisted on Native, Interpreter, and VM; capability-scoped on `wasm32-wasip2`), `tensor` (CPU rank 1–8 contiguous only). Platform capabilities are **not** identical across Windows, Linux, Android, and Web; each backend's verified limitations are documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
+- **Deferred Beyond V1.0:** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`structs`/`classes`/`traits`, `Q-006`), `Result<T, E>` / exceptions (`Q-005`), `Option<T>` (`P-004`), sized integer types (`i8`–`u64`), Android APK/Gradle/JNI, GPU/BLAS tensors.
 - **Not Supported:** macOS and iOS (`D-009`), dynamic `Any` (`Q-008`), inline `unsafe` FFI syntax.
 
 ### Compatibility Policy (`CONFIRMED`, `D-023`)

@@ -388,3 +388,89 @@ show fib(25)
 ";
     assert_eq!(run_both(src), vec!["75025"]);
 }
+
+// ---- io / convert / json / fs / env stdlib ----
+
+#[test]
+fn convert_number_int_string() {
+    let src = "\
+use convert
+show convert.to_number(\"2.5\") + 1.5
+show convert.to_int(\" -42 \") + 2
+show convert.to_string(42)
+show convert.to_string(2.5)
+";
+    assert_eq!(run_both(src), vec!["4.0", "-40", "42", "2.5"]);
+    run_both_err(
+        "use convert\nshow convert.to_int(\"42.0\")\n",
+        "R037",
+        "R037",
+    );
+    run_both_err(
+        "use convert\nshow convert.to_number(\"not a number\")\n",
+        "R037",
+        "R037",
+    );
+}
+
+#[test]
+fn json_parse_stringify_is_valid() {
+    let src = "\
+use json
+use map
+data = json.parse(\"\\{\\\"name\\\": \\\"Piyush\\\", \\\"age\\\": 22, \\\"ok\\\": true\\}\")
+show map.get(data, \"name\")
+show map.get(data, \"age\")
+show map.get(data, \"ok\")
+show json.stringify(data)
+show json.is_valid(\"[1, 2, 3]\")
+show json.is_valid(\"\\{bad json\\}\")
+";
+    assert_eq!(
+        run_both(src),
+        vec![
+            "Piyush",
+            "22",
+            "true",
+            "{\"age\":\"22\",\"name\":\"Piyush\",\"ok\":\"true\"}",
+            "true",
+            "false",
+        ]
+    );
+    run_both_err("use json\nshow json.parse(\"[1, 2]\")\n", "R038", "R038");
+}
+
+#[test]
+fn fs_write_read_exists_inside_sandbox() {
+    // Unique file inside the test process working directory (the sandbox
+    // root), removed afterwards. Both runtimes run the same program.
+    let name = format!("veyxon_conformance_fs_{}.txt", std::process::id());
+    let _ = std::fs::remove_file(&name);
+    let src = format!(
+        "\
+use fs
+fs.write_text(\"{name}\", \"hello veyxon\")
+show fs.exists(\"{name}\")
+show fs.read_text(\"{name}\")
+show fs.size(\"{name}\")
+"
+    );
+    let out = run_both(&src);
+    let _ = std::fs::remove_file(&name);
+    assert_eq!(out, vec!["true", "hello veyxon", "12"]);
+}
+
+#[test]
+fn fs_and_env_outside_sandbox_are_denied() {
+    run_both_err(
+        "use fs\nshow fs.read_text(\"/sandbox/a.txt\")\n",
+        "R021",
+        "R021",
+    );
+    run_both_err(
+        "use fs\nshow fs.read_text(\"../outside.txt\")\n",
+        "R021",
+        "R021",
+    );
+    run_both_err("use env\nshow env.get(\"VEYXON_TEST\")\n", "R021", "R021");
+}

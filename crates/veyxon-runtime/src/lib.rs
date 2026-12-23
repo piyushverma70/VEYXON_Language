@@ -1,3 +1,5 @@
+pub mod core_std;
+
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
