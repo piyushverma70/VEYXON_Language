@@ -105,6 +105,27 @@ pub enum Stmt {
         expr: Expr,
         span: Span,
     },
+    /// v1.2 struct declaration. Eliminated by the desugar pass in
+    /// `crate::desugar` before semantic analysis / execution.
+    StructDecl {
+        name: String,
+        fields: Vec<Param>,
+        methods: Vec<Stmt>,
+        span: Span,
+    },
+    /// v1.2 namespaced import `import helpers`. Eliminated by desugar
+    /// (kept distinct from `use <pkg>` package imports).
+    Import {
+        module: String,
+        span: Span,
+    },
+    /// v1.2 field assignment `p.x = v`. Eliminated by desugar.
+    FieldAssign {
+        target: String,
+        field: String,
+        value: Expr,
+        span: Span,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,6 +216,23 @@ pub enum Expr {
     Call {
         callee: String,
         args: Vec<Expr>,
+        span: Span,
+    },
+    /// v1.2 field access `p.x` / `r.message` / `r.value`. Eliminated by desugar.
+    Field {
+        target: Box<Expr>,
+        field: String,
+        span: Span,
+    },
+    /// v1.2 error value `error "message"`. Eliminated by desugar.
+    ErrorValue {
+        message: Box<Expr>,
+        span: Span,
+    },
+    /// v1.2 `expr is error` / `expr is not error`. Eliminated by desugar.
+    IsError {
+        expr: Box<Expr>,
+        negated: bool,
         span: Span,
     },
 }

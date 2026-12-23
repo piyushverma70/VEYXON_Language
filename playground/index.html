@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEYXON Playground — Try VEYXON in your browser</title>
+<meta name="description" content="Write and run VEYXON code online. No login, no install — it runs fully in your browser.">
+<style>
+  :root{
+    --navy:#0B1120; --panel:#0F172A; --panel2:#111C33; --line:#1E293B;
+    --violet:#6366F1; --violet-dark:#4F46E5; --sky:#38BDF8;
+    --text:#F8FAFC; --muted:#94A3B8; --error:#F87171; --ok:#34D399;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--navy);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:14px 20px;
+         border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .logo{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;
+        letter-spacing:.5px}
+  .logo span{color:var(--muted);font-weight:500;font-size:15px}
+  .tagline{color:var(--muted);font-size:14px;margin-left:auto}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:16px;
+       padding:16px 20px;max-width:1400px;margin:0 auto}
+  .pane{background:var(--panel);border:1px solid var(--line);
+        border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+  .pane-head{display:flex;align-items:center;gap:10px;padding:10px 14px;
+             border-bottom:1px solid var(--line);background:var(--panel2);
+             flex-wrap:wrap}
+  .pane-head h2{font-size:14px;margin:0;font-weight:600;color:var(--muted);
+                text-transform:uppercase;letter-spacing:.08em}
+  select,button{font:inherit;font-size:14px;border-radius:8px;cursor:pointer}
+  select{background:var(--navy);color:var(--text);border:1px solid var(--line);
+         padding:7px 10px;margin-left:auto}
+  button{border:1px solid var(--line);background:var(--navy);color:var(--text);
+         padding:7px 14px}
+  button:hover{border-color:var(--violet)}
+  #run{background:var(--violet);border-color:var(--violet);color:#fff;
+       font-weight:700;padding:7px 22px}
+  #run:hover{background:var(--violet-dark)}
+  textarea{flex:1;min-height:420px;resize:vertical;border:0;outline:none;
+           background:transparent;color:var(--text);padding:14px;
+           font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+           font-size:15px;line-height:1.55;tab-size:4;white-space:pre}
+  #output{flex:1;min-height:420px;margin:0;padding:14px;overflow:auto;
+          font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+          font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  #output .placeholder{color:var(--muted)}
+  #output .error{color:var(--error)}
+  #output .done{color:var(--ok)}
+  footer{padding:4px 20px 22px;max-width:1400px;margin:0 auto;
+         color:var(--muted);font-size:13.5px;line-height:1.6}
+  footer code{background:var(--panel2);border:1px solid var(--line);
+              border-radius:5px;padding:1px 6px;font-size:12.5px}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr;padding:12px}
+    textarea,#output{min-height:300px}
+    .tagline{margin-left:0;width:100%}
+    select{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/>
+      </linearGradient></defs>
+      <path d="M4 5 L16 27 L28 5 L21.5 5 L16 16.5 L10.5 5 Z" fill="url(#g)"/>
+    </svg>
+    VEYXON <span>Playground</span>
+  </div>
+  <div class="tagline">Write VEYXON and run it right here. No login, no install.</div>
+</header>
+
+<main>
+  <section class="pane">
+    <div class="pane-head">
+      <h2>Code</h2>
+      <select id="examples" aria-label="Load an example"></select>
+      <button id="run" type="button">&#9654; Run</button>
+    </div>
+    <textarea id="editor" spellcheck="false" aria-label="VEYXON code editor"></textarea>
+  </section>
+  <section class="pane">
+    <div class="pane-head">
+      <h2>Output</h2>
+      <button id="clear" type="button" style="margin-left:auto">Clear</button>
+    </div>
+    <pre id="output"><span class="placeholder">Press Run (or Ctrl+Enter) and the output will appear here.</span></pre>
+  </section>
+</main>
+
+<footer>
+  This playground runs a learning subset of VEYXON fully in your browser —
+  nothing is sent to a server. Supported: <code>show</code>, <code>var</code> and
+  immutable variables, <code>if / else if / else</code>, <code>repeat</code>,
+  <code>while</code>, <code>for i in 1..=5</code>, functions, lists, string
+  interpolation <code>"Hi {name}"</code>, <code>use math</code>, structs with
+  methods, and error values (<code>return error "msg"</code>,
+  <code>if r is error</code>). Whole-number division gives a whole number,
+  like <code>i32</code> in VEYXON: <code>10 / 3</code> is <code>3</code>.
+</footer>
+
+<script src="veyxon.js"></script>
+<script>
+"use strict";
+var EXAMPLES = {
+  "Hello, VEYXON": [
+    '# Welcome to the VEYXON Playground!',
+    '# Press Run, then try changing the values.',
+    '',
+    'name = "Piyush"',
+    'age: i32 = 22',
+    'var score = 100',
+    'score = score + 5',
+    '',
+    'show "Hello, {name}"',
+    'show "Age: {age}, Score: {score}"',
+    '',
+    'if age >= 18',
+    '    show "Adult"',
+    'else',
+    '    show "Minor"',
+    'end'
+  ].join("\n"),
+
+  "Loops": [
+    'repeat 3 times',
+    '    show "Hello"',
+    'end',
+    '',
+    'for i in 1..=5',
+    '    show "Count {i}"',
+    'end',
+    '',
+    'var total = 0',
+    'for n in 1..11',
+    '    total = total + n',
+    'end',
+    'show "Sum of 1 to 10 = {total}"',
+    '',
+    'var count = 3',
+    'while count > 0',
+    '    show count',
+    '    count = count - 1',
+    'end',
+    'show "Go!"'
+  ].join("\n"),
+
+  "Functions": [
+    'function add(a, b)',
+    '    return a + b',
+    'end',
+    '',
+    'function greet(name)',
+    '    show "Hello, {name}!"',
+    'end',
+    '',
+    'greet("World")',
+    'show add(10, 20)',
+    'show "2 + 3 = {add(2, 3)}"',
+    '',
+    '# Recursion works too',
+    'function fact(n)',
+    '    if n <= 1',
+    '        return 1',
+    '    end',
+    '    return n * fact(n - 1)',
+    'end',
+    'show "5! = {fact(5)}"'
+  ].join("\n"),
+
+  "Lists and Math": [
+    'use list',
+    'use math',
+    '',
+    'numbers = [10, 20, 30, 40]',
+    'show numbers[0]',
+    'show "Length: {list.length(numbers)}"',
+    '',
+    'var names = ["Alice", "Bob"]',
+    'list.push(names, "Charlie")',
+    'show names',
+    '',
+    'for n in numbers',
+    '    show n * 2',
+    'end',
+    '',
+    'show math.abs(-7)',
+    'show math.max(10, 4)',
+    'show math.sqrt(25)',
+    'show math.pow(2, 10)'
+  ].join("\n"),
+
+  "Structs": [
+    'struct Point',
+    '    x: i32',
+    '    y: i32',
+    '',
+    '    function length_squared(self)',
+    '        return self.x * self.x + self.y * self.y',
+    '    end',
+    '',
+    '    function move(self, dx, dy)',
+    '        self.x = self.x + dx',
+    '        self.y = self.y + dy',
+    '    end',
+    'end',
+    '',
+    'p = Point(3, 4)',
+    'show "x = {p.x}, y = {p.y}"',
+    'show "length squared = {p.length_squared()}"',
+    'p.move(1, 1)',
+    'show p'
+  ].join("\n"),
+
+  "Error handling": [
+    'function divide(a, b)',
+    '    if b == 0',
+    '        return error "cannot divide by zero"',
+    '    end',
+    '    return a / b',
+    'end',
+    '',
+    'r = divide(10, 0)',
+    'if r is error',
+    '    show "Failed: {r.message}"',
+    'else',
+    '    show r',
+    'end',
+    '',
+    'ok = divide(10, 2)',
+    'if ok is not error',
+    '    show "Result: {ok}"',
+    'end'
+  ].join("\n"),
+
+  "FizzBuzz": [
+    'for i in 1..=15',
+    '    if i % 15 == 0',
+    '        show "FizzBuzz"',
+    '    else if i % 3 == 0',
+    '        show "Fizz"',
+    '    else if i % 5 == 0',
+    '        show "Buzz"',
+    '    else',
+    '        show i',
+    '    end',
+    'end'
+  ].join("\n")
+};
+
+var editor = document.getElementById("editor");
+var output = document.getElementById("output");
+var select = document.getElementById("examples");
+
+Object.keys(EXAMPLES).forEach(function (name) {
+  var opt = document.createElement("option");
+  opt.value = name;
+  opt.textContent = "Example: " + name;
+  select.appendChild(opt);
+});
+editor.value = EXAMPLES["Hello, VEYXON"];
+
+select.addEventListener("change", function () {
+  editor.value = EXAMPLES[select.value];
+  editor.focus();
+});
+
+function runCode() {
+  var result = Veyxon.run(editor.value);
+  output.textContent = "";
+  result.output.forEach(function (line) {
+    output.appendChild(document.createTextNode(line + "\n"));
+  });
+  var note = document.createElement("span");
+  if (result.error) {
+    note.className = "error";
+    note.textContent = (result.output.length ? "\n" : "") + "Error: " + result.error;
+  } else {
+    note.className = "done";
+    note.textContent = (result.output.length ? "\n" : "") + "Done. No errors.";
+  }
+  output.appendChild(note);
+}
+
+document.getElementById("run").addEventListener("click", runCode);
+document.getElementById("clear").addEventListener("click", function () {
+  output.innerHTML = '<span class="placeholder">Output cleared. Press Run to run your code again.</span>';
+});
+editor.addEventListener("keydown", function (e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runCode(); }
+  if (e.key === "Tab") {
+    e.preventDefault();
+    var start = editor.selectionStart;
+    editor.setRangeText("    ", start, editor.selectionEnd, "end");
+  }
+});
+</script>
+</body>
+</html>

@@ -36,7 +36,7 @@ impl Parser {
         }
 
         if self.diagnostics.is_empty() {
-            Ok(Program { statements })
+            crate::desugar::desugar(&self.file.clone(), Program { statements })
         } else {
             Err(self.diagnostics)
         }
@@ -156,8 +156,37 @@ impl Parser {
             }
             TokenKind::Function => self.parse_function(),
             TokenKind::Return => self.parse_return(),
+            TokenKind::Ident(ref name)
+                if name == "struct" && matches!(self.peek_at(1).kind, TokenKind::Ident(_)) =>
+            {
+                self.parse_struct()
+            }
+            TokenKind::Ident(ref name) if name == "import" => self.parse_import(),
             TokenKind::Ident(_) => {
-                if matches!(self.peek_at(1).kind, TokenKind::Eq | TokenKind::Colon) {
+                if matches!(self.peek_at(1).kind, TokenKind::Dot)
+                    && matches!(self.peek_at(2).kind, TokenKind::Ident(_))
+                    && matches!(self.peek_at(3).kind, TokenKind::Eq)
+                {
+                    let span = self.peek().span;
+                    let target = match self.advance().kind {
+                        TokenKind::Ident(n) => n,
+                        _ => unreachable!(),
+                    };
+                    self.advance(); // '.'
+                    let field = match self.advance().kind {
+                        TokenKind::Ident(n) => n,
+                        _ => unreachable!(),
+                    };
+                    self.advance(); // '='
+                    let value = self.parse_expr()?;
+                    self.expect_stmt_end("field assignment");
+                    Some(Stmt::FieldAssign {
+                        target,
+                        field,
+                        value,
+                        span,
+                    })
+                } else if matches!(self.peek_at(1).kind, TokenKind::Eq | TokenKind::Colon) {
                     self.parse_var_decl(false)
                 } else {
                     let span = self.peek().span;
@@ -284,6 +313,106 @@ impl Parser {
             ty,
             value,
             span: start_span,
+        })
+    }
+
+    /// v1.2 `import math` / `import helpers` / `import "helpers.vy"`.
+    /// Namespaced module import; desugar rewrites `helpers.add()` calls.
+    fn parse_import(&mut self) -> Option<Stmt> {
+        let span = self.advance().span; // 'import'
+        let tok = self.peek().clone();
+        match tok.kind {
+            TokenKind::StringLit(p) => {
+                self.advance();
+                self.expect_stmt_end("'import' statement");
+                Some(Stmt::Use { path: p, span })
+            }
+            TokenKind::Ident(module) => {
+                self.advance();
+                self.expect_stmt_end("'import' statement");
+                Some(Stmt::Import { module, span })
+            }
+            other => {
+                self.advance();
+                self.error(
+                    "P020",
+                    tok.span,
+                    format!(
+                        "Expected a module name or path string after 'import', found {}.",
+                        other.describe()
+                    ),
+                    "Write an import like 'import math' or 'import \"helpers.vy\"'.",
+                );
+                None
+            }
+        }
+    }
+
+    /// v1.2 struct:
+    ///   struct Point
+    ///       x: i32
+    ///       y: i32
+    ///       function sum(self)
+    ///           return self.x + self.y
+    ///       end
+    ///   end
+    fn parse_struct(&mut self) -> Option<Stmt> {
+        let span = self.advance().span; // 'struct'
+        let name = match self.advance().kind {
+            TokenKind::Ident(n) => n,
+            _ => return None,
+        };
+        self.expect_stmt_end("'struct' declaration");
+        self.skip_newlines();
+        let mut fields = Vec::new();
+        let mut methods = Vec::new();
+        while !self.is_eof() && !matches!(self.peek().kind, TokenKind::End) {
+            if matches!(self.peek().kind, TokenKind::Function) {
+                if let Some(m) = self.parse_function() {
+                    methods.push(m);
+                } else {
+                    self.synchronize();
+                }
+            } else if matches!(self.peek().kind, TokenKind::Ident(_))
+                && matches!(self.peek_at(1).kind, TokenKind::Colon)
+            {
+                let f_tok = self.advance();
+                let f_name = match f_tok.kind {
+                    TokenKind::Ident(n) => n,
+                    _ => unreachable!(),
+                };
+                self.advance(); // ':'
+                let ty = self.parse_type_annotation("x: i32", "name: String")?;
+                fields.push(Param {
+                    name: f_name,
+                    ty: Some(ty),
+                    span: f_tok.span,
+                });
+                self.expect_stmt_end("struct field");
+            } else {
+                let tok = self.peek().clone();
+                self.error(
+                    "P027",
+                    tok.span,
+                    format!(
+                        "Expected a field (name: type) or method (function ...) inside 'struct {}', found {}.",
+                        name,
+                        tok.kind.describe()
+                    ),
+                    "Write fields like 'x: i32' and methods like 'function sum(self) ... end'.",
+                );
+                self.synchronize();
+            }
+            self.skip_newlines();
+        }
+        if !self.consume_end(span, "'struct' block") {
+            return None;
+        }
+        Some(Stmt::StructDecl {
+            name,
+            fields,
+            methods,
+            span,
         })
     }
 
@@ -756,6 +885,31 @@ impl Parser {
 
     fn parse_comparison(&mut self) -> Option<Expr> {
         let mut left = self.parse_term()?;
+        // v1.2: `expr is error` / `expr is not error`
+        if matches!(&self.peek().kind, TokenKind::Ident(n) if n == "is") {
+            let span = self.advance().span; // 'is'
+            let negated = if matches!(self.peek().kind, TokenKind::Not) {
+                self.advance();
+                true
+            } else {
+                false
+            };
+            if matches!(&self.peek().kind, TokenKind::Ident(n) if n == "error") {
+                self.advance();
+                return Some(Expr::IsError {
+                    expr: Box::new(left),
+                    negated,
+                    span,
+                });
+            }
+            self.error(
+                "P028",
+                span,
+                "Expected 'error' after 'is'.",
+                "Check an error result like: if result is error",
+            );
+            return None;
+        }
         loop {
             let op = match self.peek().kind {
                 TokenKind::EqEq => BinOp::Eq,
@@ -1006,8 +1160,44 @@ impl Parser {
                 })
             }
             TokenKind::StringStart => self.parse_interpolated_string(),
+            TokenKind::Ident(name)
+                if name == "error"
+                    && matches!(
+                        self.peek_at(1).kind,
+                        TokenKind::StringLit(_)
+                            | TokenKind::StringStart
+                            | TokenKind::Ident(_)
+                            | TokenKind::LParen
+                    ) =>
+            {
+                self.advance(); // 'error'
+                let message = self.parse_unary()?;
+                Some(Expr::ErrorValue {
+                    message: Box::new(message),
+                    span: tok.span,
+                })
+            }
             TokenKind::Ident(name) => {
                 self.advance();
+                // v1.2 field access: p.x (not a call)
+                if matches!(self.peek().kind, TokenKind::Dot)
+                    && matches!(self.peek_at(1).kind, TokenKind::Ident(_))
+                    && !matches!(self.peek_at(2).kind, TokenKind::LParen)
+                {
+                    self.advance(); // '.'
+                    let field = match self.advance().kind {
+                        TokenKind::Ident(m) => m,
+                        _ => unreachable!(),
+                    };
+                    return Some(Expr::Field {
+                        target: Box::new(Expr::Ident {
+                            name,
+                            span: tok.span,
+                        }),
+                        field,
+                        span: tok.span,
+                    });
+                }
                 let callee = if matches!(self.peek().kind, TokenKind::Dot) {
                     self.advance(); // '.'
                     let member_tok = self.advance();

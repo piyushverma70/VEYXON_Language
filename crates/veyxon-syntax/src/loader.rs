@@ -280,7 +280,10 @@ impl ModuleLoader {
                 Stmt::Function {
                     ref name, ref span, ..
                 } => {
-                    if let Some((prev_file, prev_span)) = self.func_origins.get(name) {
+                    if name.starts_with("__veyxon_") && self.func_origins.contains_key(name) {
+                        // Identical v1.2 desugar prelude helper from another
+                        // module; keep the first copy.
+                    } else if let Some((prev_file, prev_span)) = self.func_origins.get(name) {
                         self.diagnostics.push(Diagnostic::error(
                             "M005",
                             display_name,

@@ -227,6 +227,7 @@ impl FuncBuilder {
                 Ok(_) => Some(IrType::I64),
                 Err(_) => None,
             },
+            Expr::Field { .. } | Expr::ErrorValue { .. } | Expr::IsError { .. } => None,
             Expr::Float { .. } => Some(IrType::F64),
             Expr::Bool { .. } => Some(IrType::Bool),
             Expr::String { .. } | Expr::InterpolatedString { .. } => Some(IrType::String),
@@ -316,7 +317,12 @@ impl FuncBuilder {
 
     fn lower_stmt(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::Use { .. } | Stmt::UseStd { .. } | Stmt::Function { .. } => {}
+            Stmt::Use { .. }
+            | Stmt::UseStd { .. }
+            | Stmt::Function { .. }
+            | Stmt::StructDecl { .. }
+            | Stmt::FieldAssign { .. }
+            | Stmt::Import { .. } => {}
             Stmt::VarDecl {
                 mutable,
                 name,
@@ -1337,6 +1343,8 @@ impl FuncBuilder {
 
     fn lower_expr(&mut self, expr: &Expr) -> Option<(ValueId, IrType)> {
         match expr {
+            // Desugared away at parse time (v1.2); never reaches IR.
+            Expr::Field { .. } | Expr::ErrorValue { .. } | Expr::IsError { .. } => None,
             Expr::Int { value, span } => {
                 let n = match value.parse::<i64>() {
                     Ok(v) => v,

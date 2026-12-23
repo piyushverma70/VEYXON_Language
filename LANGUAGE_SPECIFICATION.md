@@ -122,7 +122,14 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 
 ---
 
-## 8. Diagnostics & Error Model (`CONFIRMED` format, `OPEN` `Result`/exceptions)
+## 7A. Structs, Result-Style Errors & Namespaced Imports (v1.2)
+
+- **Structs (`Q-006`):** `struct Name` declares typed fields (`i32`, `i64`, `f32`, `f64`, `String`, `Bool`) and methods (`function m(self, ...)`); no inheritance, composition instead. Values are created with the constructor `Name(args...)`, fields are read/written as `p.field`, methods called as `p.m(...)`. Implementation: desugared at parse time onto `Map<String, String>` plus plain functions, so interpreter, VM, and native behaviour are identical (conformance-tested). The receiving variable of a struct-returning call should be annotated (`q: Point = make()`) for field/method access.
+- **Result-style errors (`Q-005`):** `return error "message"` returns an error result; a function returning an error anywhere returns a result from every path. Callers test `result is error` / `is not error`, read `result.message`, and read the ok value as text via `result.value` (convert with `convert.to_int` / `convert.to_number` for arithmetic). No exceptions; programs not using `error` are unchanged.
+- **Namespaced imports (`Q-017`):** `import math` (standard library) and `import helpers` (loads `helpers.vy`, calls via `helpers.fn(...)`). Internals stay private by convention: only functions are imported, top-level statements in imported files do not run. The legacy `use` forms remain supported.
+- **Playground:** `playground/index.html` is a static, no-login browser playground for the core language.
+
+## 8. Diagnostics & Error Model (`CONFIRMED` format, v1.2 Result-style errors)
 
 All stages emit structured diagnostics (`veyxon-diag`) with code, file, line/column, message, and fix hint:
 - `L*`: Lexer errors | `P*`: Parser errors | `M*`: Module/import errors | `S*`: Semantic/type errors

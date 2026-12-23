@@ -187,6 +187,10 @@ impl Interpreter {
     fn exec_stmt(&mut self, stmt: &Stmt) -> Result<ControlFlow, Diagnostic> {
         self.tick_step(stmt_span(stmt))?;
         match stmt {
+            // Desugared away at parse time (v1.2); never reaches the interpreter.
+            Stmt::StructDecl { .. } | Stmt::FieldAssign { .. } | Stmt::Import { .. } => {
+                Ok(ControlFlow::None)
+            }
             Stmt::VarDecl {
                 mutable,
                 name,
@@ -501,6 +505,16 @@ impl Interpreter {
 
     fn eval_expr(&mut self, expr: &Expr) -> Result<Value, Diagnostic> {
         match expr {
+            // Desugared away at parse time (v1.2); never reaches the interpreter.
+            Expr::Field { span, .. }
+            | Expr::ErrorValue { span, .. }
+            | Expr::IsError { span, .. } => Err(Diagnostic::error(
+                "R039",
+                &self.file,
+                *span,
+                "Internal error: v1.2 syntax was not desugared.".to_string(),
+                "Please report this as a VEYXON bug.".to_string(),
+            )),
             Expr::Int { value, span } => match value.parse::<i64>() {
                 Ok(n) => Ok(match i32::try_from(n) {
                     Ok(v) => Value::Int(v),
@@ -1174,7 +1188,10 @@ fn stmt_span(stmt: &Stmt) -> Span {
         | Stmt::Use { span, .. }
         | Stmt::UseStd { span, .. }
         | Stmt::Return { span, .. }
-        | Stmt::Expr { span, .. } => *span,
+        | Stmt::Expr { span, .. }
+        | Stmt::StructDecl { span, .. }
+        | Stmt::FieldAssign { span, .. }
+        | Stmt::Import { span, .. } => *span,
     }
 }
 

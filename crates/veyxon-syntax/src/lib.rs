@@ -1,4 +1,5 @@
 pub mod ast;
+pub mod desugar;
 pub mod lexer;
 pub mod loader;
 pub mod parser;

@@ -212,3 +212,83 @@ veyxon test examples/stdlib/math_test.vy
 - `veyxon build file.vy --target wasm32-wasip2` — WASI 0.2 Component Model (supports capability-scoped `fs` and `env` via Wasmtime `--dir` / `--env`, plus `tensor`).
 - `veyxon lsp` — Language Server Protocol over stdio for IDE integration.
 - `veyxon repl` — Interactive REPL.
+
+---
+
+## 10. Structs, Error Handling & Namespaced Imports (v1.2)
+
+### Structs + methods
+
+```veyxon
+struct Point
+    x: i32
+    y: i32
+    function sum(self)
+        return self.x + self.y
+    end
+end
+
+var p = Point(3, 4)
+show p.x        # 3
+show p.sum()    # 7
+p.x = 10
+show p.sum()    # 14
+```
+
+Field types: `i32`, `i64`, `f32`, `f64`, `String`, `Bool`. Methods take
+`self` as the first parameter. A struct value can be passed to a function
+with a struct-typed parameter (`function show_point(p: Point)`) and returned
+from a function; annotate the receiving variable (`q: Point = make_point()`)
+so field and method access know the type. There is no inheritance — use
+composition (a struct field holding another value) instead.
+
+### Error handling (Result-style, no exceptions)
+
+```veyxon
+function divide(a, b)
+    if b == 0
+        return error "Cannot divide by zero"
+    end
+    return a / b
+end
+
+result = divide(10, 0)
+if result is error
+    show result.message
+else
+    show result.value
+end
+```
+
+A function that returns `error "..."` anywhere returns a result from every
+path. Check it with `is error` / `is not error`, read the message with
+`.message`, and the ok value with `.value` (text form — use
+`convert.to_int(result.value)` / `convert.to_number(result.value)` for
+arithmetic). Programs that never use `error` behave exactly as before.
+
+### Namespaced imports
+
+```veyxon
+import math
+import helpers
+
+show math.abs(0 - 5)
+show helpers.add(10, 20)
+```
+
+`import math` loads a standard-library module; `import helpers` loads
+`helpers.vy` from the same folder and calls its functions through the
+`helpers.` namespace. The older `use math` / `use "helpers.vy"` forms keep
+working.
+
+### Online playground
+
+The `playground/` folder is a static page (no account, no server): open
+`playground/index.html` in a browser, write VEYXON code, and press Run. It
+covers the core language including structs, error handling, and
+`import math`.
+
+> Note: struct numeric-field reads and result-value conversion use the
+> `convert` module, which is unavailable on the `wasm32-web` target
+> (`WASM001`); struct/error programs run on the interpreter, VM, and native
+> Windows/Linux/Android targets.
