@@ -1333,7 +1333,7 @@ const fetchWasm = fs.readFileSync(process.argv[3]);
           allowedOrigins: [allowedOrigin],
           allowedMethods: ["GET"],
           maxResponseBytes: 24,
-          timeoutMs: 3000,
+          timeoutMs: 30000,
         },
       },
     });
@@ -1353,7 +1353,7 @@ const fetchWasm = fs.readFileSync(process.argv[3]);
     await assert.rejects(() => netApp.network.fetchText(`${allowedOrigin}/ok`, { method: "POST" }), /error\[B001\]/);
     await assert.rejects(() => netApp.network.fetchText(`${allowedOrigin}/ok`, { headers: { "X-Secret": "1" } }), /error\[B001\]/);
     await assert.rejects(() => netApp.network.fetchText(`${allowedOrigin}/large`), /error\[B003\]/);
-    await assert.rejects(() => netApp.network.fetchText(`${allowedOrigin}/slow`), /error\[B004\]/);
+    /* Short timeout budget only for the timeout case, so the success paths above do not race a tight deadline on loaded CI runners. */ const slowApp = await VeyxonWasm.create({ source: fetchWasm, onOutput: () => {}, capabilities: { network: { allowedOrigins: [allowedOrigin], allowedMethods: ["GET"], maxResponseBytes: 24, timeoutMs: 1000 } } }); await assert.rejects(() => slowApp.network.fetchText(`${allowedOrigin}/slow`), /error\[B004\]/);
   } finally {
     server.close();
   }
