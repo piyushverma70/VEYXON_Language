@@ -287,13 +287,15 @@ impl App {
             );
             return;
         }
-        self.status = "Preparing...".to_string();
+        self.status = "Preparing…".to_string();
         self.installing_since = Some(Instant::now());
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let opts = SetupOptions {
             action: self.action_done.clone(),
-            silent: true, // /qn: no white Windows Installer window; loader below is the progress UI
+            // /qn: no white Windows Installer window; the circular
+            // loader on the installing screen is the progress UI.
+            silent: true,
             passive: false,
             per_machine: self.opts.per_machine,
             install_dir: self.opts.install_dir.clone(),
@@ -670,7 +672,7 @@ impl App {
         } else {
             if !self.existing_checked {
                 ui.horizontal(|ui| {
-                    // No second spinner: the circular loader above is it.
+                    ui.spinner();
                     ui.label(
                         egui::RichText::new("Checking for an existing installation...")
                             .size(13.0)
@@ -820,7 +822,7 @@ impl App {
             EditorsState::Loading | EditorsState::NotLoaded => {
                 ui.add_space(24.0);
                 ui.horizontal(|ui| {
-                    // No second spinner: the circular loader above is it.
+                    ui.spinner();
                     ui.label(
                         egui::RichText::new("Looking for VS Code and Antigravity...")
                             .size(14.0)
