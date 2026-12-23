@@ -448,7 +448,7 @@ impl Interpreter {
                         *span,
                         format!("Unknown standard library module '{}'.", module),
                         format!(
-                            "Available standard library modules are: math, string, time. For a local file, use quotes: use \"{}.vy\".",
+                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.vy\".",
                             module
                         ),
                     ));
@@ -895,7 +895,7 @@ impl Interpreter {
                     &self.file,
                     span,
                     format!("Unknown standard library module '{}'.", module),
-                    "Available standard library modules are: math, string, time, list, map.",
+                    "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor.",
                 ));
             }
             if !self.imported_std.contains(module) {

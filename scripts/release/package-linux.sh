@@ -54,6 +54,36 @@ if [[ -n "${VEYXON_BUNDLE_TOOLS_DIR:-}" ]]; then
   fi
   cp -a "${VEYXON_BUNDLE_TOOLS_DIR}" "${PKG_ROOT}/tools"
   echo "Bundled tools from ${VEYXON_BUNDLE_TOOLS_DIR} into tools/"
+else
+  # Auto-stage the LLVM tools from PATH so new users need no separate LLVM
+  # install. The C linker (gcc) still comes from the system on Linux.
+  # Missing tools only warn; local packaging must not fail.
+  BUNDLED_ANY=0
+  for tool in llvm-as opt llc; do
+    TOOL_PATH="$(command -v "${tool}" || true)"
+    if [[ -n "${TOOL_PATH}" ]]; then
+      mkdir -p "${PKG_ROOT}/tools/llvm/bin"
+      cp -L "${TOOL_PATH}" "${PKG_ROOT}/tools/llvm/bin/${tool}"
+      chmod +x "${PKG_ROOT}/tools/llvm/bin/${tool}"
+      BUNDLED_ANY=1
+    else
+      echo "warning: ${tool} not found on PATH; not bundled" >&2
+    fi
+  done
+  if [[ "${BUNDLED_ANY}" == "1" ]]; then
+    echo "Bundled LLVM tools into tools/llvm/bin"
+  fi
+fi
+if [[ -d "${PKG_ROOT}/tools" ]]; then
+  cat > "${PKG_ROOT}/tools/TOOLS_LICENSE.txt" <<'EOF'
+Bundled compiler tools (when present in this folder) are third-party
+software under their own licenses:
+- LLVM tools (llvm-as, opt, llc): Apache License 2.0 WITH LLVM-exception.
+- MinGW-w64 (Windows packages): runtime libraries are public domain /
+  MIT-style; GCC components are GPL with the GCC Runtime Library Exception.
+VEYXON itself is dual-licensed MIT OR Apache-2.0; see LICENSE-MIT and
+LICENSE-APACHE in the install folder.
+EOF
 fi
 
 for doc in README.md USER_GUIDE.md INSTALL.md RELEASE_NOTES.md CHANGELOG.md LANGUAGE_SPECIFICATION.md ARCHITECTURE.md NETWORK_RUNTIME_DESIGN.md; do

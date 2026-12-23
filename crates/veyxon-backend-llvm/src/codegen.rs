@@ -1845,6 +1845,148 @@ impl<'a> Codegen<'a> {
                     block_temps.push((dest, IrType::List(v)));
                 }
             }
+            "io.input" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_io_input(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "convert.to_number" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call double @veyxon_rt_convert_to_number(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+            }
+            "convert.to_int" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call i32 @veyxon_rt_convert_to_int(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+            }
+            "convert.to_string" => match arg_types.first().copied() {
+                Some(IrType::I32) => {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_rt_convert_to_string_i32(i32 %v{})",
+                        dest.0, args[0].0
+                    );
+                    block_temps.push((dest, IrType::String));
+                }
+                Some(IrType::I64) => {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_rt_convert_to_string_i64(i64 %v{})",
+                        dest.0, args[0].0
+                    );
+                    block_temps.push((dest, IrType::String));
+                }
+                Some(IrType::F32) => {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_rt_convert_to_string_f32(float %v{})",
+                        dest.0, args[0].0
+                    );
+                    block_temps.push((dest, IrType::String));
+                }
+                Some(IrType::F64) => {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_rt_convert_to_string_f64(double %v{})",
+                        dest.0, args[0].0
+                    );
+                    block_temps.push((dest, IrType::String));
+                }
+                _ => self.unsupported_std(span, &qualified),
+            },
+            "json.parse" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_json_parse(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                let map_ty = match ret_ty {
+                    IrType::Map(_, _) => ret_ty,
+                    _ => IrType::Map(IrMapKeyType::String, IrElemType::String),
+                };
+                block_temps.push((dest, map_ty));
+            }
+            "json.stringify" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_json_stringify(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "json.is_valid" => {
+                let r8 = self.fresh_tmp("jvalid");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_json_is_valid(ptr %v{})",
+                    r8, args[0].0
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
+            }
+            "fs.read_text" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_fs_read_text(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "fs.write_text" => {
+                let _ = writeln!(
+                    out,
+                    "  call void @veyxon_rt_fs_write_text(ptr %v{}, ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    args[0].0, args[1].0, f_ptr, f_len, span.line, span.column
+                );
+            }
+            "fs.exists" => {
+                let r8 = self.fresh_tmp("fsexists");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_fs_exists(ptr %v{})",
+                    r8, args[0].0
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
+            }
+            "fs.list_dir" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_fs_list_dir(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                block_temps.push((dest, IrType::List(IrElemType::String)));
+            }
+            "fs.size" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call i32 @veyxon_rt_fs_size(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+            }
+            "env.get" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_env_get(ptr %v{}, {}, i64 {}, i32 {}, i32 {})",
+                    dest.0, args[0].0, f_ptr, f_len, span.line, span.column
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "env.exists" => {
+                let r8 = self.fresh_tmp("envexists");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_env_exists(ptr %v{})",
+                    r8, args[0].0
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
+            }
             "crypto.sha256_hex" => {
                 let _ = writeln!(
                     out,
@@ -2213,11 +2355,6 @@ impl<'a> Codegen<'a> {
     }
 
     fn unsupported_std(&mut self, span: Span, qualified: &str) {
-        let suggestion = if qualified.starts_with("fs.") || qualified.starts_with("env.") {
-            "Capability-scoped 'fs' and 'env' require '--target wasm32-wasip2' (Wasmtime --dir / --env)."
-        } else {
-            "Run with 'veyxon <file.vy>' or 'veyxon vm <file.vy>'."
-        };
         self.err(
             "LLVM001",
             span,
@@ -2225,7 +2362,7 @@ impl<'a> Codegen<'a> {
                 "Standard library function '{}' is not supported by native codegen.",
                 qualified
             ),
-            suggestion,
+            "Run with 'veyxon <file.vy>' or 'veyxon vm <file.vy>'.",
         );
     }
 
@@ -2746,6 +2883,53 @@ pub fn emit_llvm_ir_with_debug_and_policy(
         "declare double @veyxon_rt_math_pow_f64(double, double, ptr, i64, i32, i32)"
     );
     let _ = writeln!(ir, "declare double @veyxon_rt_time_now(ptr, i64, i32, i32)");
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_io_input(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare double @veyxon_rt_convert_to_number(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare i32 @veyxon_rt_convert_to_int(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_convert_to_string_i32(i32)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_convert_to_string_i64(i64)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_convert_to_string_f32(float)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_convert_to_string_f64(double)");
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_json_parse(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_json_stringify(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_json_is_valid(ptr)");
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_fs_read_text(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare void @veyxon_rt_fs_write_text(ptr, ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_fs_exists(ptr)");
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_fs_list_dir(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare i32 @veyxon_rt_fs_size(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(
+        ir,
+        "declare ptr @veyxon_rt_env_get(ptr, ptr, i64, i32, i32)"
+    );
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_env_exists(ptr)");
     let _ = writeln!(
         ir,
         "declare ptr @veyxon_rt_crypto_sha256_hex(ptr, ptr, i64, i32, i32)"

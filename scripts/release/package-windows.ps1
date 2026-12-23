@@ -88,6 +88,52 @@ try {
             }
             Copy-Item -Recurse -Force $env:VEYXON_BUNDLE_TOOLS_DIR (Join-Path $stage 'tools')
             Write-Host "Bundled tools from $env:VEYXON_BUNDLE_TOOLS_DIR into tools\"
+        } else {
+            # Auto-stage LLVM tools (with sibling DLLs) and the MinGW-w64
+            # linker subset from PATH so new users need no separate
+            # LLVM/MinGW install and no PATH editing. Missing tools only
+            # warn; local packaging must not fail.
+            $llvmBin = Join-Path $stage 'tools\llvm\bin'
+            foreach ($tool in @('llvm-as.exe', 'opt.exe', 'llc.exe')) {
+                $cmd = Get-Command $tool -ErrorAction SilentlyContinue
+                if ($cmd) {
+                    New-Item -ItemType Directory -Force -Path $llvmBin | Out-Null
+                    Copy-Item -Force $cmd.Source (Join-Path $llvmBin $tool)
+                    $toolDir = Split-Path -Parent $cmd.Source
+                    Get-ChildItem -Path $toolDir -Filter '*.dll' -ErrorAction SilentlyContinue |
+                        ForEach-Object { Copy-Item -Force $_.FullName (Join-Path $llvmBin $_.Name) }
+                } else {
+                    Write-Warning "$tool not found on PATH; not bundled"
+                }
+            }
+            $gcc = Get-Command 'gcc.exe' -ErrorAction SilentlyContinue
+            if ($gcc) {
+                $mingwRoot = Split-Path -Parent (Split-Path -Parent $gcc.Source)
+                $mingwStage = Join-Path $stage 'tools\mingw'
+                foreach ($sub in @('bin', 'lib\gcc', 'x86_64-w64-mingw32\lib', 'libexec\gcc')) {
+                    $src = Join-Path $mingwRoot $sub
+                    if (Test-Path $src) {
+                        $dst = Join-Path $mingwStage $sub
+                        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+                        Copy-Item -Recurse -Force $src $dst
+                    }
+                }
+                Write-Host "Bundled MinGW-w64 linker subset from $mingwRoot into tools\mingw"
+            } else {
+                Write-Warning "gcc.exe (MinGW-w64) not found on PATH; not bundled"
+            }
+        }
+        $toolsStage = Join-Path $stage 'tools'
+        if (Test-Path $toolsStage) {
+            @(
+                'Bundled compiler tools (when present in this folder) are third-party'
+                'software under their own licenses:'
+                '- LLVM tools (llvm-as, opt, llc): Apache License 2.0 WITH LLVM-exception.'
+                '- MinGW-w64 (Windows packages): runtime libraries are public domain /'
+                '  MIT-style; GCC components are GPL with the GCC Runtime Library Exception.'
+                'VEYXON itself is dual-licensed MIT OR Apache-2.0; see LICENSE-MIT and'
+                'LICENSE-APACHE in the install folder.'
+            ) | Set-Content -Path (Join-Path $toolsStage 'TOOLS_LICENSE.txt') -Encoding ASCII
         }
 
         foreach ($doc in @('README.md', 'USER_GUIDE.md', 'INSTALL.md', 'RELEASE_NOTES.md', 'CHANGELOG.md', 'LANGUAGE_SPECIFICATION.md', 'ARCHITECTURE.md', 'NETWORK_RUNTIME_DESIGN.md')) {

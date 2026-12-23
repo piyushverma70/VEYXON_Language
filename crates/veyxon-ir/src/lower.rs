@@ -286,6 +286,10 @@ impl FuncBuilder {
                             IrType::Map(_, v) => Some(v.to_ir_type()),
                             _ => None,
                         },
+                        Some(StdType::StringMap) => Some(IrType::Map(
+                            crate::ir::IrMapKeyType::String,
+                            IrElemType::String,
+                        )),
                         None => {
                             let a = self.peek_type(args.first()?)?;
                             match args.get(1) {
@@ -1666,6 +1670,9 @@ impl FuncBuilder {
                             }
                         },
                         Some(StdType::StringList) => IrType::List(IrElemType::String),
+                        Some(StdType::StringMap) => {
+                            IrType::Map(crate::ir::IrMapKeyType::String, IrElemType::String)
+                        }
                         Some(StdType::I32List) => IrType::List(IrElemType::I32),
                         Some(StdType::TensorI32) => IrType::Tensor(TensorDtype::I32),
                         Some(StdType::TensorF32) => IrType::Tensor(TensorDtype::F32),

@@ -3597,6 +3597,7 @@ name = "veyxon-rt-native"
 version = "1.1.1"
 dependencies = [
  "veyxon-net-crypto",
+ "veyxon-runtime",
  "veyxon-tensor",
 ]
 

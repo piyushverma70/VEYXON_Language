@@ -31,7 +31,7 @@ Created by **Piyush Verma** · Version **`1.1.1` Stable**
 - **Readable `.vy` Syntax:** Newline-terminated statements, `#` comments, `end`-delimited blocks, `show` output with `{expr}` interpolation, immutable-by-default bindings with `var` mutability, and explicit `return`.
 - **Static Typing with Inference (`veyxon-sema`):** Lexical scope checking, strict explicit type validation (`i32`, `f64`, `Bool`, `String`, `Unit`, `List<T>`, `Map<K, V>`, `Tensor<i32/f32/f64>`), and bounded fixpoint function parameter/return type inference.
 - **Multi-Backend Execution:** Tree-walk Interpreter, Typed CFG IR, Register Bytecode VM, LLVM Native (`x86_64` Windows/Linux & Android ARM64 ELF), Browser WebAssembly (`wasm32-web`), and WASI 0.2 Component Model (`wasm32-wasip2`).
-- **Modular Standard Library & CPU Tensors:** `math`, `string`, `time`, `list`, `map`, WASI-scoped `fs` & `env`, sandboxed `net` / `http` / `crypto`, and dependency-free CPU `tensor` (`18` operations with live-byte budgets).
+- **Modular Standard Library & CPU Tensors:** `math`, `string`, `time`, `list`, `map`, `io` (keyboard input), `convert`, `json`, sandboxed `fs` & allowlisted `env`, sandboxed `net` / `http` / `crypto`, and dependency-free CPU `tensor` (`18` operations with live-byte budgets).
 - **Manifest Network Sandbox (`D-024` / `D-025`):** Standalone `.vy` scripts default to deny-all; projects declare `[permissions.network]` in `veyxon.toml` with private-IP blocking and hop-by-hop redirect validation.
 - **Developer Tooling:** Built-in test runner (`veyxon test`), package manager (`veyxon pkg`), and Language Server Protocol (`veyxon lsp`) with one combined VS Code / Antigravity extension (`veyxon-extension-1.1.1.vsix`).
 
@@ -230,7 +230,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 
 - **Completed (M0–M9.6.1, merged on `main`):** Core syntax, static type checker, Interpreter, Typed IR, Bytecode VM, LLVM Native (Windows/Linux/Android ARM64), Browser WASM, WASI 0.2, `veyxon lsp` + VSIX, `veyxon pkg`, `net`/`http`/`crypto`, CPU `tensor`, and `[permissions.network]` sandbox.
 - **Current (v1.1.1):** Extension logo fix, bundled-tools lookup for `veyxon doctor`, multi-line block comments, and Actions updates on top of v1.1.0 Easy Setup, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, Cargo SBOM and consolidated SHA-256 manifest.
-- **Deferred Beyond V1.0 (`D-023`):** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`struct`/`class`/`trait`), `Result<T, E>` / exceptions, nested collections (`List<List<T>>`), `Option<T>`, sized integers (`i8`–`u64`), and GPU/BLAS tensor acceleration.
+- **Deferred Beyond V1.0 (`D-023`):** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`struct`/`class`/`trait`), `Result<T, E>` / exceptions, `Option<T>`, sized integers (`i8`–`u64`), and GPU/BLAS tensor acceleration.
 
 ---
 

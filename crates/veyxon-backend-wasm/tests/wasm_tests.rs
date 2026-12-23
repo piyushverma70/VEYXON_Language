@@ -1180,13 +1180,27 @@ fn wasi_m85_unsupported_backends_fail_safely() {
         let web_err = emit_wasm_llvm_ir(&ir, WasmTarget::Wasm32Web.triple()).unwrap_err();
         assert_eq!(web_err[0].code, "WASM001");
 
-        // 4. Native LLVM rejects at compile time with LLVM001 (without requiring external LLVM tools)
-        let nerr = veyxon_backend_llvm::emit_llvm_ir(
+        // 4. Native LLVM accepts fs/env (sandboxed at runtime: fs root =
+        // VEYXON_FS_ROOT or cwd, env via VEYXON_ALLOW_ENV allowlist), so IR
+        // emission succeeds without requiring external LLVM tools.
+        let native_ir = veyxon_backend_llvm::emit_llvm_ir(
             &ir,
             veyxon_backend_llvm::BuildTarget::host_default().triple(),
         )
-        .unwrap_err();
-        assert_eq!(nerr[0].code, "LLVM001");
+        .expect("native fs/env IR emit")
+        .llvm_ir;
+        let rt_call = if file.starts_with("fs") {
+            "call ptr @veyxon_rt_fs_read_text"
+        } else {
+            "call ptr @veyxon_rt_env_get"
+        };
+        assert!(
+            native_ir.contains(rt_call),
+            "native IR missing {} for {}:\n{}",
+            rt_call,
+            file,
+            native_ir
+        );
     }
 }
 

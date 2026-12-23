@@ -133,6 +133,60 @@ end
 }
 
 #[test]
+fn native_ir_emits_io_convert_json_fs_env_calls() {
+    // IR-emit level only: no LLVM tools or native execution required.
+    let src = r#"
+use io
+use convert
+use json
+use fs
+use env
+show convert.to_number("3.5")
+show convert.to_int("42")
+show convert.to_string(7)
+show convert.to_string(2.5)
+var m: Map<String, String> = json.parse("\{\"a\": \"b\"\}")
+show json.stringify(m)
+show json.is_valid("\{\}")
+fs.write_text("note.txt", "hi")
+show fs.read_text("note.txt")
+show fs.exists("note.txt")
+show fs.list_dir(".")
+show fs.size("note.txt")
+show env.exists("VEYXON_TEST")
+show env.get("VEYXON_TEST")
+var name: String = io.input("Name: ")
+show name
+"#;
+    let prog = parse("native_std.vy", src).expect("parse native std program");
+    let ir = compile_to_ir("native_std.vy", &prog).expect("compile native std program to IR");
+    let llvm_ir = emit_llvm_ir(&ir, BuildTarget::host_default().triple())
+        .expect("emit native std LLVM IR")
+        .llvm_ir;
+    for needle in [
+        "call double @veyxon_rt_convert_to_number",
+        "call i32 @veyxon_rt_convert_to_int",
+        "call ptr @veyxon_rt_convert_to_string_i32",
+        "call ptr @veyxon_rt_convert_to_string_f64",
+        "call ptr @veyxon_rt_json_parse",
+        "call ptr @veyxon_rt_json_stringify",
+        "call i8 @veyxon_rt_json_is_valid",
+        "call void @veyxon_rt_fs_write_text",
+        "call ptr @veyxon_rt_fs_read_text",
+        "call i8 @veyxon_rt_fs_exists",
+        "call ptr @veyxon_rt_fs_list_dir",
+        "call i32 @veyxon_rt_fs_size",
+        "call i8 @veyxon_rt_env_exists",
+        "call ptr @veyxon_rt_env_get",
+        "call ptr @veyxon_rt_io_input",
+        "declare ptr @veyxon_rt_json_parse(ptr, ptr, i64, i32, i32)",
+        "declare void @veyxon_rt_fs_write_text(ptr, ptr, ptr, i64, i32, i32)",
+    ] {
+        assert!(llvm_ir.contains(needle), "missing {needle} in:\n{llvm_ir}");
+    }
+}
+
+#[test]
 fn native_four_way_parity_primitives_strings_unicode_and_interp() {
     assert_four_way_parity(
         "arith_vars.vy",

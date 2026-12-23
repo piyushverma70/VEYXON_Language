@@ -954,9 +954,12 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
     let web_fs_err = emit_wasm_llvm_ir(&fs_ir, WasmTarget::Wasm32Web.triple())
         .expect_err("wasm32-web fs rejection");
     assert_eq!(web_fs_err[0].code, "WASM001");
-    let native_fs_err = emit_llvm_ir(&fs_ir, BuildTarget::host_default().triple())
-        .expect_err("native fs rejection");
-    assert_eq!(native_fs_err[0].code, "LLVM001");
+    // Native fs is supported (sandboxed at runtime to the program folder).
+    let native_fs_ir =
+        emit_llvm_ir(&fs_ir, BuildTarget::host_default().triple()).expect("native fs IR");
+    assert!(native_fs_ir
+        .llvm_ir
+        .contains("call ptr @veyxon_rt_fs_read_text"));
     let wasi_alias_err = WasmTarget::Wasm32Wasi
         .ensure_supported("wasi_alias.vy", veyxon_diag::Span::new(1, 1, 1))
         .expect_err("generic wasm32-wasi must be rejected");

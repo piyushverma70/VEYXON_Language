@@ -140,7 +140,7 @@ veyxon vm hello.vy
 
 ### Optional Prerequisites for `veyxon build` (Native, WebAssembly, WASI, Android)
 
-These tools are **not** bundled into VEYXON installers and are only needed for compiling executables or WASM targets:
+Release packages bundle the LLVM tools (and, on Windows, the MinGW-w64 linker subset) under `<install>/tools/` when they are available at packaging time; `veyxon doctor` and native builds look there first, so no separate install or PATH editing is usually needed. On Linux the C linker (`gcc`) still comes from the system. The tools below are only needed for compiling executables or WASM targets when the bundle is absent (for example, building from source):
 - **Windows native:** LLVM (`llvm-as`, `opt`, `llc` — CI-verified with LLVM `23.1.7`) + MinGW-w64 GCC (`gcc.exe`)
 - **Linux native (Debian/Ubuntu/Kali):** `sudo apt-get install -y llvm clang lld binutils libc6-dev`
 - **Browser WebAssembly (`--target wasm32-web`):** LLVM + `wasm-ld` (`lld`) + Node.js (`>= 20`) or browser
