@@ -1,8 +1,8 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.1.2 follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.2.0 follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
 
-## [Unreleased] — v1.2
+## [1.2.0] — Power Update
 
 - **Structs + Methods:** `struct Point` with typed fields, constructor `Point(3, 4)`, field access/assignment, and methods taking `self`. No inheritance; composition instead.
 - **Error Handling:** Result-style `return error "message"`, `if result is error`, `result.message`, `result.value`. No exceptions.

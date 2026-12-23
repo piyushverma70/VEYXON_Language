@@ -1,5 +1,5 @@
 param(
-    [string]$ReleaseVersion = '1.1.2',
+    [string]$ReleaseVersion = '1.2.0',
     [string]$OutDir = '',
     [string]$WixBinDir = '',
     [switch]$SkipBuild
@@ -198,7 +198,7 @@ try {
         throw "Missing release binary or runtime library under target\release."
     }
 
-    $vsixPath = Join-Path $OutDir 'veyxon-extension-1.1.2.vsix'
+    $vsixPath = Join-Path $OutDir 'veyxon-extension-1.2.0.vsix'
     & python (Join-Path $repoRoot 'editors\veyxon-language-support\package-vsix.py') --out $vsixPath
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $vsixPath)) { throw "Combined VSIX packaging failed." }
 
@@ -209,7 +209,7 @@ try {
         New-Item -ItemType Directory -Force -Path (Join-Path $stage 'bin'), (Join-Path $stage 'editors'), (Join-Path $stage 'docs') | Out-Null
         Copy-Item -Force $veyxonExe (Join-Path $stage 'bin\veyxon.exe')
         Copy-Item -Force $rtLib (Join-Path $stage 'bin\libveyxon_rt_native.a')
-        Copy-Item -Force $vsixPath (Join-Path $stage 'editors\veyxon-extension-1.1.2.vsix')
+        Copy-Item -Force $vsixPath (Join-Path $stage 'editors\veyxon-extension-1.2.0.vsix')
         Copy-Item -Force (Join-Path $PSScriptRoot 'windows-uninstall.ps1') (Join-Path $stage 'uninstall.ps1')
         Copy-Item -Recurse -Force (Join-Path $repoRoot 'examples') (Join-Path $stage 'examples')
 

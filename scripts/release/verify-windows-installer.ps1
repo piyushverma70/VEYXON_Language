@@ -1,5 +1,5 @@
 param(
-    [string]$ReleaseVersion = '1.1.2',
+    [string]$ReleaseVersion = '1.2.0',
     [string]$DistDir = '',
     [switch]$TestRealUserPath
 )
@@ -12,7 +12,7 @@ if (-not $DistDir) {
 
 $msiPath = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64.msi"
 $setupExe = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64-setup.exe"
-$vsixPath = Join-Path $DistDir 'veyxon-extension-1.1.2.vsix'
+$vsixPath = Join-Path $DistDir 'veyxon-extension-1.2.0.vsix'
 
 foreach ($req in @($msiPath, $setupExe, $vsixPath)) {
     if (-not (Test-Path $req)) {
@@ -136,8 +136,8 @@ try {
         }
     }
     $vsixPkg = Get-Content -Raw (Join-Path $vsixInspect 'extension\package.json') | ConvertFrom-Json
-    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.1.2') {
-        throw "Expected VSIX veyxon-extension@1.1.2, found $($vsixPkg.name)@$($vsixPkg.version)"
+    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.2.0') {
+        throw "Expected VSIX veyxon-extension@1.2.0, found $($vsixPkg.name)@$($vsixPkg.version)"
     }
     if ($vsixPkg.contributes.languages.Count -ne 1 -or $vsixPkg.contributes.iconThemes.Count -ne 1) {
         throw "Combined VSIX must contribute exactly 1 language and 1 iconTheme."
@@ -159,7 +159,7 @@ Write-Host ("Editor probe output:`n" + $probeRes.StdOut.Trim())
 function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipNativeBuild) {
     $veyxonExe = Join-Path $InstallRoot 'bin\veyxon.exe'
     $rtLib = Join-Path $InstallRoot 'bin\libveyxon_rt_native.a'
-    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.1.2.vsix'
+    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.2.0.vsix'
     $uninstallPs1 = Join-Path $InstallRoot 'uninstall.ps1'
     foreach ($reqFile in @($veyxonExe, $rtLib, $bundledVsix, $uninstallPs1)) {
         if (-not (Test-Path $reqFile)) {

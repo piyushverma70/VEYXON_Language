@@ -14,7 +14,7 @@ console.log("Using veyxon executable:", veyxonExe);
 // 1. Validate combined extension JSON files, SVG icons, icon theme, and JS syntax
 const pkgJson = JSON.parse(fs.readFileSync(path.join(extDir, "package.json"), "utf8"));
 assert.equal(pkgJson.name, "veyxon-extension");
-assert.equal(pkgJson.version, "1.1.2");
+assert.equal(pkgJson.version, "1.2.0");
 assert.equal(pkgJson.contributes.languages.length, 1);
 assert.equal(pkgJson.contributes.languages[0].id, "veyxon");
 assert.deepEqual(pkgJson.contributes.languages[0].extensions, [".vy"]);
