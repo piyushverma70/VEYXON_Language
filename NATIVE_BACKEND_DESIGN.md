@@ -3,7 +3,7 @@
 **Status:** Milestone 7.1–7.6 — Architecture & Prototype Notes (`PROPOSED` / `OPEN`)  
 **Labels:** `CONFIRMED` (founder-approved) | `PROPOSED` (recommended design pending approval) | `OPEN` (unresolved question requiring founder decision)
 
-> **Scope Notice:** Milestone 7.1–7.3 established the LLVM backend (`crates/veyxon-rt-native`, `crates/veyxon-backend-llvm`), checked arithmetic, ARC+COW dynamic strings/lists/maps, and stdlib runtime. **Milestone 7.4** added DWARF v4 debug info generation (`--debug` verified with `llvm-dwarfdump` and GNU GDB `18.1` source breakpoints/stepping across multi-file builds), deterministic SHA-256 incremental caching inside `.veyxon-build/<target>/<profile>/<stem>/` (`--no-cache`, `.build.lock` concurrency guard, atomic staging), and the `--target` registry (`windows-x64` verified; `linux-x64`, `windows-arm64`, `linux-arm64` checked with actionable diagnostics). Linux `x86_64` native linking remains evaluated and deferred (no local Linux `rustup` target, glibc sysroot, or WSL installed on this Windows host). Existing `.vy` execution (`veyxon file.vy`, `veyxon run`, `veyxon vm`) remains unchanged.
+> **Scope Notice:** Milestone 7.1–7.3 established the LLVM backend (`crates/veyxon-rt-native`, `crates/veyxon-backend-llvm`), checked arithmetic, ARC+COW dynamic strings/lists/maps, and stdlib runtime. **Milestone 7.4** added DWARF v4 debug info generation (`--debug` verified with `llvm-dwarfdump` and GNU GDB `18.1` source breakpoints/stepping across multi-file builds), deterministic SHA-256 incremental caching inside `.veyxon-build/<target>/<profile>/<stem>/` (`--no-cache`, `.build.lock` concurrency guard, atomic staging), and the `--target` registry (`windows-x64` verified; `linux-x64`, `windows-arm64`, `linux-arm64` checked with actionable diagnostics). Linux `x86_64` native linking remains evaluated and deferred (no local Linux `rustup` target, glibc sysroot, or WSL installed on this Windows host). Existing `.ve` execution (`veyxon file.ve`, `veyxon run`, `veyxon vm`) remains unchanged.
 
 ---
 
@@ -29,7 +29,7 @@ Inspection of the current workspace (`veyxon-diag`, `veyxon-syntax`, `veyxon-sem
 Native compilation extends the existing validated IR pipeline without duplicating parsing or type checking:
 
 ```text
-VEYXON Source (.vy)
+VEYXON Source (.ve)
         │
         ▼
 [veyxon-syntax]   Lexer, recursive-descent AST, multi-file `use` loader
@@ -40,7 +40,7 @@ VEYXON Source (.vy)
         ▼
 [veyxon-ir]       Typed CFG IR lowering (`IrProgram`) + structural/type validator
         │
-        ├──► [veyxon-interp]        AST interpreter & REPL (`veyxon file.vy`, `veyxon run`, `veyxon repl`)
+        ├──► [veyxon-interp]        AST interpreter & REPL (`veyxon file.ve`, `veyxon run`, `veyxon repl`)
         ├──► [veyxon-vm]            Register bytecode VM (`veyxon vm`, `veyxon bytecode`)
         ▼
 [veyxon-backend-llvm]               LLVM IR emission, target optimization passes, object emission
@@ -128,7 +128,7 @@ To preserve strict parity with `veyxon-interp` and `veyxon-vm` (`P-008`, `R005`,
 
 ### 4.5 Required `veyxon-ir` Extensions Before Native Codegen (Audit Findings)
 Inspection of `ir.rs` and `lower.rs` identifies four concrete IR additions needed before M7.2 codegen:
-1. **Multi-file source table (`FileId` -> file path):** Currently `IrProgram` stores only `entry_file: String`, losing module filenames when functions imported via `use "mod.vy"` raise runtime diagnostics. Attach `FileId(u32)` to `IrFunction`/`IrInst` for accurate native error messages and DWARF/CodeView file records.
+1. **Multi-file source table (`FileId` -> file path):** Currently `IrProgram` stores only `entry_file: String`, losing module filenames when functions imported via `use "mod.ve"` raise runtime diagnostics. Attach `FileId(u32)` to `IrFunction`/`IrInst` for accurate native error messages and DWARF/CodeView file records.
 2. **Literal pool / constant string interning metadata:** Explicit module-level string table in `IrProgram` simplifies global read-only `.rodata` / `.rdata` constant generation in LLVM IR.
 3. **Explicit element/key-value tags on `StdCall` collection ops:** Currently `list.push`, `map.set`, `map.get`, etc., do not store the resolved `IrElemType`/`IrMapKeyType` directly on `IrInstKind::StdCall`; carrying resolved argument/collection type metadata on `StdCall` lets native codegen select monomorphized unboxed helpers without re-deriving types.
 4. **Drop/lifetime cleanup hooks or frame scope boundaries:** Explicit variable scope end or block-drop metadata simplifies emitting `veyxon_rt_release` calls for owned strings, lists, and maps at block exits and before `Return` / loop `break`/`continue`.
@@ -173,7 +173,7 @@ Implement `crates/veyxon-rt-native` as a lightweight Rust crate compiled as a `s
 | **Lists (`%VeyxonList*`)** | **Linked on use (`collections` module)** | Unboxed typed backing buffer (`{ arc_len_cap_ptr, elem_tag }`), COW detach on `push`/`pop`/`remove`/`set_idx`, bounds trap (`R013`) |
 | **Maps (`%VeyxonMap*`)** | **Linked on use (`collections` module)** | Deterministic sorted-key storage (`BTreeMap` in Rust staticlib or sorted open-addressed/B-tree C struct) matching VM order (`keys`/`values`) + COW detach, `R016` panic on missing `get` |
 | **Core I/O & Traps** | **Core runtime** | `veyxon_rt_show_*` (buffered stdout), `veyxon_rt_panic` (formatted diagnostic to stderr + `exit(1)`), `veyxon_rt_time_now` |
-| **Optional Modules (`fs`, `net`, `crypto`, `async`)** | **Modular static libraries linked only when imported** | Keeps `hello.vy` executable free of TLS/socket/async runtime bloat; enforces capability/sandbox checks (`P-006`) before OS syscalls |
+| **Optional Modules (`fs`, `net`, `crypto`, `async`)** | **Modular static libraries linked only when imported** | Keeps `hello.ve` executable free of TLS/socket/async runtime bloat; enforces capability/sandbox checks (`P-006`) before OS syscalls |
 
 - **Executable Size Optimization:** Enable `-ffunction-sections` / `-fdata-sections` + linker `--gc-sections` (Linux) / `/OPT:REF` (Windows LLD) and ThinLTO so unused runtime functions are stripped cleanly.
 
@@ -202,16 +202,16 @@ Future CLI interface integrating with existing `veyxon` subcommands:
 
 | Command | Behavior |
 | --- | --- |
-| `veyxon build hello.vy` | Compiles `hello.vy` (and `use`d modules) with default **`--debug`** profile, emitting `./hello.exe` (Windows) |
-| `veyxon build hello.vy --release` | Compiles with `-O2`, `-function-sections -data-sections`, `-Wl,--gc-sections -s` (stripped, no DWARF) |
-| `veyxon build hello.vy --debug` | Compiles unoptimized (`-O0`) with DWARF v4 debug info (`!DICompileUnit`, `!DIFile`, `!DISubprogram`, `#dbg_declare`, `!DILocation`) and preserves debug sections |
-| `veyxon build hello.vy --target <id>` | Selects registered native or WASM target (`windows-x64`, `linux-x64`, `wasm32-web`, planned `wasm32-wasi`/`*-arm64`; `wasm32-web` emits `<stem>.wasm`, `<stem>.js`, `index.html` under `.veyxon-build/wasm-web/<profile>/`) |
-| `veyxon build hello.vy --no-cache` | Bypasses incremental cache lookup and performs a clean rebuild |
+| `veyxon build hello.ve` | Compiles `hello.ve` (and `use`d modules) with default **`--debug`** profile, emitting `./hello.exe` (Windows) |
+| `veyxon build hello.ve --release` | Compiles with `-O2`, `-function-sections -data-sections`, `-Wl,--gc-sections -s` (stripped, no DWARF) |
+| `veyxon build hello.ve --debug` | Compiles unoptimized (`-O0`) with DWARF v4 debug info (`!DICompileUnit`, `!DIFile`, `!DISubprogram`, `#dbg_declare`, `!DILocation`) and preserves debug sections |
+| `veyxon build hello.ve --target <id>` | Selects registered native or WASM target (`windows-x64`, `linux-x64`, `wasm32-web`, planned `wasm32-wasi`/`*-arm64`; `wasm32-web` emits `<stem>.wasm`, `<stem>.js`, `index.html` under `.veyxon-build/wasm-web/<profile>/`) |
+| `veyxon build hello.ve --no-cache` | Bypasses incremental cache lookup and performs a clean rebuild |
 
 ### Pipeline Details
 - **Incremental Content-Based Cache (`PROPOSED`, M7.4):**
   - Cache directory layout: `.veyxon-build/<target>/<profile>/<stem>/` containing `<stem>.ll`, `<stem>.bc`, `<stem>.opt.bc`, `<stem>.obj`, `<stem>.cached.<ext>`, `cache.manifest`, and `.build.lock`.
-  - Pure-Rust FIPS 180-4 SHA-256 fingerprint (`CacheFingerprint`) hashes compiler version, cache ABI tag, target ID/triple, profile/optimization/debug flags, LLVM version, GCC linker version, native runtime archive (`libveyxon_rt_native.a`) SHA-256, and sorted path+content hashes of the entry file and every transitively imported `.vy` module.
+  - Pure-Rust FIPS 180-4 SHA-256 fingerprint (`CacheFingerprint`) hashes compiler version, cache ABI tag, target ID/triple, profile/optimization/debug flags, LLVM version, GCC linker version, native runtime archive (`libveyxon_rt_native.a`) SHA-256, and sorted path+content hashes of the entry file and every transitively imported `.ve` module.
   - On build miss or `--no-cache`, all stages write into `.stage.<pid>.<ns>` and commit artifacts atomically (`cache.manifest` written last) under `.build.lock`, so failed builds never corrupt previous valid cache entries or output executables; corrupted manifests or checksum-mismatched artifacts are detected automatically and rebuilt.
 - **Debug Information Strategy (`--debug` vs `--release`):**
   - `x86_64-pc-windows-gnu` (and future GNU targets) emit **DWARF v4** (`Dwarf Version 4`) without stripping sections in `--debug`, verified with `llvm-readobj --sections`, `llvm-dwarfdump --debug-line --debug-info`, `objdump -h`, and GNU `gdb 18.1`. **CodeView** is reserved exclusively for a future `windows-msvc` target and is not mixed with GNU DWARF builds.
@@ -223,7 +223,7 @@ Future CLI interface integrating with existing `veyxon` subcommands:
 ## 9. Performance & Quality Verification Strategy — `PROPOSED`
 
 All performance claims require **reproducible measured benchmarks** after implementation (see [benchmarks/PERFORMANCE_REPORT.md](./benchmarks/PERFORMANCE_REPORT.md) for M7.6 measured Windows/Linux results, `--bench-timing` instrumentation, `run_bench.ps1` / `run_bench.sh`, and heavy native workloads). The harness (`benchmarks/`) compares four execution engines on identical algorithms:
-- `Interpreter` (`veyxon run` / `veyxon file.vy`)
+- `Interpreter` (`veyxon run` / `veyxon file.ve`)
 - `Bytecode VM` (`veyxon vm`)
 - `Native LLVM` (`veyxon build --release`)
 - `Reference Rust / C` (`rustc -O` / `gcc -O3` baseline)
@@ -287,17 +287,17 @@ All performance claims require **reproducible measured benchmarks** after implem
 ### Reproducible M7.4 Benchmark Snapshot (`benchmarks/run_bench.ps1 -Runs 5`)
 - **Hardware / Host:** Windows 11 x86-64, LLVM `23.1.7` + WinLibs MinGW-w64 `gcc 16.2.0` (`-O0` DWARF v4 debug vs `-O2 -function-sections -data-sections -Wl,--gc-sections -s` release).
 - **Compilation & Cache Benchmarks:**
-  - `hello_native.vy` (`--debug`): cold `839.80 ms` vs. cached hit `140.11 ms` (**6.0x faster**)
-  - `hello_native.vy` (`--release`): cold `517.20 ms` vs. cached hit `106.03 ms` (**4.9x faster**)
-  - `examples/modules/main.vy` (`--release`): first build `479.46 ms`, cached hit `97.24 ms` (**4.9x faster**), rebuild after entry edit `455.55 ms`, rebuild after imported `math_utils.vy` edit `480.98 ms`
+  - `hello_native.ve` (`--debug`): cold `839.80 ms` vs. cached hit `140.11 ms` (**6.0x faster**)
+  - `hello_native.ve` (`--release`): cold `517.20 ms` vs. cached hit `106.03 ms` (**4.9x faster**)
+  - `examples/modules/main.ve` (`--release`): first build `479.46 ms`, cached hit `97.24 ms` (**4.9x faster**), rebuild after entry edit `455.55 ms`, rebuild after imported `math_utils.ve` edit `480.98 ms`
 - **Binary Sizes:**
-  - `hello_native.vy`: `--debug` `5,201,527 bytes`; `--release` `963,584 bytes`
-  - `bench_compute.vy`: `--debug` `5,190,124 bytes`; `--release` `953,344 bytes`
-  - `collections_native.vy`: `--debug` `5,203,081 bytes`; `--release` `964,608 bytes`
+  - `hello_native.ve`: `--debug` `5,201,527 bytes`; `--release` `963,584 bytes`
+  - `bench_compute.ve`: `--debug` `5,190,124 bytes`; `--release` `953,344 bytes`
+  - `collections_native.ve`: `--debug` `5,203,081 bytes`; `--release` `964,608 bytes`
 - **Runtime Benchmarks (5 runs each, separate from compile time):**
-  - **`hello_native.vy` (startup + 3 `show`s):** Interpreter `avg=24.97 ms` (`min=15.06 ms`), Bytecode VM `avg=17.46 ms` (`min=14.43 ms`), Native `--debug` `avg=42.83 ms` (`min=15.82 ms`), Native `--release` `avg=31.13 ms` (`min=15.13 ms`).
-  - **`bench_compute.vy` (`for 1..20000` + `fib(20)`, output `[954114, 6765]`):** Interpreter `avg=77.70 ms` (`min=72.85 ms`, `peak_ws=4,975.2 KB`), Bytecode VM `avg=31.39 ms` (`min=30.06 ms`, `peak_ws=4,975.2 KB`), Native `--debug` `avg=40.21 ms` (`min=12.19 ms`, `peak_ws=2,471.2 KB`), Native `--release` `avg=27.65 ms` (`min=15.23 ms`, `peak_ws=3,064.0 KB`).
-  - **`collections_native.vy` (string interp/concat, `List<i32>`, `Map<String, i32>`, `string.*`, `list.*`, `map.*`, `math.*`):** Interpreter `avg=15.46 ms` (`min=14.41 ms`, `peak_ws=3,298.4 KB`), Bytecode VM `avg=21.58 ms` (`min=14.61 ms`, `peak_ws=3,744.0 KB`), Native `--debug` `avg=40.23 ms` (`min=14.74 ms`, `peak_ws=3,056.8 KB`), Native `--release` `avg=34.03 ms` (`min=14.98 ms`, `peak_ws=3,010.4 KB`). *(Short process runs remain dominated by Windows process spawn overhead; longer native-only compute/collection benchmarks belong in M7.5.)*
+  - **`hello_native.ve` (startup + 3 `show`s):** Interpreter `avg=24.97 ms` (`min=15.06 ms`), Bytecode VM `avg=17.46 ms` (`min=14.43 ms`), Native `--debug` `avg=42.83 ms` (`min=15.82 ms`), Native `--release` `avg=31.13 ms` (`min=15.13 ms`).
+  - **`bench_compute.ve` (`for 1..20000` + `fib(20)`, output `[954114, 6765]`):** Interpreter `avg=77.70 ms` (`min=72.85 ms`, `peak_ws=4,975.2 KB`), Bytecode VM `avg=31.39 ms` (`min=30.06 ms`, `peak_ws=4,975.2 KB`), Native `--debug` `avg=40.21 ms` (`min=12.19 ms`, `peak_ws=2,471.2 KB`), Native `--release` `avg=27.65 ms` (`min=15.23 ms`, `peak_ws=3,064.0 KB`).
+  - **`collections_native.ve` (string interp/concat, `List<i32>`, `Map<String, i32>`, `string.*`, `list.*`, `map.*`, `math.*`):** Interpreter `avg=15.46 ms` (`min=14.41 ms`, `peak_ws=3,298.4 KB`), Bytecode VM `avg=21.58 ms` (`min=14.61 ms`, `peak_ws=3,744.0 KB`), Native `--debug` `avg=40.23 ms` (`min=14.74 ms`, `peak_ws=3,056.8 KB`), Native `--release` `avg=34.03 ms` (`min=14.98 ms`, `peak_ws=3,010.4 KB`). *(Short process runs remain dominated by Windows process spawn overhead; longer native-only compute/collection benchmarks belong in M7.5.)*
 
 ---
 

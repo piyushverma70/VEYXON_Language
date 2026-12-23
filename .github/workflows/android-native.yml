@@ -101,10 +101,10 @@ jobs:
           cargo check --workspace
           cargo test -p veyxon-backend-llvm --test android_tests
 
-      - name: Build release CLI and cross-compile hello_android.vy
+      - name: Build release CLI and cross-compile hello_android.ve
         run: |
           cargo build --release -p veyxon-cli
-          ./target/release/veyxon build examples/android/hello_android.vy --target android-arm64 --release -o /tmp/hello_android
+          ./target/release/veyxon build examples/android/hello_android.ve --target android-arm64 --release -o /tmp/hello_android
           READOBJ="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readobj"
           "$READOBJ" --file-headers --program-headers --needed-libs /tmp/hello_android
           "$READOBJ" --needed-libs /tmp/hello_android | grep -q "libc.so"

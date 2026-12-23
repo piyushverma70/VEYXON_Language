@@ -11,9 +11,9 @@ use veyxon_syntax::parse;
 use veyxon_vm::run_program_in_vm;
 
 fn run_both(src: &str) -> Vec<String> {
-    let interp = run_source("conformance.vy", src).expect("interpreter should run");
-    let program = parse("conformance.vy", src).expect("should parse");
-    let vm = run_program_in_vm("conformance.vy", &program).expect("VM should run");
+    let interp = run_source("conformance.ve", src).expect("interpreter should run");
+    let program = parse("conformance.ve", src).expect("should parse");
+    let vm = run_program_in_vm("conformance.ve", &program).expect("VM should run");
     assert_eq!(interp, vm, "interpreter/VM output diverged for:\n{src}");
     interp
 }
@@ -23,9 +23,9 @@ fn run_both(src: &str) -> Vec<String> {
 /// the VM path runs semantic analysis first and reports `S*` errors
 /// (see LANGUAGE_SPECIFICATION.md §8; e.g. reassignment is `S003`/`R002`).
 fn run_both_err(src: &str, interp_code: &'static str, vm_code: &'static str) {
-    let interp = run_source("conformance.vy", src).expect_err("interpreter should reject");
-    let program = parse("conformance.vy", src).expect("should parse");
-    let vm = run_program_in_vm("conformance.vy", &program).expect_err("VM should reject");
+    let interp = run_source("conformance.ve", src).expect_err("interpreter should reject");
+    let program = parse("conformance.ve", src).expect("should parse");
+    let vm = run_program_in_vm("conformance.ve", &program).expect_err("VM should reject");
     let interp_codes: Vec<&'static str> = interp.iter().map(|d| d.code).collect();
     let vm_codes: Vec<&'static str> = vm.iter().map(|d| d.code).collect();
     assert_eq!(
@@ -53,10 +53,10 @@ fn block_comments_span_lines_and_nest() {
     );
     assert_eq!(out, vec!["a", "b", "c"]);
     // Unclosed block comment is a clear lexer error on both paths.
-    let interp = run_source("conformance.vy", "#= never closed\nshow 1\n")
+    let interp = run_source("conformance.ve", "#= never closed\nshow 1\n")
         .expect_err("interpreter should reject unclosed block comment");
     assert_eq!(interp[0].code, "L007");
-    assert!(parse("conformance.vy", "#= never closed\nshow 1\n").is_err());
+    assert!(parse("conformance.ve", "#= never closed\nshow 1\n").is_err());
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn undefined_variable_is_an_error_on_both_runtimes() {
 
 #[test]
 fn missing_end_is_a_parse_error() {
-    let errs = parse("conformance.vy", "if true\n    show \"x\"\n")
+    let errs = parse("conformance.ve", "if true\n    show \"x\"\n")
         .expect_err("missing end must not parse");
     assert!(!errs.is_empty());
 }

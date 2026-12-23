@@ -25,7 +25,7 @@ Manifests are parsed strictly (`#[serde(deny_unknown_fields)]`): unknown or malf
 name = "hello_app"       # Mandatory: valid package identifier
 version = "0.1.0"        # Mandatory: valid SemVer 2.0.0 string
 edition = "1"            # Mandatory: currently "1"
-entry = "src/lib.vy"     # Optional: defaults to src/lib.vy, then main.vy, then <name>.vy
+entry = "src/lib.ve"     # Optional: defaults to src/lib.ve, then main.ve, then <name>.ve
 description = "..."      # Optional metadata
 authors = ["..."]        # Optional metadata
 license = "MIT"          # Optional metadata
@@ -135,5 +135,5 @@ All `.tar.gz` archives are treated as untrusted input and validated entry-by-ent
 - `veyxon pkg cache <path|clean>` — inspects or cleans the package cache.
 
 ### Module System Integration (`use <package>`)
-- Existing `use "relative.vy"` and `use <std>` (`math`, `string`, `time`, `list`, `map`, `fs`, `env`) continue unchanged.
-- `use <package>` checks if `<package>` is a declared dependency in the nearest ancestor `veyxon.toml` (resolved via `veyxon.lock` or local manifest), loads its entry `.vy` file (and its internal relative imports bounded to that package's root), and makes its top-level functions available to `veyxon-sema`, `veyxon-interp`, `veyxon-ir`, `veyxon-vm`, `veyxon-backend-llvm`, `veyxon-backend-wasm`, and `veyxon-lsp` (diagnostics + Go to Definition).
+- Existing `use "relative.ve"` and `use <std>` (`math`, `string`, `time`, `list`, `map`, `fs`, `env`) continue unchanged.
+- `use <package>` checks if `<package>` is a declared dependency in the nearest ancestor `veyxon.toml` (resolved via `veyxon.lock` or local manifest), loads its entry `.ve` file (and its internal relative imports bounded to that package's root), and makes its top-level functions available to `veyxon-sema`, `veyxon-interp`, `veyxon-ir`, `veyxon-vm`, `veyxon-backend-llvm`, `veyxon-backend-wasm`, and `veyxon-lsp` (diagnostics + Go to Definition).

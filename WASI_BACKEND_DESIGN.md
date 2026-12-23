@@ -11,7 +11,7 @@ VEYXON compiles Typed IR (`veyxon-ir`) into standalone WebAssembly Component Mod
 LLVM does **not** directly emit a WebAssembly Component Model binary. VEYXON uses a two-stage core-to-component pipeline:
 
 ```text
-VEYXON Source (.vy)
+VEYXON Source (.ve)
   -> veyxon-syntax / veyxon-sema / veyxon-ir (Typed IR)
   -> veyxon-backend-wasm::codegen (target = Wasm32Wasip2, triple = "wasm32-wasip2")
   -> llvm-as -> opt (-O0 | -O2) -> llc (-mtriple=wasm32-wasip2 -filetype=obj) -> module.o

@@ -4,6 +4,8 @@ This file records user-facing changes. VEYXON v1.2.0 follows v1.1.2, which follo
 
 ## [1.2.0] — Power Update
 
+- **New File Extension `.ve`:** VEYXON source files now use `.ve` instead of `.vy` — compiler, editor extension, examples, docs and playground all updated. Rename existing files from `name.vy` to `name.ve`.
+
 - **Structs + Methods:** `struct Point` with typed fields, constructor `Point(3, 4)`, field access/assignment, and methods taking `self`. No inheritance; composition instead.
 - **Error Handling:** Result-style `return error "message"`, `if result is error`, `result.message`, `result.value`. No exceptions.
 - **Namespaced Imports:** `import math`, `import helpers` with `helpers.add(...)` calls. Legacy `use` forms keep working.
@@ -38,7 +40,7 @@ This file records user-facing changes. VEYXON v1.2.0 follows v1.1.2, which follo
 ## [1.0.0] — Stable (2026-12-21)
 
 - **Compiler Stabilization (`S019` Parity):** `veyxon-sema` now rejects uncalled unannotated functions whose parameter or return types cannot be inferred (`S019`), aligning `veyxon check`, `veyxon run`, `veyxon vm`, and `veyxon build` (`veyxon-ir`'s `IR001` guard remains intact).
-- **Stdlib Test Fix:** Corrected `examples/stdlib/string_test.vy::test_length` (`"VEYXON"` = `6` Unicode scalar values) and added multi-byte Unicode scalar test coverage.
+- **Stdlib Test Fix:** Corrected `examples/stdlib/string_test.ve::test_length` (`"VEYXON"` = `6` Unicode scalar values) and added multi-byte Unicode scalar test coverage.
 - **Governance & Release Documentation:** Added draft ownership, IP provenance, contributor, trademark, unsigned-binary, and static-runtime review policies; synchronized v1.0.0 Stable release notes and installation docs.
 
 ## [1.0.0-rc.2] — Release Candidate (2026-12-20)
@@ -49,7 +51,7 @@ This file records user-facing changes. VEYXON v1.2.0 follows v1.1.2, which follo
 ## [1.0.0-rc.1] — Release Candidate (2026-12-20)
 
 ### Milestone 9.6.2 — Release Readiness, VEYXON Rebrand & Packaging
-- Adopted **VEYXON** (`vey-xon`, **VEYXON — Created by Piyush Verma**) as the official product identity (formerly VYRON), keeping the `.vy` source file extension unchanged.
+- Adopted **VEYXON** (`vey-xon`, **VEYXON — Created by Piyush Verma**) as the official product identity (formerly VYRON), keeping the `.ve` source file extension unchanged.
 - Renamed workspace crates (`veyxon-*`), primary CLI (`veyxon`), project manifest/lockfile (`veyxon.toml` / `veyxon.lock`), runtime ABI (`veyxon_rt_*`, `Veyxon*`), environment variables (`VEYXON_*`), and caches (`.veyxon-build`), while retaining temporary deprecated compatibility shims/fallbacks for `vyron`, `vyron.toml`, `vyron.lock`, `VYRON_*`, and `VyronWasm`.
 - Bumped workspace crate version to `1.0.0` across all 17 crates and updated CLI banner (`veyxon 1.0.0 — Created by Piyush Verma`), LLVM DWARF producer string, and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 - Updated `veyxon-language-support` extension to `1.0.0` with `resolveServerCommand()` fallback resolution (`veyxon.serverPath` quote stripping, `PATH`, and standard Windows/Linux install paths), bundled license texts, cross-platform VSIX packaging (`package-vsix.py`), and LSP stdio tests covering space-containing paths.

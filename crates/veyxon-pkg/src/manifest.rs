@@ -253,11 +253,11 @@ impl Manifest {
 
         if let Some(ref entry) = self.package.entry {
             let p = Path::new(entry);
-            if p.is_absolute() || entry.contains("..") || !entry.ends_with(".vy") {
+            if p.is_absolute() || entry.contains("..") || !entry.ends_with(".ve") {
                 return Err(PkgError::new(
                     "PKG002",
                     format!("Invalid package entry path '{}'.", entry),
-                    "Use a relative '.vy' path inside the package directory, e.g. 'src/lib.vy'.",
+                    "Use a relative '.ve' path inside the package directory, e.g. 'src/lib.ve'.",
                 ));
             }
         }
@@ -456,9 +456,9 @@ pub fn resolve_package_entry(pkg_root: &Path, manifest: &Manifest) -> PkgResult<
         vec![entry.clone()]
     } else {
         vec![
-            "src/lib.vy".to_string(),
-            "main.vy".to_string(),
-            format!("{}.vy", manifest.package.name),
+            "src/lib.ve".to_string(),
+            "main.ve".to_string(),
+            format!("{}.ve", manifest.package.name),
         ]
     };
 
@@ -494,12 +494,12 @@ pub fn resolve_package_entry(pkg_root: &Path, manifest: &Manifest) -> PkgResult<
     Err(PkgError::new(
         "PKG006",
         format!(
-            "Could not find entry '.vy' file for package '{}' in '{}' (tried: {}).",
+            "Could not find entry '.ve' file for package '{}' in '{}' (tried: {}).",
             manifest.package.name,
             pkg_root.display(),
             candidates.join(", ")
         ),
-        "Create 'src/lib.vy' or set 'entry = \"...\"' in [package] of veyxon.toml.",
+        "Create 'src/lib.ve' or set 'entry = \"...\"' in [package] of veyxon.toml.",
     ))
 }
 

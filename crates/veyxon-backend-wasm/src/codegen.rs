@@ -499,7 +499,7 @@ impl<'a> WasmCodegen<'a> {
                     func_file,
                     func.span,
                     "Tensor types are not supported in browser WebAssembly builds (wasm32-web).",
-                    "Run tensor programs natively, with 'veyxon vm <file.vy>', or build for WASI ('--target wasm32-wasip2').",
+                    "Run tensor programs natively, with 'veyxon vm <file.ve>', or build for WASI ('--target wasm32-wasip2').",
                 );
             }
         }
@@ -926,7 +926,7 @@ impl<'a> WasmCodegen<'a> {
                                         self.file,
                                         span,
                                         "Displaying Tensor values is not supported in browser WebAssembly builds (wasm32-web).",
-                                        "Run tensor programs natively, with 'veyxon vm <file.vy>', or build for WASI ('--target wasm32-wasip2').",
+                                        "Run tensor programs natively, with 'veyxon vm <file.ve>', or build for WASI ('--target wasm32-wasip2').",
                                     );
                                 }
                             }
@@ -1267,7 +1267,7 @@ impl<'a> WasmCodegen<'a> {
                     "Standard library function '{}' is not supported in browser WebAssembly builds (wasm32-web).",
                     qualified
                 ),
-                "Run tensor programs natively, with 'veyxon vm <file.vy>', or build for WASI ('--target wasm32-wasip2').",
+                "Run tensor programs natively, with 'veyxon vm <file.ve>', or build for WASI ('--target wasm32-wasip2').",
             );
             return;
         }
@@ -2023,7 +2023,7 @@ impl<'a> WasmCodegen<'a> {
                         "Standard library call '{}' is not supported in WebAssembly.",
                         qualified
                     ),
-                    "Use math, string, time, list, or map modules, or run with 'veyxon <file.vy>'.",
+                    "Use math, string, time, list, or map modules, or run with 'veyxon <file.ve>'.",
                 );
                 let _ = ret_ty;
             }
@@ -2601,7 +2601,7 @@ impl<'a> WasmCodegen<'a> {
                                     file,
                                     span,
                                     "Cannot interpolate Tensor values in browser WebAssembly builds (wasm32-web).",
-                                    "Run tensor programs natively, with 'veyxon vm <file.vy>', or build for WASI ('--target wasm32-wasip2').",
+                                    "Run tensor programs natively, with 'veyxon vm <file.ve>', or build for WASI ('--target wasm32-wasip2').",
                                 );
                                 continue;
                             }

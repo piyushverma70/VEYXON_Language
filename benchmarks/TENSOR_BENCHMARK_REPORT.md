@@ -5,7 +5,7 @@
 
 ## Workload & Script
 
-- **Workload:** [`benchmarks/workloads/tensor_work.vy`](./workloads/tensor_work.vy)
+- **Workload:** [`benchmarks/workloads/tensor_work.ve`](./workloads/tensor_work.ve)
   - 100 iterations of:
     - `32x32` `Tensor<i32>`: `add(a, b)`, `mul(c, b)`, `sum(d)`
     - `16x16` `Tensor<f64>`: `matmul(e, e)`, `reshape(m, [256])`, `sum(r)`
@@ -26,8 +26,8 @@
 | --- | --- |
 | Native compile time (`--release --no-cache`, includes cached CLI build check) | `888.91 ms` |
 | Native end-to-end (`tensor_work.exe`) | `66.51 ms` |
-| Bytecode VM end-to-end (`veyxon vm tensor_work.vy`) | `19.76 ms` |
-| Interpreter end-to-end (`veyxon run tensor_work.vy`) | `19.54 ms` |
+| Bytecode VM end-to-end (`veyxon vm tensor_work.ve`) | `19.76 ms` |
+| Interpreter end-to-end (`veyxon run tensor_work.ve`) | `19.54 ms` |
 | WASI compile time (`--target wasm32-wasip2 --release --no-cache`) | `2,137.66 ms` |
 | WASI end-to-end (`wasmtime run tensor_work.wasm`) | `167.64 ms` |
 | Output parity | `PASS` — Interpreter = VM = Native release = WASI (`1228800`, `921600.0`) |

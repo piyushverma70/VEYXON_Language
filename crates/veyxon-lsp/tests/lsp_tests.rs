@@ -105,7 +105,7 @@ fn lsp_initialize_diagnostics_completion_hover_definition_symbols_and_shutdown()
     let handle = thread::spawn(move || serve_connection(&server).unwrap());
 
     do_init(&client);
-    let uri = test_uri("main.vy");
+    let uri = test_uri("main.ve");
 
     let valid_src = r#"use math
 
@@ -405,14 +405,14 @@ fn lsp_cross_file_definition_and_exit_without_shutdown() {
         std::env::temp_dir().join(format!("veyxon_lsp_cross_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let helper_path = dir.join("helpers.vy");
-    let main_path = dir.join("main.vy");
+    let helper_path = dir.join("helpers.ve");
+    let main_path = dir.join("main.ve");
     fs::write(
         &helper_path,
         "function double_it(x)\n    return x * 2\nend\n",
     )
     .unwrap();
-    let main_src = "use \"helpers.vy\"\nshow double_it(21)\n";
+    let main_src = "use \"helpers.ve\"\nshow double_it(21)\n";
     fs::write(&main_path, main_src).unwrap();
 
     let helper_uri = path_to_uri(&helper_path).unwrap();
@@ -481,7 +481,7 @@ fn lsp_large_document_and_repeated_edits_responsiveness() {
     let handle = thread::spawn(move || serve_connection(&server).unwrap());
     do_init(&client);
 
-    let uri = test_uri("large.vy");
+    let uri = test_uri("large.ve");
     let mut base = String::new();
     for i in 0..300 {
         base.push_str(&format!("v_{i} = {i}\n"));
@@ -577,7 +577,7 @@ fn lsp_and_loader_package_dependency_resolution() {
         "[package]\nname = \"math_utils\"\nversion = \"0.1.0\"\nedition = \"1\"\n",
     )
     .unwrap();
-    let lib_vy = pkg_dir.join("src").join("lib.vy");
+    let lib_vy = pkg_dir.join("src").join("lib.ve");
     fs::write(&lib_vy, "function pkg_double(x)\n    return x * 2\nend\n").unwrap();
     let lib_uri = veyxon_lsp::position::path_to_uri(&lib_vy.canonicalize().unwrap()).unwrap();
 
@@ -586,7 +586,7 @@ fn lsp_and_loader_package_dependency_resolution() {
         "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"1\"\n\n[dependencies]\nmath_utils = { path = \"../math_utils\" }\n",
     )
     .unwrap();
-    let main_vy = app_dir.join("main.vy");
+    let main_vy = app_dir.join("main.ve");
     let main_src = "use math_utils\nshow pkg_double(21)\n";
     fs::write(&main_vy, main_src).unwrap();
     assert!(veyxon_syntax::load_project(&main_vy).is_err()); // no implicit dependency resolution

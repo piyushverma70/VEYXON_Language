@@ -8,7 +8,7 @@ use veyxon_pkg::PackageTarget;
 
 use crate::ast::{Program, Stmt};
 
-/// Result of loading an entry `.vy` file together with all imported modules.
+/// Result of loading an entry `.ve` file together with all imported modules.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
     pub entry_file: String,
@@ -41,12 +41,12 @@ struct ModuleLoader {
     diagnostics: Vec<Diagnostic>,
 }
 
-/// Load a `.vy` entry file and recursively resolve `use "..."` imports.
+/// Load a `.ve` entry file and recursively resolve `use "..."` imports.
 ///
 /// Provisional Milestone 4.1 rules (PROPOSED):
 /// - Imports resolve relative to the importing file.
 /// - Canonical paths must remain within the entry file's directory (`project_root`).
-/// - Only `.vy` files may be imported.
+/// - Only `.ve` files may be imported.
 /// - Each module is loaded once in dependency-first order; cycles are rejected.
 /// - Imported files contribute top-level `function` declarations only;
 ///   their other top-level statements are NOT executed.
@@ -63,10 +63,10 @@ pub fn load_project(
             label,
             Span::new(1, 1, 1),
             format!(
-                "Unsupported file extension for '{}'. VEYXON source files must use '.vy'.",
+                "Unsupported file extension for '{}'. VEYXON source files must use '.ve'.",
                 entry_path.display()
             ),
-            "Rename the file to use the '.vy' extension.",
+            "Rename the file to use the '.ve' extension.",
         );
         return Err((vec![d], sources));
     }
@@ -337,10 +337,10 @@ impl ModuleLoader {
                 importing_file,
                 span,
                 format!(
-                    "Unsupported import extension in '{}'. Only '.vy' files can be imported.",
+                    "Unsupported import extension in '{}'. Only '.ve' files can be imported.",
                     raw_path
                 ),
-                "Change the import path to a '.vy' file inside the project directory.",
+                "Change the import path to a '.ve' file inside the project directory.",
             ));
             return;
         }
@@ -371,7 +371,7 @@ impl ModuleLoader {
                     "Import '{}' escapes the project root directory and is not allowed.",
                     raw_path
                 ),
-                "Keep imported '.vy' files inside the entry file's directory tree.",
+                "Keep imported '.ve' files inside the entry file's directory tree.",
             ));
             return;
         }
@@ -382,7 +382,7 @@ impl ModuleLoader {
                 importing_file,
                 span,
                 format!("Imported path '{}' is not a file.", raw_path),
-                "Import a specific '.vy' file instead of a directory.",
+                "Import a specific '.ve' file instead of a directory.",
             ));
             return;
         }
@@ -410,7 +410,7 @@ impl ModuleLoader {
 fn has_vy_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("vy"))
+        .is_some_and(|e| e.eq_ignore_ascii_case("ve"))
 }
 
 fn short_name(path: &Path) -> String {

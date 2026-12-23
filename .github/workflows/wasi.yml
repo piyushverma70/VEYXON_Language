@@ -104,12 +104,12 @@ jobs:
         run: |
           cargo build --release -p veyxon-cli
           VEYXON=./target/release/veyxon
-          $VEYXON build examples/wasi/hello_wasi.vy --target wasm32-wasip2 --debug
-          $VEYXON build examples/wasi/hello_wasi.vy --target wasm32-wasip2 --release
-          $VEYXON build examples/wasi/collections_wasi.vy --target wasm32-wasip2 --debug -o .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm
-          $VEYXON build examples/wasi/collections_wasi.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm
-          $VEYXON build examples/wasi/filesystem.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm
-          $VEYXON build examples/wasi/environment.vy --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/env-release/environment.wasm
+          $VEYXON build examples/wasi/hello_wasi.ve --target wasm32-wasip2 --debug
+          $VEYXON build examples/wasi/hello_wasi.ve --target wasm32-wasip2 --release
+          $VEYXON build examples/wasi/collections_wasi.ve --target wasm32-wasip2 --debug -o .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm
+          $VEYXON build examples/wasi/collections_wasi.ve --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm
+          $VEYXON build examples/wasi/filesystem.ve --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/fs-release/filesystem.wasm
+          $VEYXON build examples/wasi/environment.ve --target wasm32-wasip2 --release -o .veyxon-build/wasm-wasip2/env-release/environment.wasm
           ls -lh .veyxon-build/wasm-wasip2/release/ .veyxon-build/wasm-wasip2/collections-release/ .veyxon-build/wasm-wasip2/fs-release/ .veyxon-build/wasm-wasip2/env-release/
 
       - name: Validate WASI components, WIT exports, and Interpreter / VM / WASI parity
@@ -126,16 +126,16 @@ jobs:
             wasm-tools component wit "$p" | grep -q "wasi:cli/run"
           done
 
-          $VEYXON run examples/wasi/hello_wasi.vy > /tmp/wasi_hello_interp.txt
-          $VEYXON vm examples/wasi/hello_wasi.vy > /tmp/wasi_hello_vm.txt
+          $VEYXON run examples/wasi/hello_wasi.ve > /tmp/wasi_hello_interp.txt
+          $VEYXON vm examples/wasi/hello_wasi.ve > /tmp/wasi_hello_vm.txt
           wasmtime run .veyxon-build/wasm-wasip2/debug/hello_wasi.wasm > /tmp/wasi_hello_dbg.txt
           wasmtime run .veyxon-build/wasm-wasip2/release/hello_wasi.wasm > /tmp/wasi_hello_rel.txt
           diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_vm.txt
           diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_dbg.txt
           diff -u /tmp/wasi_hello_interp.txt /tmp/wasi_hello_rel.txt
 
-          $VEYXON run examples/wasi/collections_wasi.vy > /tmp/wasi_col_interp.txt
-          $VEYXON vm examples/wasi/collections_wasi.vy > /tmp/wasi_col_vm.txt
+          $VEYXON run examples/wasi/collections_wasi.ve > /tmp/wasi_col_interp.txt
+          $VEYXON vm examples/wasi/collections_wasi.ve > /tmp/wasi_col_vm.txt
           wasmtime run .veyxon-build/wasm-wasip2/collections-debug/collections_wasi.wasm > /tmp/wasi_col_dbg.txt
           wasmtime run .veyxon-build/wasm-wasip2/collections-release/collections_wasi.wasm > /tmp/wasi_col_rel.txt
           diff -u /tmp/wasi_col_interp.txt /tmp/wasi_col_vm.txt

@@ -1,15 +1,15 @@
 # VEYXON Extension (`veyxon-extension`)
 
-Unified VS Code and Antigravity IDE extension for VEYXON (`.vy`), combining `veyxon lsp` language support and optional VEYXON Explorer icons in a single VSIX (`veyxon-extension-1.2.0.vsix`).
+Unified VS Code and Antigravity IDE extension for VEYXON (`.ve`), combining `veyxon lsp` language support and optional VEYXON Explorer icons in a single VSIX (`veyxon-extension-1.2.0.vsix`).
 
 ## Features
 - Live syntax and semantic diagnostics (`veyxon-syntax` + `veyxon-sema`)
 - Autocomplete for keywords, types, standard library (`math`, `string`, `time`, `list`, `map`, `fs`, `env`, `tensor`, `net`, `http`, `crypto`), variables, parameters, and functions
 - Hover signatures and inferred types
-- Go to Definition (local variables, parameters, functions, and `use "*.vy"` cross-file modules)
+- Go to Definition (local variables, parameters, functions, and `use "*.ve"` cross-file modules)
 - Document Symbols outline
 - TextMate syntax highlighting & code snippets
-- Built-in VEYXON language SVG icon for `.vy` files
+- Built-in VEYXON language SVG icon for `.ve` files
 - Optional **VEYXON Icons** File Icon Theme (users can explicitly activate it under **Preferences: File Icon Theme → VEYXON Icons** without overriding existing themes automatically)
 
 ## Configuration

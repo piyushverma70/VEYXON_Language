@@ -97,20 +97,20 @@ jobs:
           VEYXON=./target/release/veyxon
 
           echo "--- Build hello_native (--debug) ---"
-          $VEYXON build examples/native/hello_native.vy --debug -o dist-linux/hello_native_debug
+          $VEYXON build examples/native/hello_native.ve --debug -o dist-linux/hello_native_debug
           file dist-linux/hello_native_debug
           readelf -h dist-linux/hello_native_debug | grep -E 'Class:|Machine:|Type:'
           llvm-dwarfdump --debug-line dist-linux/hello_native_debug | head -n 45
 
           echo "--- Build hello_native (--release, cold + cache hit + --no-cache) ---"
-          $VEYXON build examples/native/hello_native.vy --release -o dist-linux/hello_native
-          $VEYXON build examples/native/hello_native.vy --release -o dist-linux/hello_native
-          $VEYXON build examples/native/hello_native.vy --release --no-cache -o dist-linux/hello_native
+          $VEYXON build examples/native/hello_native.ve --release -o dist-linux/hello_native
+          $VEYXON build examples/native/hello_native.ve --release -o dist-linux/hello_native
+          $VEYXON build examples/native/hello_native.ve --release --no-cache -o dist-linux/hello_native
 
           echo "--- Build bench_compute, collections_native, modules/main ---"
-          $VEYXON build examples/native/bench_compute.vy --release --target linux-x64 -o dist-linux/bench_compute
-          $VEYXON build examples/native/collections_native.vy --release --target linux-x64 -o dist-linux/collections_native
-          $VEYXON build examples/modules/main.vy --release -o dist-linux/modules_main
+          $VEYXON build examples/native/bench_compute.ve --release --target linux-x64 -o dist-linux/bench_compute
+          $VEYXON build examples/native/collections_native.ve --release --target linux-x64 -o dist-linux/collections_native
+          $VEYXON build examples/modules/main.ve --release -o dist-linux/modules_main
 
           echo "--- ELF headers & dynamic dependencies ---"
           for bin in dist-linux/hello_native dist-linux/bench_compute dist-linux/collections_native dist-linux/modules_main; do
@@ -120,7 +120,7 @@ jobs:
 
           echo "--- Verify unsupported cross-target diagnostic on Linux ---"
           set +e
-          $VEYXON build examples/native/hello_native.vy --target windows-x64 -o dist-linux/should_not_exist.exe
+          $VEYXON build examples/native/hello_native.ve --target windows-x64 -o dist-linux/should_not_exist.exe
           status=$?
           set -e
           test "$status" -ne 0
@@ -130,11 +130,11 @@ jobs:
         run: |
           VEYXON=./target/release/veyxon
           for pair in \
-            "examples/native/hello_native.vy|dist-linux/hello_native" \
-            "examples/native/hello_native.vy|dist-linux/hello_native_debug" \
-            "examples/native/bench_compute.vy|dist-linux/bench_compute" \
-            "examples/native/collections_native.vy|dist-linux/collections_native" \
-            "examples/modules/main.vy|dist-linux/modules_main"
+            "examples/native/hello_native.ve|dist-linux/hello_native" \
+            "examples/native/hello_native.ve|dist-linux/hello_native_debug" \
+            "examples/native/bench_compute.ve|dist-linux/bench_compute" \
+            "examples/native/collections_native.ve|dist-linux/collections_native" \
+            "examples/modules/main.ve|dist-linux/modules_main"
           do
             IFS='|' read -r src bin <<<"$pair"
             echo "Parity check: $src vs $bin"
@@ -147,8 +147,8 @@ jobs:
           done
 
           echo "--- CLI execution checks ---"
-          $VEYXON examples/hello.vy
-          $VEYXON check examples/native/collections_native.vy
+          $VEYXON examples/hello.ve
+          $VEYXON check examples/native/collections_native.ve
           $VEYXON test tests
 
       - name: Run Linux performance & build-cache benchmarks

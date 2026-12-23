@@ -3,7 +3,7 @@ use veyxon_syntax::{parse, tokenize, BinOp, Expr, Stmt, StringPart, TokenKind};
 #[test]
 fn lex_keywords_and_identifiers() {
     let src = "show if else end repeat times function return var my_var age2";
-    let tokens = tokenize("test.vy", src).expect("should tokenize");
+    let tokens = tokenize("test.ve", src).expect("should tokenize");
     let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
     assert_eq!(
         kinds,
@@ -27,7 +27,7 @@ fn lex_keywords_and_identifiers() {
 #[test]
 fn lex_numbers_operators_and_punctuation() {
     let src = "a: i32 = 10 + 2.5 - (3 * 4) / 2 % 5 == != < <= > >= ,";
-    let tokens = tokenize("test.vy", src).expect("should tokenize");
+    let tokens = tokenize("test.ve", src).expect("should tokenize");
     let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
     assert_eq!(
         kinds,
@@ -64,7 +64,7 @@ fn lex_numbers_operators_and_punctuation() {
 #[test]
 fn lex_strings_and_interpolation() {
     let src = "show \"Hello\"\nshow \"Hello, {name}!\"";
-    let tokens = tokenize("test.vy", src).expect("should tokenize");
+    let tokens = tokenize("test.ve", src).expect("should tokenize");
     let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
     assert_eq!(
         kinds,
@@ -88,7 +88,7 @@ fn lex_strings_and_interpolation() {
 #[test]
 fn lex_comments_and_locations() {
     let src = "# comment line\nname = \"Piyush\" # trailing comment\n";
-    let tokens = tokenize("test.vy", src).expect("should tokenize");
+    let tokens = tokenize("test.ve", src).expect("should tokenize");
     let name_tok = tokens
         .iter()
         .find(|t| matches!(&t.kind, TokenKind::Ident(n) if n == "name"))
@@ -99,8 +99,8 @@ fn lex_comments_and_locations() {
 
 #[test]
 fn parse_reference_example_program() {
-    let src = include_str!("../../../examples/hello.vy");
-    let program = parse("hello.vy", src).expect("reference program should parse");
+    let src = include_str!("../../../examples/hello.ve");
+    let program = parse("hello.ve", src).expect("reference program should parse");
     assert_eq!(program.statements.len(), 8);
 
     // 1. name = "Piyush"
@@ -173,7 +173,7 @@ fn parse_reference_example_program() {
 #[test]
 fn parse_expression_precedence() {
     let src = "x = 1 + 2 * 3\ny = (1 + 2) * 3";
-    let program = parse("prec.vy", src).expect("should parse precedence");
+    let program = parse("prec.ve", src).expect("should parse precedence");
 
     match &program.statements[0] {
         Stmt::VarDecl {
@@ -211,19 +211,19 @@ fn parse_expression_precedence() {
 
 #[test]
 fn parse_error_missing_end() {
-    let src = include_str!("../../../examples/invalid_missing_end.vy");
-    let errs = parse("invalid_missing_end.vy", src).expect_err("should fail on missing end");
+    let src = include_str!("../../../examples/invalid_missing_end.ve");
+    let errs = parse("invalid_missing_end.ve", src).expect_err("should fail on missing end");
     assert_eq!(errs[0].code, "P009");
     assert!(errs[0].message.contains("Missing 'end'"));
     assert!(!errs[0].suggestion.is_empty());
     let rendered = errs[0].format_with_source(src);
-    assert!(rendered.contains("invalid_missing_end.vy:"));
+    assert!(rendered.contains("invalid_missing_end.ve:"));
     assert!(rendered.contains("help:"));
 }
 
 #[test]
 fn lex_error_invalid_char_and_lone_bang() {
-    let errs = tokenize("bad.vy", "x = !1").expect_err("should fail on lone '!'");
+    let errs = tokenize("bad.ve", "x = !1").expect_err("should fail on lone '!'");
     assert_eq!(errs[0].code, "L001");
     assert_eq!(errs[0].span.line, 1);
     assert_eq!(errs[0].span.column, 5);
@@ -231,19 +231,19 @@ fn lex_error_invalid_char_and_lone_bang() {
 
 #[test]
 fn parse_error_unexpected_token_and_stray_end() {
-    let errs = parse("bad.vy", "end").expect_err("should fail on stray end");
+    let errs = parse("bad.ve", "end").expect_err("should fail on stray end");
     assert_eq!(errs[0].code, "P003");
     assert!(errs[0].message.contains("Unexpected 'end'"));
 }
 
 #[test]
 fn lex_and_parse_bool_logic_and_elseif() {
-    let src = include_str!("../../../examples/logic_and_elseif.vy");
-    let program = parse("logic_and_elseif.vy", src).expect("should parse M4.3 example");
+    let src = include_str!("../../../examples/logic_and_elseif.ve");
+    let program = parse("logic_and_elseif.ve", src).expect("should parse M4.3 example");
     assert!(program.statements.len() >= 10);
 
     // Check precedence: `a or b and not c` -> `a or (b and (not c))`
-    let p = parse("prec_logic.vy", "x = a or b and not c").expect("should parse logic prec");
+    let p = parse("prec_logic.ve", "x = a or b and not c").expect("should parse logic prec");
     match &p.statements[0] {
         Stmt::VarDecl {
             value:
@@ -263,7 +263,7 @@ fn lex_and_parse_bool_logic_and_elseif() {
     }
 
     // Missing end on else-if chain
-    let errs = parse("bad_elif.vy", "if true\nshow 1\nelse if false\nshow 2")
+    let errs = parse("bad_elif.ve", "if true\nshow 1\nelse if false\nshow 2")
         .expect_err("should fail on missing end");
     assert_eq!(errs[0].code, "P009");
 }

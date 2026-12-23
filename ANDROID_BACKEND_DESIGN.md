@@ -6,7 +6,7 @@
 **Android ABI:** `arm64-v8a`  
 **Default Minimum API Level:** `21` (Android 5.0 Lollipop, configurable via `--android-api <N>` or `VEYXON_ANDROID_API`)
 
-> Note: This document describes the Milestone 8.9 Android ARM64 native cross-compilation pathway (`veyxon build <file.vy> --target android-arm64`). APK packaging, Gradle project generation, JNI bindings, and Android UI/Kotlin integration belong to a later milestone.
+> Note: This document describes the Milestone 8.9 Android ARM64 native cross-compilation pathway (`veyxon build <file.ve> --target android-arm64`). APK packaging, Gradle project generation, JNI bindings, and Android UI/Kotlin integration belong to a later milestone.
 >
 > **Physical-device verification (2026-12-20, M9.4 closeout):** Standalone ELF executables built with NDK r30 for `aarch64-linux-android21` were executed on a connected physical Xiaomi POCO `24066PC95I` (Android 16 / API 36, `arm64-v8a`). See Section 3.1.
 
@@ -34,8 +34,8 @@
 ## 3. CLI Usage & ELF Verification
 
 ```powershell
-veyxon build examples/android/hello_android.vy --target android-arm64 --release
-veyxon build examples/android/hello_android.vy --target android-arm64 --debug --android-api 24
+veyxon build examples/android/hello_android.ve --target android-arm64 --release
+veyxon build examples/android/hello_android.ve --target android-arm64 --debug --android-api 24
 ```
 
 Verified with NDK `llvm-readobj --file-headers --program-headers --needed-libs --string-dump=.interp`:
@@ -49,11 +49,11 @@ Verified with NDK `llvm-readobj --file-headers --program-headers --needed-libs -
 - **Device:** Xiaomi POCO `24066PC95I`, Android 16 (API level 36), `arm64-v8a`, 4 KB page size, connected over USB with ADB authorized.
 - **Host build:** Windows x64 GNU host, Rust 1.100.1, LLVM 23.1.7, Android NDK r30 LTS (`30.0.16248370`), with the `aarch64-linux-android` Rust target and the `veyxon-rt-native` static library built for `aarch64-linux-android21`.
 - **Artifacts tested (all ELF64 AArch64 PIE, `PT_INTERP=/system/bin/linker64`, needing only `libc.so`, `libdl.so`, and `libm.so`):**
-  - `examples/android/hello_android.vy` (release, 344,904 B; debug DWARF-4 build, 5,773,648 B)
-  - `examples/android/m810_device_test.vy` (release, 487,376 B)
-  - `examples/collections/collections_combined.vy` (release, 390,504 B)
-  - `examples/loops/for_range.vy` (release, 336,728 B)
-  - `examples/native/hello_native.vy` (release, 339,112 B)
+  - `examples/android/hello_android.ve` (release, 344,904 B; debug DWARF-4 build, 5,773,648 B)
+  - `examples/android/m810_device_test.ve` (release, 487,376 B)
+  - `examples/collections/collections_combined.ve` (release, 390,504 B)
+  - `examples/loops/for_range.ve` (release, 336,728 B)
+  - `examples/native/hello_native.ve` (release, 339,112 B)
   - A temporary divide-by-zero program (release, 332,272 B)
 - **Procedure:** Each executable was pushed to `/data/local/tmp/veyxon_m94`, given execute permission with `chmod 755`, and run through `adb shell`.
 - **Results:** All six example binaries exited with code `0` and produced output identical to the host Interpreter and VM reference output for the same source files. The M8.10 device test ran 5 consecutive times without failure. The divide-by-zero program printed `error[R006] ... Division by zero.` and exited with code `1`. No dynamic linker errors, missing libraries, or crashes were observed.
@@ -76,7 +76,7 @@ Verified with NDK `llvm-readobj --file-headers --program-headers --needed-libs -
 
 ---
 
-## 5. Measured Benchmark (`examples/android/hello_android.vy` on Windows x64 Host)
+## 5. Measured Benchmark (`examples/android/hello_android.ve` on Windows x64 Host)
 
 | Metric | Measured Value |
 | --- | --- |

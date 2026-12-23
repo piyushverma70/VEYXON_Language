@@ -28,7 +28,7 @@ Subject to the terms of applicable open-source licenses and third-party rights b
 
 ## 3. Original Work Scope & Third-Party Exclusions
 
-- **Included Original Scope:** All first-party VEYXON workspace crates (`crates/veyxon-*`), CLI/setup tooling, `.vy` examples/tests, clean-room SVG brand/extension assets ([ASSET_PROVENANCE.md](./ASSET_PROVENANCE.md)), and project documentation authored under Piyush Verma's direction.
+- **Included Original Scope:** All first-party VEYXON workspace crates (`crates/veyxon-*`), CLI/setup tooling, `.ve` examples/tests, clean-room SVG brand/extension assets ([ASSET_PROVENANCE.md](./ASSET_PROVENANCE.md)), and project documentation authored under Piyush Verma's direction.
 - **Third-Party Components:** External Rust crates in `Cargo.lock` ([THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)) and optional external toolchains (LLVM, MinGW-w64 GCC, Android NDK, Wasmtime, IDEs) retain their respective owners and licenses.
 - **Legal Scope Notice:** This record documents the founder's approved declaration and ownership intent as of 21 December 2026. It is not a legally executed copyright assignment, legal opinion, or independent legal certification. External legal review items remain tracked in [LEGAL_AND_LICENSE_READINESS.md](./LEGAL_AND_LICENSE_READINESS.md).
 

@@ -83,7 +83,7 @@ fn android_arm64_hello_elf_headers_bionic_libs_and_cache() {
         .unwrap()
         .parent()
         .unwrap();
-    let hello_vy = workspace_root.join("examples/android/hello_android.vy");
+    let hello_vy = workspace_root.join("examples/android/hello_android.ve");
     let (ir, inputs) = compile_vy_to_ir(&hello_vy);
 
     let out_elf = tmp.path.join("hello_android");
@@ -150,7 +150,7 @@ fn android_arm64_collections_functions_loops_and_debug_elf() {
     }
 
     let tmp = TempDir::new("parity_features");
-    let src_path = tmp.path.join("features.vy");
+    let src_path = tmp.path.join("features.ve");
     fs::write(
         &src_path,
         r#"use math
@@ -202,7 +202,7 @@ fn android_arm64_tensor_m811_elf_and_runtime_symbols() {
     }
 
     let tmp = TempDir::new("tensor_m811");
-    let src_path = tmp.path.join("tensor_m811.vy");
+    let src_path = tmp.path.join("tensor_m811.ve");
     fs::write(
         &src_path,
         r#"use tensor

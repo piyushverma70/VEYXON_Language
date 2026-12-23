@@ -33,7 +33,7 @@ fn assert_interp_vm_parity(label: &str, src: &str) {
 #[test]
 fn parity_arithmetic_variables_logic_loops_functions_and_stdlib() {
     assert_interp_vm_parity(
-        "arith_vars.vy",
+        "arith_vars.ve",
         r#"
 a: i32 = 10
 var b = 3
@@ -46,7 +46,7 @@ show "val={b}"
     );
 
     assert_interp_vm_parity(
-        "logic_sc.vy",
+        "logic_sc.ve",
         r#"
 show true and false
 show true or false
@@ -60,7 +60,7 @@ end
     );
 
     assert_interp_vm_parity(
-        "loops_rec.vy",
+        "loops_rec.ve",
         r#"
 function fib(n: i32)
     if n <= 1
@@ -78,7 +78,7 @@ show total
     );
 
     assert_interp_vm_parity(
-        "stdlib.vy",
+        "stdlib.ve",
         r#"
 use math
 use string
@@ -94,65 +94,65 @@ show string.contains("veyxon vm", "vm")
 "#,
     );
 
-    assert_interp_vm_parity("runtime_div0.vy", "show 8 / 0");
-    assert_interp_vm_parity("runtime_ovf.vy", "x = 2147483647\nshow x + 1");
+    assert_interp_vm_parity("runtime_div0.ve", "show 8 / 0");
+    assert_interp_vm_parity("runtime_ovf.ve", "x = 2147483647\nshow x + 1");
 }
 
 #[test]
 fn parity_existing_examples_and_explicit_unsupported_reporting() {
-    // 1. logic_and_elseif.vy
-    let logic_src = include_str!("../../../examples/logic_and_elseif.vy");
-    assert_interp_vm_parity("logic_and_elseif.vy", logic_src);
+    // 1. logic_and_elseif.ve
+    let logic_src = include_str!("../../../examples/logic_and_elseif.ve");
+    assert_interp_vm_parity("logic_and_elseif.ve", logic_src);
 
     // 2. Multi-file modules example
-    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.vy");
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.ve");
     let loaded = load_project(&entry).expect("should load modules example");
     let mut interp = Interpreter::new(&loaded.entry_file);
     interp.execute(&loaded.program).expect("interp ok");
     let vm_out = run_program_in_vm(&loaded.entry_file, &loaded.program).expect("vm ok");
     assert_eq!(interp.output(), vm_out.as_slice());
 
-    // 3. examples/hello.vy now resolves via automatic function inference and runs in both Interp and VM!
-    let hello_src = include_str!("../../../examples/hello.vy");
-    assert_interp_vm_parity("hello.vy", hello_src);
+    // 3. examples/hello.ve now resolves via automatic function inference and runs in both Interp and VM!
+    let hello_src = include_str!("../../../examples/hello.ve");
+    assert_interp_vm_parity("hello.ve", hello_src);
 
-    // 4. examples/inference.vy (basic, nested, bool, string, recursion, multi-call)
-    let inf_src = include_str!("../../../examples/inference.vy");
-    assert_interp_vm_parity("inference.vy", inf_src);
+    // 4. examples/inference.ve (basic, nested, bool, string, recursion, multi-call)
+    let inf_src = include_str!("../../../examples/inference.ve");
+    assert_interp_vm_parity("inference.ve", inf_src);
 
     // 5. Uncalled unannotated functions are rejected consistently before IR/VM with S019,
     // while called unannotated and uncalled typed/zero-arg functions achieve full parity.
-    let uncalled = parse("u.vy", "function unused(a, b)\nreturn a + b\nend\nshow 1").unwrap();
-    let err = compile_to_ir("u.vy", &uncalled)
+    let uncalled = parse("u.ve", "function unused(a, b)\nreturn a + b\nend\nshow 1").unwrap();
+    let err = compile_to_ir("u.ve", &uncalled)
         .expect_err("uncalled unannotated function must fail static check with S019");
     assert_eq!(err[0].code, "S019");
 
     assert_interp_vm_parity(
-        "called_unannotated.vy",
+        "called_unannotated.ve",
         "function f(x)\n    return x + 1\nend\nshow f(41)",
     );
     assert_interp_vm_parity(
-        "uncalled_typed.vy",
+        "uncalled_typed.ve",
         "function f(x: i32)\n    return x + 1\nend\nfunction five()\n    return 5\nend\nshow 1",
     );
 }
 
 #[test]
 fn parity_lists_operations_functions_and_runtime_errors() {
-    let basic = include_str!("../../../examples/collections/list_basic.vy");
-    assert_interp_vm_parity("list_basic.vy", basic);
+    let basic = include_str!("../../../examples/collections/list_basic.ve");
+    assert_interp_vm_parity("list_basic.ve", basic);
 
-    let typed = include_str!("../../../examples/collections/list_typed.vy");
-    assert_interp_vm_parity("list_typed.vy", typed);
+    let typed = include_str!("../../../examples/collections/list_typed.ve");
+    assert_interp_vm_parity("list_typed.ve", typed);
 
     // Out-of-range and negative indexes produce R013 in both Interp and VM
-    assert_interp_vm_parity("neg_idx.vy", "xs = [10, 20]\nshow xs[-1]");
-    assert_interp_vm_parity("oob_idx.vy", "xs = [10, 20]\nshow xs[5]");
-    assert_interp_vm_parity("oob_set.vy", "var xs = [10, 20]\nxs[2] = 30");
+    assert_interp_vm_parity("neg_idx.ve", "xs = [10, 20]\nshow xs[-1]");
+    assert_interp_vm_parity("oob_idx.ve", "xs = [10, 20]\nshow xs[5]");
+    assert_interp_vm_parity("oob_set.ve", "var xs = [10, 20]\nxs[2] = 30");
 
     // Explicit inferred List param and return
     assert_interp_vm_parity(
-        "list_fn.vy",
+        "list_fn.ve",
         r#"
 use list
 
@@ -170,29 +170,29 @@ show list.length(xs)
 #[test]
 fn parity_while_for_ranges_break_continue_and_nested_loops() {
     assert_interp_vm_parity(
-        "while_basic.vy",
-        include_str!("../../../examples/loops/while_basic.vy"),
+        "while_basic.ve",
+        include_str!("../../../examples/loops/while_basic.ve"),
     );
     assert_interp_vm_parity(
-        "for_list.vy",
-        include_str!("../../../examples/loops/for_list.vy"),
+        "for_list.ve",
+        include_str!("../../../examples/loops/for_list.ve"),
     );
     assert_interp_vm_parity(
-        "for_range.vy",
-        include_str!("../../../examples/loops/for_range.vy"),
+        "for_range.ve",
+        include_str!("../../../examples/loops/for_range.ve"),
     );
     assert_interp_vm_parity(
-        "loop_control.vy",
-        include_str!("../../../examples/loops/loop_control.vy"),
+        "loop_control.ve",
+        include_str!("../../../examples/loops/loop_control.ve"),
     );
     assert_interp_vm_parity(
-        "nested_loops.vy",
-        include_str!("../../../examples/loops/nested_loops.vy"),
+        "nested_loops.ve",
+        include_str!("../../../examples/loops/nested_loops.ve"),
     );
 
     // False initial condition, empty list, empty range, descending range, inclusive MAX bound
     assert_interp_vm_parity(
-        "edge_loops.vy",
+        "edge_loops.ve",
         r#"
 while false
     show "never"
@@ -219,7 +219,7 @@ end
 
     // Inner loop break/continue must not exit outer loop
     assert_interp_vm_parity(
-        "nested_isolation.vy",
+        "nested_isolation.ve",
         r#"
 for i in 1..=2
     for j in 1..=3
@@ -238,20 +238,20 @@ end
 fn parity_dynamic_lists_maps_aliasing_and_runtime_errors() {
     for (name, src) in [
         (
-            "list_mutations.vy",
-            include_str!("../../../examples/collections/list_mutations.vy"),
+            "list_mutations.ve",
+            include_str!("../../../examples/collections/list_mutations.ve"),
         ),
         (
-            "map_basic.vy",
-            include_str!("../../../examples/collections/map_basic.vy"),
+            "map_basic.ve",
+            include_str!("../../../examples/collections/map_basic.ve"),
         ),
         (
-            "map_typed.vy",
-            include_str!("../../../examples/collections/map_typed.vy"),
+            "map_typed.ve",
+            include_str!("../../../examples/collections/map_typed.ve"),
         ),
         (
-            "collections_combined.vy",
-            include_str!("../../../examples/collections/collections_combined.vy"),
+            "collections_combined.ve",
+            include_str!("../../../examples/collections/collections_combined.ve"),
         ),
     ] {
         assert_interp_vm_parity(name, src);
@@ -259,25 +259,25 @@ fn parity_dynamic_lists_maps_aliasing_and_runtime_errors() {
 
     // Empty pop, invalid remove index, missing map key, remove missing key
     assert_interp_vm_parity(
-        "empty_pop.vy",
+        "empty_pop.ve",
         "use list\nvar xs: List<i32> = []\nshow list.pop(xs)",
     );
     assert_interp_vm_parity(
-        "bad_rem.vy",
+        "bad_rem.ve",
         "use list\nvar xs = [1, 2]\nshow list.remove(xs, 5)",
     );
     assert_interp_vm_parity(
-        "missing_key.vy",
+        "missing_key.ve",
         "use map\nvar m: Map<String, i32> = map.new()\nshow map.get(m, \"x\")",
     );
     assert_interp_vm_parity(
-        "rem_missing.vy",
+        "rem_missing.ve",
         "use map\nvar m: Map<String, i32> = map.new()\nmap.set(m, \"a\", 1)\nshow map.remove(m, \"b\")\nshow map.remove(m, \"a\")",
     );
 
     // Value isolation on variable copy: mutating var b does not mutate immutable a
     assert_interp_vm_parity(
-        "alias_iso.vy",
+        "alias_iso.ve",
         "use list\na = [1, 2]\nvar b = a\nlist.push(b, 3)\nshow list.length(a)\nshow list.length(b)",
     );
 }
@@ -286,7 +286,7 @@ fn parity_dynamic_lists_maps_aliasing_and_runtime_errors() {
 fn parity_collection_ownership_functions_reassignment_and_isolation() {
     // 1. Original vs copied binding isolation (List and Map, mutating both sides)
     assert_interp_vm_parity(
-        "bidir_isolation.vy",
+        "bidir_isolation.ve",
         r#"
 use list
 use map
@@ -311,7 +311,7 @@ show m2
 
     // 2. Passing Lists & Maps to functions, building & mutating local collections, returning them
     assert_interp_vm_parity(
-        "fn_collections.vy",
+        "fn_collections.ve",
         r#"
 use list
 use map
@@ -358,7 +358,7 @@ show map.get(copy_scores, "Alice")
 
     // 3. Emptying an inferred mutable list via pop and reassigning it (M6.4 parity fix)
     assert_interp_vm_parity(
-        "pop_and_reassign.vy",
+        "pop_and_reassign.ve",
         r#"
 use list
 
@@ -371,21 +371,21 @@ show xs
     );
 
     // 4. Immutable binding protection in sema/IR/VM and interp error paths
-    let imm_err = parse("imm.vy", "use list\nxs = [1, 2]\nlist.push(xs, 3)\nshow xs").unwrap();
-    let sema_err = compile_to_ir("imm.vy", &imm_err).expect_err("sema/IR must block");
+    let imm_err = parse("imm.ve", "use list\nxs = [1, 2]\nlist.push(xs, 3)\nshow xs").unwrap();
+    let sema_err = compile_to_ir("imm.ve", &imm_err).expect_err("sema/IR must block");
     assert_eq!(sema_err[0].code, "S003");
-    let mut interp = Interpreter::new("imm.vy");
+    let mut interp = Interpreter::new("imm.ve");
     let rt_err = interp
         .execute(&imm_err)
         .expect_err("interp must also block");
     assert_eq!(rt_err.code, "R002");
 
     let imm_fn = parse(
-        "imm_fn.vy",
+        "imm_fn.ve",
         "use map\nfunction mut_param(m: Map<String, i32>)\n    map.set(m, \"x\", 1)\nend\nvar mp: Map<String, i32> = map.new()\nmut_param(mp)",
     )
     .unwrap();
-    let fn_err = compile_to_ir("imm_fn.vy", &imm_fn).expect_err("param must stay immutable");
+    let fn_err = compile_to_ir("imm_fn.ve", &imm_fn).expect_err("param must stay immutable");
     assert_eq!(fn_err[0].code, "S003");
 }
 
@@ -421,10 +421,10 @@ for i in 0..300
 end
 show acc
 "#;
-    let loop_prog = parse("loop_stress.vy", loop_src).unwrap();
+    let loop_prog = parse("loop_stress.ve", loop_src).unwrap();
 
     reset_memory_stats();
-    let mut interp = Interpreter::new("loop_stress.vy").with_max_steps(2_000_000);
+    let mut interp = Interpreter::new("loop_stress.ve").with_max_steps(2_000_000);
     interp.execute(&loop_prog).expect("interp loop stress ok");
     let i_stats = memory_stats();
     assert_eq!(i_stats.live_lists, 0, "interp must release all lists");
@@ -434,7 +434,7 @@ show acc
     assert_eq!(i_stats.maps_allocated, i_stats.maps_dropped);
 
     reset_memory_stats();
-    let v_out = run_program_in_vm("loop_stress.vy", &loop_prog).expect("vm loop stress ok");
+    let v_out = run_program_in_vm("loop_stress.ve", &loop_prog).expect("vm loop stress ok");
     let v_stats = memory_stats();
     assert_eq!(v_stats.live_lists, 0, "VM must release all lists");
     assert_eq!(v_stats.live_maps, 0, "VM must release all maps");
@@ -465,9 +465,9 @@ show map.length(m)
 show map.get(m, 399)
 show map.contains(m, 250)
 "#;
-    let large_prog = parse("large_stress.vy", large_src).unwrap();
+    let large_prog = parse("large_stress.ve", large_src).unwrap();
     reset_memory_stats();
-    let mut large_interp = Interpreter::new("large_stress.vy").with_max_steps(2_000_000);
+    let mut large_interp = Interpreter::new("large_stress.ve").with_max_steps(2_000_000);
     large_interp.execute(&large_prog).expect("interp large ok");
     let large_interp_out = large_interp.take_output();
     assert_eq!(memory_stats().live_lists, 1);
@@ -477,7 +477,7 @@ show map.contains(m, 250)
     assert_eq!(memory_stats().live_maps, 0);
 
     reset_memory_stats();
-    let large_vm = run_program_in_vm("large_stress.vy", &large_prog).expect("vm large ok");
+    let large_vm = run_program_in_vm("large_stress.ve", &large_prog).expect("vm large ok");
     assert_eq!(memory_stats().live_lists, 0);
     assert_eq!(memory_stats().live_maps, 0);
     assert_eq!(large_interp_out, large_vm);
@@ -494,16 +494,16 @@ function fail_after_alloc()
 end
 show fail_after_alloc()
 "#;
-    let err_prog = parse("err_unwind.vy", err_src).unwrap();
+    let err_prog = parse("err_unwind.ve", err_src).unwrap();
     reset_memory_stats();
-    let mut err_interp = Interpreter::new("err_unwind.vy");
+    let mut err_interp = Interpreter::new("err_unwind.ve");
     let ie = err_interp.execute(&err_prog).expect_err("must fail R016");
     assert_eq!(ie.code, "R016");
     assert_eq!(memory_stats().live_lists, 0);
     assert_eq!(memory_stats().live_maps, 0);
 
     reset_memory_stats();
-    let ve = run_program_in_vm("err_unwind.vy", &err_prog).expect_err("must fail R016");
+    let ve = run_program_in_vm("err_unwind.ve", &err_prog).expect_err("must fail R016");
     assert_eq!(ve[0].code, "R016");
     assert_eq!(memory_stats().live_lists, 0);
     assert_eq!(memory_stats().live_maps, 0);

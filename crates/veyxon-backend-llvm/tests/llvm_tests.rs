@@ -117,8 +117,8 @@ else
     show 0
 end
 "#;
-    let prog = parse("struct.vy", src).unwrap();
-    let ir = compile_to_ir("struct.vy", &prog).unwrap();
+    let prog = parse("struct.ve", src).unwrap();
+    let ir = compile_to_ir("struct.ve", &prog).unwrap();
     let llvm_mod = emit_llvm_ir(&ir, BuildTarget::host_default().triple()).expect("emit llvm ir");
     assert_eq!(llvm_mod.function_count, 2);
     assert!(llvm_mod
@@ -158,8 +158,8 @@ show env.get("VEYXON_TEST")
 var name: String = io.input("Name: ")
 show name
 "#;
-    let prog = parse("native_std.vy", src).expect("parse native std program");
-    let ir = compile_to_ir("native_std.vy", &prog).expect("compile native std program to IR");
+    let prog = parse("native_std.ve", src).expect("parse native std program");
+    let ir = compile_to_ir("native_std.ve", &prog).expect("compile native std program to IR");
     let llvm_ir = emit_llvm_ir(&ir, BuildTarget::host_default().triple())
         .expect("emit native std LLVM IR")
         .llvm_ir;
@@ -189,7 +189,7 @@ show name
 #[test]
 fn native_four_way_parity_primitives_strings_unicode_and_interp() {
     assert_four_way_parity(
-        "arith_vars.vy",
+        "arith_vars.ve",
         r#"
 a: i32 = 15
 var b = 4
@@ -204,7 +204,7 @@ show d + 0.5
     );
 
     assert_four_way_parity(
-        "strings_unicode.vy",
+        "strings_unicode.ve",
         r#"
 use string
 
@@ -236,7 +236,7 @@ show "n={count}, ok={flag}, pi={pi}"
 #[test]
 fn native_four_way_parity_lists_maps_ownership_and_stdlib() {
     assert_four_way_parity(
-        "lists_full.vy",
+        "lists_full.ve",
         r#"
 use list
 
@@ -273,7 +273,7 @@ show b
     );
 
     assert_four_way_parity(
-        "maps_full.vy",
+        "maps_full.ve",
         r#"
 use map
 use list
@@ -313,7 +313,7 @@ show id_map
     );
 
     assert_four_way_parity(
-        "stdlib_and_fn_collections.vy",
+        "stdlib_and_fn_collections.ve",
         r#"
 use math
 use list
@@ -353,8 +353,8 @@ show m
 fn native_time_now_and_all_existing_examples_parity() {
     let target = BuildTarget::host_default();
     // time.now() returns positive Unix epoch timestamp
-    let time_prog = parse("t.vy", "use time\nt = time.now()\nshow t > 1000000000.0").unwrap();
-    let time_ir = compile_to_ir("t.vy", &time_prog).unwrap();
+    let time_prog = parse("t.ve", "use time\nt = time.now()\nshow t > 1000000000.0").unwrap();
+    let time_ir = compile_to_ir("t.ve", &time_prog).unwrap();
     let dir = test_work_dir("time_now");
     let exe = dir.join(format_exe_filename("time", target));
     build_native(
@@ -374,7 +374,7 @@ fn native_time_now_and_all_existing_examples_parity() {
 
     // Multi-file modules example (uses interpolation + modules)
     let mod_entry =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.vy");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.ve");
     let loaded = load_project(&mod_entry).expect("load modules example");
     let mod_ir = compile_to_ir_with_files(&loaded.entry_file, &loaded.program, &loaded.func_files)
         .expect("ir ok");
@@ -391,7 +391,7 @@ fn native_time_now_and_all_existing_examples_parity() {
             mexe.clone(),
         ),
     )
-    .expect("build modules/main.vy");
+    .expect("build modules/main.ve");
     let mout = Command::new(&mexe).output().unwrap();
     assert!(mout.status.success());
     let mlines: Vec<String> = String::from_utf8_lossy(&mout.stdout)
@@ -403,58 +403,58 @@ fn native_time_now_and_all_existing_examples_parity() {
 
     // Every existing single-file example now compiles & executes with identical output natively!
     for (label, src) in [
-        ("hello.vy", include_str!("../../../examples/hello.vy")),
+        ("hello.ve", include_str!("../../../examples/hello.ve")),
         (
-            "inference.vy",
-            include_str!("../../../examples/inference.vy"),
+            "inference.ve",
+            include_str!("../../../examples/inference.ve"),
         ),
         (
-            "logic_and_elseif.vy",
-            include_str!("../../../examples/logic_and_elseif.vy"),
+            "logic_and_elseif.ve",
+            include_str!("../../../examples/logic_and_elseif.ve"),
         ),
         (
-            "list_basic.vy",
-            include_str!("../../../examples/collections/list_basic.vy"),
+            "list_basic.ve",
+            include_str!("../../../examples/collections/list_basic.ve"),
         ),
         (
-            "list_typed.vy",
-            include_str!("../../../examples/collections/list_typed.vy"),
+            "list_typed.ve",
+            include_str!("../../../examples/collections/list_typed.ve"),
         ),
         (
-            "list_mutations.vy",
-            include_str!("../../../examples/collections/list_mutations.vy"),
+            "list_mutations.ve",
+            include_str!("../../../examples/collections/list_mutations.ve"),
         ),
         (
-            "map_basic.vy",
-            include_str!("../../../examples/collections/map_basic.vy"),
+            "map_basic.ve",
+            include_str!("../../../examples/collections/map_basic.ve"),
         ),
         (
-            "map_typed.vy",
-            include_str!("../../../examples/collections/map_typed.vy"),
+            "map_typed.ve",
+            include_str!("../../../examples/collections/map_typed.ve"),
         ),
         (
-            "collections_combined.vy",
-            include_str!("../../../examples/collections/collections_combined.vy"),
+            "collections_combined.ve",
+            include_str!("../../../examples/collections/collections_combined.ve"),
         ),
         (
-            "while_basic.vy",
-            include_str!("../../../examples/loops/while_basic.vy"),
+            "while_basic.ve",
+            include_str!("../../../examples/loops/while_basic.ve"),
         ),
         (
-            "for_list.vy",
-            include_str!("../../../examples/loops/for_list.vy"),
+            "for_list.ve",
+            include_str!("../../../examples/loops/for_list.ve"),
         ),
         (
-            "for_range.vy",
-            include_str!("../../../examples/loops/for_range.vy"),
+            "for_range.ve",
+            include_str!("../../../examples/loops/for_range.ve"),
         ),
         (
-            "loop_control.vy",
-            include_str!("../../../examples/loops/loop_control.vy"),
+            "loop_control.ve",
+            include_str!("../../../examples/loops/loop_control.ve"),
         ),
         (
-            "nested_loops.vy",
-            include_str!("../../../examples/loops/nested_loops.vy"),
+            "nested_loops.ve",
+            include_str!("../../../examples/loops/nested_loops.ve"),
         ),
     ] {
         assert_four_way_parity(label, src);
@@ -463,23 +463,23 @@ fn native_time_now_and_all_existing_examples_parity() {
 
 #[test]
 fn native_runtime_diagnostics_and_stress_parity() {
-    assert_four_way_parity("divz.vy", "x = 10\ny = 0\nshow x / y");
-    assert_four_way_parity("ovf.vy", "x = 2147483647\nshow x + 1");
-    assert_four_way_parity("neg_idx.vy", "xs = [1, 2]\nshow xs[-1]");
-    assert_four_way_parity("oob_idx.vy", "xs = [1, 2]\nshow xs[9]");
+    assert_four_way_parity("divz.ve", "x = 10\ny = 0\nshow x / y");
+    assert_four_way_parity("ovf.ve", "x = 2147483647\nshow x + 1");
+    assert_four_way_parity("neg_idx.ve", "xs = [1, 2]\nshow xs[-1]");
+    assert_four_way_parity("oob_idx.ve", "xs = [1, 2]\nshow xs[9]");
     assert_four_way_parity(
-        "empty_pop.vy",
+        "empty_pop.ve",
         "use list\nvar xs: List<i32> = []\nshow list.pop(xs)",
     );
     assert_four_way_parity(
-        "missing_key.vy",
+        "missing_key.ve",
         "use map\nvar m: Map<String, i32> = map.new()\nshow map.get(m, \"missing\")",
     );
-    assert_four_way_parity("neg_sqrt.vy", "use math\nshow math.sqrt(-4)");
+    assert_four_way_parity("neg_sqrt.ve", "use math\nshow math.sqrt(-4)");
 
     // Large List, Map, and repeated String allocation stress test (under VM cap too)
     assert_four_way_parity(
-        "native_stress.vy",
+        "native_stress.ve",
         r#"
 use list
 use map
@@ -508,7 +508,7 @@ show last_msg
 #[test]
 fn invalid_ir_rejected_cleanly_before_codegen() {
     let bad_ir = IrProgram {
-        entry_file: "bad.vy".into(),
+        entry_file: "bad.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: std::collections::HashMap::new(),
@@ -577,8 +577,8 @@ show list.length(ks)
 show list.length(vs)
 "#;
     let target = BuildTarget::host_default();
-    let prog = parse("leak_probe.vy", src).unwrap();
-    let ir = compile_to_ir("leak_probe.vy", &prog).unwrap();
+    let prog = parse("leak_probe.ve", src).unwrap();
+    let ir = compile_to_ir("leak_probe.ve", &prog).unwrap();
     let base_ll = emit_llvm_ir(&ir, target.triple()).unwrap().llvm_ir;
 
     let patched_ll = base_ll
@@ -599,7 +599,7 @@ show list.length(vs)
     fs::write(&ll_path, &patched_ll).unwrap();
 
     let tools = veyxon_backend_llvm::ToolchainPaths::discover_for_target(
-        "leak_probe.vy",
+        "leak_probe.ve",
         BuildProfile::Release,
         target,
     )
@@ -655,7 +655,7 @@ show list.length(vs)
 #[test]
 fn native_v110_ranges_nested_lists_return_annotation() {
     assert_four_way_parity(
-        "v110_ranges_nested.vy",
+        "v110_ranges_nested.ve",
         r#"
 function add(a, b) -> i32
     return a + b
@@ -693,7 +693,7 @@ show sum
 #[test]
 fn native_v110_i64_f32_promotion_and_maps() {
     assert_four_way_parity(
-        "v110_numeric.vy",
+        "v110_numeric.ve",
         r#"
 big: i64 = 5000000000
 show big + 1
@@ -727,15 +727,15 @@ show "big={big} small={small}"
 #[test]
 fn native_v110_overflow_traps_and_string_concat() {
     assert_four_way_parity(
-        "v110_overflow_i32.vy",
+        "v110_overflow_i32.ve",
         "var x: i32 = 2147483647\nx = x + 1\nshow x\n",
     );
     assert_four_way_parity(
-        "v110_overflow_i64.vy",
+        "v110_overflow_i64.ve",
         "var x: i64 = 9223372036854775807\nx = x + 1\nshow x\n",
     );
     assert_four_way_parity(
-        "v110_concat.vy",
+        "v110_concat.ve",
         r#"
 var s = ""
 for i in 0..200

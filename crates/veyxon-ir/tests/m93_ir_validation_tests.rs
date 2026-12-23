@@ -75,7 +75,7 @@ fn ret_none() -> IrTerminator {
 }
 fn one_block_ir(std_modules: Vec<&str>, vars: Vec<IrVarInfo>, insts: Vec<IrInstKind>) -> IrProgram {
     IrProgram {
-        entry_file: "unit.vy".into(),
+        entry_file: "unit.ve".into(),
         std_modules: std_modules.into_iter().map(str::to_string).collect(),
         entry_func: FuncId(0),
         func_files: Default::default(),
@@ -143,7 +143,7 @@ b: Tensor<f64> = tensor.ones([2, 2])
 show tensor.add(a, b)
 show tensor.shape(a)
 "#;
-    let ir = compile_to_ir("valid.vy", &parse("valid.vy", src).unwrap()).unwrap();
+    let ir = compile_to_ir("valid.ve", &parse("valid.ve", src).unwrap()).unwrap();
     validate_program(&ir).expect("lowered IR should remain valid");
 
     let list_ty = IrType::List(IrElemType::I32);
@@ -546,7 +546,7 @@ fn ir_validator_checks_maps_display_collections_tensors_and_params() {
         .any(|d| d.code == "IR105" && d.message.contains("immutable variable")));
 
     let bad_branch = IrProgram {
-        entry_file: "unit.vy".into(),
+        entry_file: "unit.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: Default::default(),
@@ -577,7 +577,7 @@ fn ir_validator_checks_maps_display_collections_tensors_and_params() {
     assert_err(&bad_branch, "IR105", "Type mismatch");
 
     let bad_param = IrProgram {
-        entry_file: "p.vy".into(),
+        entry_file: "p.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: Default::default(),
@@ -611,7 +611,7 @@ fn ir_validator_checks_maps_display_collections_tensors_and_params() {
         .any(|d| d.code == "IR105" && d.message.contains("must not be mutable")));
 
     let entry_with_param = IrProgram {
-        entry_file: "entry_param.vy".into(),
+        entry_file: "entry_param.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: Default::default(),

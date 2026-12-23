@@ -156,16 +156,16 @@ jobs:
             'function add(a: i32, b: i32)' \
             '    return a + b' \
             'end' \
-            'show add(10, 20)' > /tmp/starter_rc.vy
-          "${PREFIX}/bin/veyxon" check /tmp/starter_rc.vy
-          "${PREFIX}/bin/veyxon" /tmp/starter_rc.vy
-          "${PREFIX}/bin/veyxon" vm /tmp/starter_rc.vy
-          "${PREFIX}/bin/veyxon" build /tmp/starter_rc.vy --release -o /tmp/starter_rc_bin
+            'show add(10, 20)' > /tmp/starter_rc.ve
+          "${PREFIX}/bin/veyxon" check /tmp/starter_rc.ve
+          "${PREFIX}/bin/veyxon" /tmp/starter_rc.ve
+          "${PREFIX}/bin/veyxon" vm /tmp/starter_rc.ve
+          "${PREFIX}/bin/veyxon" build /tmp/starter_rc.ve --release -o /tmp/starter_rc_bin
           /tmp/starter_rc_bin
           VEYXON_EXE="${PREFIX}/bin/veyxon" node editors/veyxon-language-support/test_lsp_stdio.mjs
           bash "${PREFIX}/uninstall.sh"
           test ! -d "${PREFIX}"
-          rm -rf "${EXT_TMP}" /tmp/starter_rc.vy /tmp/starter_rc_bin
+          rm -rf "${EXT_TMP}" /tmp/starter_rc.ve /tmp/starter_rc_bin
 
       - name: Verify Ubuntu .deb install, execution, build, and removal
         env:
@@ -181,10 +181,10 @@ jobs:
           sudo dpkg -i "dist/release-${VER}/veyxon_${VER}_amd64.deb"
           veyxon --version | grep -q "veyxon 1.2.0"
           test -f /usr/share/veyxon/editors/veyxon-extension-1.2.0.vsix
-          veyxon check examples/hello.vy
-          veyxon examples/hello.vy
-          veyxon vm examples/hello.vy
-          veyxon build examples/native/hello_native.vy --release -o /tmp/deb_hello
+          veyxon check examples/hello.ve
+          veyxon examples/hello.ve
+          veyxon vm examples/hello.ve
+          veyxon build examples/native/hello_native.ve --release -o /tmp/deb_hello
           /tmp/deb_hello
           sudo dpkg -r veyxon
           test ! -e /usr/bin/veyxon
@@ -247,10 +247,10 @@ jobs:
             'function add(a: i32, b: i32)' \
             '    return a + b' \
             'end' \
-            'show add(20, 22)' > /tmp/kali_test.vy
-          veyxon check /tmp/kali_test.vy
-          veyxon /tmp/kali_test.vy | grep -q "Hello from Kali"
-          veyxon vm /tmp/kali_test.vy | grep -q "42"
+            'show add(20, 22)' > /tmp/kali_test.ve
+          veyxon check /tmp/kali_test.ve
+          veyxon /tmp/kali_test.ve | grep -q "Hello from Kali"
+          veyxon vm /tmp/kali_test.ve | grep -q "42"
           dpkg -r veyxon
           test ! -e /usr/bin/veyxon
           test ! -d /usr/lib/veyxon
@@ -276,13 +276,13 @@ jobs:
           grep -Fq 'EXISTING_KALI_VAR="keep_me"' "${HOME}/.bashrc"
           grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.bashrc"
           grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.profile"
-          bash -lc 'source "${HOME}/.profile" && veyxon --version && veyxon check /tmp/kali_test.vy && veyxon /tmp/kali_test.vy && veyxon vm /tmp/kali_test.vy'
+          bash -lc 'source "${HOME}/.profile" && veyxon --version && veyxon check /tmp/kali_test.ve && veyxon /tmp/kali_test.ve && veyxon vm /tmp/kali_test.ve'
           test -f "${HOME}/.local/veyxon/editors/veyxon-extension-1.2.0.vsix"
           bash "${HOME}/.local/veyxon/uninstall.sh"
           test ! -d "${HOME}/.local/veyxon"
           grep -Fq 'EXISTING_KALI_VAR="keep_me"' "${HOME}/.bashrc"
           ! grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.bashrc"
-          rm -rf "${EXT}" /tmp/kali_test.vy
+          rm -rf "${EXT}" /tmp/kali_test.ve
 
   assemble-release-bundle:
     name: Common SBOM, Unified Checksums & Final 7-Asset Bundle

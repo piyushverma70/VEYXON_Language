@@ -12,7 +12,7 @@ What problem would this feature solve, and who would benefit?
 
 ## Proposed behavior
 
-Describe the desired behavior with a small `.vy` example when useful.
+Describe the desired behavior with a small `.ve` example when useful.
 
 ## Alternatives considered
 

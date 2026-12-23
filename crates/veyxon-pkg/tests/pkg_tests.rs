@@ -55,7 +55,7 @@ fn write_vy_pkg(dir: &Path, name: &str, version: &str, deps_toml: &str, code: &s
         name, version, deps_toml
     );
     fs::write(dir.join("veyxon.toml"), manifest).unwrap();
-    fs::write(dir.join("src").join("lib.vy"), code).unwrap();
+    fs::write(dir.join("src").join("lib.ve"), code).unwrap();
 }
 
 fn test_signing_key(seed: u8) -> (SigningKey, String) {
@@ -111,7 +111,7 @@ fn build_signed_registry(
             permissions: Default::default(),
         };
         m.save_atomic(&pkg_dir).unwrap();
-        fs::write(pkg_dir.join("src").join("lib.vy"), code).unwrap();
+        fs::write(pkg_dir.join("src").join("lib.ve"), code).unwrap();
 
         let rel_tb = format!("tarballs/{}-{}.tar.gz", name, ver);
         let tb_path = reg_dir.join(&rel_tb);
@@ -241,7 +241,7 @@ fn local_dependencies_add_remove_install_tree_verify_and_module_load() {
     verify_project(&app_dir, &cache).unwrap();
 
     // Module resolution discovers both direct and transitive package entry files.
-    let main_vy = app_dir.join("main.vy");
+    let main_vy = app_dir.join("main.ve");
     fs::write(&main_vy, "use math_utils\nshow add_sq(3, 4)\n").unwrap();
     let resolved_pkgs = veyxon_pkg::resolve_project_packages(&main_vy)
         .unwrap()
@@ -251,7 +251,7 @@ fn local_dependencies_add_remove_install_tree_verify_and_module_load() {
 
     // Tampering with local dependency fails verify_project
     fs::write(
-        base_dir.join("src").join("lib.vy"),
+        base_dir.join("src").join("lib.ve"),
         "function square(x)\n    return x\nend\n",
     )
     .unwrap();
@@ -432,7 +432,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
     .unwrap();
     assert!(verify_project(&app_dir, &cache).is_err()); // signature key cannot be skipped
     fs::write(&keyring_path, &keyring_bytes).unwrap();
-    let main_vy = app_dir.join("main.vy");
+    let main_vy = app_dir.join("main.ve");
     fs::write(&main_vy, "use greeter\n").unwrap();
     let locked_targets = veyxon_pkg::resolve_project_packages_with_cache(&main_vy, &cache)
         .unwrap()
@@ -448,26 +448,26 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
     // Existing extracted files are untrusted and verify is read-only.
     let extracted = &graph.packages["greeter"].package_root;
     fs::write(
-        extracted.join("src/lib.vy"),
+        extracted.join("src/lib.ve"),
         "function greet()\n return \"tampered\"\nend\n",
     )
     .unwrap();
     assert!(verify_project(&app_dir, &cache).is_err());
     assert!(veyxon_pkg::resolve_project_packages_with_cache(&main_vy, &cache).is_err());
     fs::write(
-        extracted.join("src/lib.vy"),
+        extracted.join("src/lib.ve"),
         "function greet()\n    return \"hi v1.2\"\nend\n",
     )
     .unwrap();
     assert!(verify_project(&app_dir, &cache).is_ok());
-    fs::write(extracted.join("injected.vy"), "show 1\n").unwrap();
+    fs::write(extracted.join("injected.ve"), "show 1\n").unwrap();
     assert!(verify_project(&app_dir, &cache).is_err());
-    fs::remove_file(extracted.join("injected.vy")).unwrap();
-    fs::remove_file(extracted.join("src/lib.vy")).unwrap();
+    fs::remove_file(extracted.join("injected.ve")).unwrap();
+    fs::remove_file(extracted.join("src/lib.ve")).unwrap();
     assert!(verify_project(&app_dir, &cache).is_err());
     install_project(&app_dir, &cache).unwrap();
     assert_eq!(
-        fs::read_to_string(extracted.join("src/lib.vy")).unwrap(),
+        fs::read_to_string(extracted.join("src/lib.ve")).unwrap(),
         "function greet()\n    return \"hi v1.2\"\nend\n"
     );
     fs::remove_dir_all(extracted).unwrap();
@@ -842,7 +842,7 @@ fn atomic_manifest_writes_and_archive_staging_reject_collisions() {
 
     let archive = tmp.path.join("case-collision.tar.gz");
     write_malicious_tar_gz(&archive, |builder| {
-        for name in ["src/Name.vy", "src/name.vy"] {
+        for name in ["src/Name.ve", "src/name.ve"] {
             let mut header = Header::new_gnu();
             header.set_size(1);
             header.set_mode(0o644);
@@ -890,7 +890,7 @@ fn rejects_malicious_archives_traversal_absolute_drive_symlink_duplicate_and_zip
         h.set_size(data.len() as u64);
         h.set_cksum();
         // Bypass builder path check via raw header name bytes
-        h.as_gnu_mut().unwrap().name[..10].copy_from_slice(b"../evil.vy");
+        h.as_gnu_mut().unwrap().name[..10].copy_from_slice(b"../evil.ve");
         b.append(&h, &data[..]).unwrap();
     });
     let err =
@@ -918,7 +918,7 @@ fn rejects_malicious_archives_traversal_absolute_drive_symlink_duplicate_and_zip
         let data = b"evil";
         h.set_size(data.len() as u64);
         h.set_cksum();
-        h.as_gnu_mut().unwrap().name[..10].copy_from_slice(b"C:\\evil.vy");
+        h.as_gnu_mut().unwrap().name[..10].copy_from_slice(b"C:\\evil.ve");
         b.append(&h, &data[..]).unwrap();
     });
     let err =
@@ -946,12 +946,12 @@ fn rejects_malicious_archives_traversal_absolute_drive_symlink_duplicate_and_zip
         h1.set_size(data.len() as u64);
         h1.set_mode(0o644);
         h1.set_cksum();
-        b.append_data(&mut h1, "src/lib.vy", &data[..]).unwrap();
+        b.append_data(&mut h1, "src/lib.ve", &data[..]).unwrap();
         let mut h2 = Header::new_gnu();
         h2.set_size(data.len() as u64);
         h2.set_mode(0o644);
         h2.set_cksum();
-        b.append_data(&mut h2, "src/lib.vy", &data[..]).unwrap();
+        b.append_data(&mut h2, "src/lib.ve", &data[..]).unwrap();
     });
     let err =
         extract_tar_gz_secure(&dup, &staging, &tmp.path.join("out5"), None, None).unwrap_err();

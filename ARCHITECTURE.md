@@ -15,7 +15,7 @@
 ## 2. Compilation & Execution Pipeline — `PROPOSED`
 
 ```text
-Source (.vy)
+Source (.ve)
    │
    ▼
 [veyxon-lexer]   Token stream with source spans
@@ -60,7 +60,7 @@ Keeping the workspace small at first (grow only when a crate has a clear boundar
 | `veyxon-rt-wasi` | WASI 0.2 Component Model C-ABI runtime: `std::alloc` heap isolation, `show_*`/`fmt_*`/trap, `math`/`string`/`time`, capability-scoped `fs`/`env`, and `veyxon-tensor`-backed tensor runtime using `%VeyxonWasmList`/`%VeyxonWasmStr` layouts | M8.4–M8.11 prototype |
 | `veyxon-lsp` | Language Server Protocol 3.17 server (`veyxon lsp`) over stdio (`lsp-server`/`lsp-types`) reusing `veyxon-syntax`, `veyxon-sema`, `veyxon-diag`, and `veyxon-std` | M8.7 prototype |
 | `veyxon-pkg` | Package manager foundation: strict `veyxon.toml` manifest, deterministic SemVer resolver, `veyxon.lock`, content-addressed cache, SHA-256 + Ed25519 local registry trust, hardened `.tar.gz` extraction, and `use <package>` resolution | M8.8 prototype |
-| `veyxon-cli` | Unified `veyxon` `1.0.0` binary (`file.vy`, `run`, `repl`, `check`, `ir`, `bytecode`, `vm`, `build`, `test`, `lsp`, `pkg`, `--allow-net[=HOSTS]`) | M2+ / M9.6.2 |
+| `veyxon-cli` | Unified `veyxon` `1.0.0` binary (`file.ve`, `run`, `repl`, `check`, `ir`, `bytecode`, `vm`, `build`, `test`, `lsp`, `pkg`, `--allow-net[=HOSTS]`) | M2+ / M9.6.2 |
 
 > Early milestones (M1–M2) can start with even fewer crates (e.g., `veyxon-core` + `veyxon-cli`) and split along these boundaries only when code size justifies it.
 
@@ -111,7 +111,7 @@ Support for `List<List<T>>`, `Map<K, List<V>>`, `List<Map<K, V>>`, and deeper ne
 
 ## 6. Security & Sandbox Architecture — `PROPOSED`
 
-- **Capability-based network sandbox (`D-024` / `D-025`, implemented in M9.6.1):** Root `veyxon.toml` `[permissions.network]` (and default-deny standalone `.vy` with explicit `--allow-net[=HOSTS]` / `VEYXON_NET_ALLOW` opt-in) is validated once before execution, enforced per-execution in Interpreter/VM and embedded at startup (`@veyxon_rt_init_net_policy`) in compiled Native executables, intersected most-restrictively with `VEYXON_NET_*`, with `allow_private = false`, `allow_redirects = false`, `allow_wildcards = false`, and root-manifest dependency inheritance. See [NETWORK_RUNTIME_DESIGN.md](./NETWORK_RUNTIME_DESIGN.md).
+- **Capability-based network sandbox (`D-024` / `D-025`, implemented in M9.6.1):** Root `veyxon.toml` `[permissions.network]` (and default-deny standalone `.ve` with explicit `--allow-net[=HOSTS]` / `VEYXON_NET_ALLOW` opt-in) is validated once before execution, enforced per-execution in Interpreter/VM and embedded at startup (`@veyxon_rt_init_net_policy`) in compiled Native executables, intersected most-restrictively with `VEYXON_NET_*`, with `allow_private = false`, `allow_redirects = false`, `allow_wildcards = false`, and root-manifest dependency inheritance. See [NETWORK_RUNTIME_DESIGN.md](./NETWORK_RUNTIME_DESIGN.md).
 - **Threat boundary & OS isolation:** VEYXON's manifest network policy governs VEYXON-managed APIs (`net.*`, `http.*`) only; it cannot prevent arbitrary native FFI, external linked libraries, subprocesses, or direct OS syscalls, which require OS-level sandboxing (AppContainer, seccomp-bpf/netns, SELinux, or WASI/browser host isolation).
 - **Safe FFI boundary:** Native extensions/C bindings execute outside the sandbox and must be explicitly flagged and audited.
 - **Package integrity:** The `veyxon pkg` prototype implements lockfiles, SHA-256 package integrity, Ed25519 registry verification, and hardened archive/cache handling. Public-registry publishing and a formal supply-chain security review are not claimed.
@@ -122,19 +122,19 @@ Support for `List<List<T>>`, `Map<K, List<V>>`, `List<Map<K, V>>`, and deeper ne
 
 Unified under the single `veyxon` CLI to keep the UX simple:
 - `veyxon repl` — Interactive session (M2)
-- `veyxon run <file.vy>` — Execute script (M2)
-- `veyxon check <file.vy>` — Parse & type-check without running (M3)
-- `veyxon ir <file.vy>` — Lower, validate, and print typed IR (M5.1)
-- `veyxon bytecode <file.vy>` — Compile and disassemble bytecode (M5.2)
-- `veyxon vm <file.vy>` — Execute via the register-based bytecode VM (M5.2)
+- `veyxon run <file.ve>` — Execute script (M2)
+- `veyxon check <file.ve>` — Parse & type-check without running (M3)
+- `veyxon ir <file.ve>` — Lower, validate, and print typed IR (M5.1)
+- `veyxon bytecode <file.ve>` — Compile and disassemble bytecode (M5.2)
+- `veyxon vm <file.ve>` — Execute via the register-based bytecode VM (M5.2)
 - `veyxon test <path>` — Built-in test runner (M4.2)
 - `veyxon fmt` — Opinionated code formatter (M4–M5)
-- `veyxon build <file.vy>` — Compile via LLVM to native executables (`--target windows-x64` / `linux-x64`) or browser/Node WebAssembly (`--target wasm32-web`, M8.1 emitting `<stem>.wasm`, `<stem>.js`, `index.html`) with `--debug` / `--release` / `--no-cache` and SHA-256 incremental caching
+- `veyxon build <file.ve>` — Compile via LLVM to native executables (`--target windows-x64` / `linux-x64`) or browser/Node WebAssembly (`--target wasm32-web`, M8.1 emitting `<stem>.wasm`, `<stem>.js`, `index.html`) with `--debug` / `--release` / `--no-cache` and SHA-256 incremental caching
 - `veyxon lsp` — Language Server Protocol for editor support (M8)
 - `veyxon pkg` — Modular package manager with verification (M8)
 
 ## 8. AI-Assisted, Small-Team Realism
 
 - Prefer **clear, testable Rust code** and small interfaces over clever macros or speculative frameworks.
-- Maintain a **golden test suite** (input `.vy` programs → expected output or expected friendly error message) from M1 onward to prevent regressions.
+- Maintain a **golden test suite** (input `.ve` programs → expected output or expected friendly error message) from M1 onward to prevent regressions.
 - Avoid introducing heavy external dependencies (like LLVM) until the interpreter, type checker, and core spec are stable and tested.

@@ -240,7 +240,7 @@ pub fn analyze_document(
     };
 
     let mut checker = Checker::new(&file_label);
-    if file_label.ends_with("_test.vy") {
+    if file_label.ends_with("_test.ve") {
         checker = checker.with_test_builtins();
     }
     let sema = checker.check_for_lsp(&combined_program);
@@ -285,13 +285,13 @@ fn resolve_module_for_lsp(
     functions: &mut Vec<FunctionDef>,
     diags: &mut Vec<Diagnostic>,
 ) -> Option<Uri> {
-    if !rel_path.ends_with(".vy") {
+    if !rel_path.ends_with(".ve") {
         diags.push(Diagnostic::error(
             "M002",
             importing_file,
             span,
             format!("Unsupported imported module extension '{}'.", rel_path),
-            "VEYXON modules must use the '.vy' extension.",
+            "VEYXON modules must use the '.ve' extension.",
         ));
         return None;
     }

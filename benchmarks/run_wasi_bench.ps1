@@ -17,10 +17,10 @@ if (-not $Veyxon -or -not (Test-Path $Veyxon)) {
 $Wasmtime = (Get-Command wasmtime -ErrorAction Stop).Source
 
 $BenchFiles = @(
-    "benchmarks\wasi\bench_strings.vy",
-    "benchmarks\wasi\bench_lists.vy",
-    "benchmarks\wasi\bench_maps.vy",
-    "benchmarks\wasi\bench_mixed.vy"
+    "benchmarks\wasi\bench_strings.ve",
+    "benchmarks\wasi\bench_lists.ve",
+    "benchmarks\wasi\bench_maps.ve",
+    "benchmarks\wasi\bench_mixed.ve"
 )
 
 $OutDir = ".veyxon-build\wasi-bench"

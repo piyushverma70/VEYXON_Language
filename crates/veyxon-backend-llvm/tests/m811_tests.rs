@@ -46,7 +46,7 @@ fn run_vm(label: &str, src: &str) -> Result<Vec<String>, String> {
 }
 
 fn four_way_parity(tag: &str, src: &str, profiles: &[BuildProfile]) {
-    let label = format!("{}.vy", tag);
+    let label = format!("{}.ve", tag);
     let interp = run_interp(&label, src);
     let vm = run_vm(&label, src);
     assert_eq!(interp, vm, "Interpreter/VM parity mismatch for {}", tag);
@@ -210,8 +210,8 @@ i: Tensor<i32> = tensor.from_list([1, 2, 3, 4], [2, 2])
 show tensor.reshape(i, [4])
 "#;
     let target = BuildTarget::host_default();
-    let prog = parse("tensor_leak_probe.vy", src).unwrap();
-    let ir = compile_to_ir("tensor_leak_probe.vy", &prog).unwrap();
+    let prog = parse("tensor_leak_probe.ve", src).unwrap();
+    let ir = compile_to_ir("tensor_leak_probe.ve", &prog).unwrap();
     let base_ll = emit_llvm_ir(&ir, target.triple()).unwrap().llvm_ir;
     let patched_ll = base_ll
         .replace(
@@ -230,7 +230,7 @@ show tensor.reshape(i, [4])
     let exe_path = dir.join(format_exe_filename("tensor_leak", target));
     fs::write(&ll_path, &patched_ll).unwrap();
     let tools =
-        ToolchainPaths::discover_for_target("tensor_leak_probe.vy", BuildProfile::Release, target)
+        ToolchainPaths::discover_for_target("tensor_leak_probe.ve", BuildProfile::Release, target)
             .unwrap();
     let bc_path = dir.join("tensor_leak.bc");
     assert!(Command::new(&tools.llvm_as)
@@ -292,8 +292,8 @@ show tensor.sum(c)
 m: Tensor<f64> = tensor.full([2, 2], 1.5)
 show tensor.at(tensor.matmul(m, m), [0, 0])
 "#;
-    let prog = parse("m811_android.vy", src).unwrap();
-    let ir = compile_to_ir("m811_android.vy", &prog).unwrap();
+    let prog = parse("m811_android.ve", src).unwrap();
+    let ir = compile_to_ir("m811_android.ve", &prog).unwrap();
     let dir = work_dir("android");
     let out_elf = dir.join("m811_android");
     let mut opts = BuildOptions::new(
@@ -302,7 +302,7 @@ show tensor.at(tensor.matmul(m, m), [0, 0])
         dir.join(".veyxon-build"),
         out_elf.clone(),
     );
-    opts.source_inputs = vec![("m811_android.vy".to_string(), src.to_string())];
+    opts.source_inputs = vec![("m811_android.ve".to_string(), src.to_string())];
     let art = build_native(&ir, &opts).expect("android tensor build");
     assert_eq!(art.target_triple, "aarch64-linux-android21");
     assert!(out_elf.is_file());

@@ -29,7 +29,7 @@ fn m811_abi_view_layout_alignment_dtype_codes_and_operations() {
     reset_default_budget();
     assert_eq!(live_bytes(), 0);
     let base_allocs = veyxon_rt_live_allocs();
-    let ctx = test_ctx(b"abi.vy");
+    let ctx = test_ctx(b"abi.ve");
 
     unsafe {
         let dims = [2i64, 3];
@@ -170,7 +170,7 @@ fn m811_abi_budget_acceptance_and_release_accounting() {
     reset_default_budget();
     assert_eq!(live_bytes(), 0);
     let base_allocs = veyxon_rt_live_allocs();
-    let ctx = test_ctx(b"budget.vy");
+    let ctx = test_ctx(b"budget.ve");
     let dims = [2i64, 2];
     unsafe {
         set_budget_bytes(64).unwrap();
@@ -187,7 +187,7 @@ fn m811_abi_budget_acceptance_and_release_accounting() {
 }
 
 unsafe fn run_probe_case(case: &str) {
-    let ctx = test_ctx(b"probe.vy");
+    let ctx = test_ctx(b"probe.ve");
     let dims2 = [2i64, 2];
     let dims1 = [1i64];
     unsafe {
@@ -361,7 +361,7 @@ fn m811_abi_error_codes_r030_to_r035_and_budget_limit_in_subprocess() {
             stderr
         );
         assert!(
-            stderr.contains("probe.vy"),
+            stderr.contains("probe.ve"),
             "probe '{}' lost source location: {}",
             case,
             stderr

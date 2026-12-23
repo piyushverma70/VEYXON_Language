@@ -55,7 +55,7 @@ Verified via `cargo metadata --format-version 1 --locked` and `python scripts/ve
 | --- | --- | --- |
 | Extension & brand icons (`file.svg`, `folder.svg`, `folder-open.svg`, `veyxon.svg`, `assets/brand/veyxon-logo.svg`) | **VERIFIED** | Clean-room geometric SVG assets tracked in [ASSET_PROVENANCE.md](./ASSET_PROVENANCE.md) with zero external artwork, fonts, or raster images. Historical Git commits before replacement remain in public history (see Section 5). |
 | Fonts, raster images, bundled runtimes | **VERIFIED** | None tracked or bundled in the repository or installers. |
-| `.vy` examples, benchmarks & docs | **VERIFIED / ACTION REQUIRED** | Authored in-repo; covered by repository rights-holder attribution confirmation in Section 5. |
+| `.ve` examples, benchmarks & docs | **VERIFIED / ACTION REQUIRED** | Authored in-repo; covered by repository rights-holder attribution confirmation in Section 5. |
 
 ---
 

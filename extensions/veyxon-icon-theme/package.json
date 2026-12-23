@@ -1,7 +1,7 @@
 {
   "name": "veyxon-icon-theme",
   "displayName": "VEYXON File Icon Theme",
-  "description": "Custom VEYXON (.vy) file icon and lightweight VS Code / Antigravity IDE icon theme.",
+  "description": "Custom VEYXON (.ve) file icon and lightweight VS Code / Antigravity IDE icon theme.",
   "version": "0.1.1",
   "publisher": "veyxon-lang",
   "engines": {
@@ -20,7 +20,7 @@
           "veyxon"
         ],
         "extensions": [
-          ".vy"
+          ".ve"
         ],
         "configuration": "./language-configuration.json",
         "icon": {

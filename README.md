@@ -18,32 +18,32 @@ Created by **Piyush Verma** · Version **`1.2.0` Stable**
 
 ---
 
-**VEYXON** (*vey-xon*) is a general-purpose programming language implemented in Rust that pairs readable, English-like `.vy` syntax with static type checking, multi-backend execution (Interpreter, Bytecode VM, LLVM Native, Browser WebAssembly, and WASI 0.2), CPU tensors, and manifest-level network sandboxing.
+**VEYXON** (*vey-xon*) is a general-purpose programming language implemented in Rust that pairs readable, English-like `.ve` syntax with static type checking, multi-backend execution (Interpreter, Bytecode VM, LLVM Native, Browser WebAssembly, and WASI 0.2), CPU tensors, and manifest-level network sandboxing.
 
 > **Stable Release:** VEYXON **v1.2.0 Easy Setup**: [github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.0](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.0). Windows binaries are currently unsigned (see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)); SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release.
 
-> **Identity & Compatibility:** VEYXON is the official name of the language formerly developed as **VYRON**. The `.vy` source file extension is unchanged (`CONFIRMED`), Legacy names from the former name were removed in v1.1.0; only VEYXON names are supported.
+> **Identity & Compatibility:** VEYXON is the official name of the language formerly developed as **VYRON**. The `.ve` source file extension is unchanged (`CONFIRMED`), Legacy names from the former name were removed in v1.1.0; only VEYXON names are supported.
 
 ---
 
 ## Key Features
 
-- **Readable `.vy` Syntax:** Newline-terminated statements, `#` comments, `end`-delimited blocks, `show` output with `{expr}` interpolation, immutable-by-default bindings with `var` mutability, and explicit `return`.
+- **Readable `.ve` Syntax:** Newline-terminated statements, `#` comments, `end`-delimited blocks, `show` output with `{expr}` interpolation, immutable-by-default bindings with `var` mutability, and explicit `return`.
 - **Static Typing with Inference (`veyxon-sema`):** Lexical scope checking, strict explicit type validation (`i32`, `f64`, `Bool`, `String`, `Unit`, `List<T>`, `Map<K, V>`, `Tensor<i32/f32/f64>`), and bounded fixpoint function parameter/return type inference.
 - **Multi-Backend Execution:** Tree-walk Interpreter, Typed CFG IR, Register Bytecode VM, LLVM Native (`x86_64` Windows/Linux & Android ARM64 ELF), Browser WebAssembly (`wasm32-web`), and WASI 0.2 Component Model (`wasm32-wasip2`).
 - **Modular Standard Library & CPU Tensors:** `math`, `string`, `time`, `list`, `map`, `io` (keyboard input), `convert`, `json`, sandboxed `fs` & allowlisted `env`, sandboxed `net` / `http` / `crypto`, and dependency-free CPU `tensor` (`18` operations with live-byte budgets).
-- **Manifest Network Sandbox (`D-024` / `D-025`):** Standalone `.vy` scripts default to deny-all; projects declare `[permissions.network]` in `veyxon.toml` with private-IP blocking and hop-by-hop redirect validation.
+- **Manifest Network Sandbox (`D-024` / `D-025`):** Standalone `.ve` scripts default to deny-all; projects declare `[permissions.network]` in `veyxon.toml` with private-IP blocking and hop-by-hop redirect validation.
 - **Developer Tooling:** Built-in test runner (`veyxon test`), package manager (`veyxon pkg`), and Language Server Protocol (`veyxon lsp`) with one combined VS Code / Antigravity extension (`veyxon-extension-1.2.0.vsix`).
 
 ---
 
 ## Why VEYXON Exists
 
-Developers often have to choose between approachable scripting languages and statically typed compiled systems toolchains. VEYXON explores a middle ground: keeping everyday `.vy` code concise and beginner-friendly while lowering through a single typed IR pipeline to a fast bytecode VM, LLVM-compiled native executables, and capability-scoped WebAssembly/WASI modules—without exposing unnecessary boilerplate by default.
+Developers often have to choose between approachable scripting languages and statically typed compiled systems toolchains. VEYXON explores a middle ground: keeping everyday `.ve` code concise and beginner-friendly while lowering through a single typed IR pipeline to a fast bytecode VM, LLVM-compiled native executables, and capability-scoped WebAssembly/WASI modules—without exposing unnecessary boilerplate by default.
 
 ---
 
-## `.vy` Syntax Demonstration
+## `.ve` Syntax Demonstration
 
 ```veyxon
 # Immutable by default; use 'var' for mutable bindings
@@ -74,7 +74,7 @@ Download the stable release from [GitHub Releases](https://github.com/piyushverm
 | Windows x64 MSI | `veyxon-1.2.0-windows-x64.msi` | Standalone Windows Installer package for `msiexec /i` and IT deployment (shares one `UpgradeCode` with EXE) |
 | Linux x86_64 DEB *(Recommended)* | `veyxon_1.2.0_amd64.deb` | Debian, Ubuntu, and Kali Linux package (`sudo apt install ./veyxon_1.2.0_amd64.deb`) |
 | Linux x86_64 Portable | `veyxon-1.2.0-linux-x86_64.tar.gz` | Portable archive with user-local `install.sh` / `uninstall.sh` |
-| Combined Editor Extension | `veyxon-extension-1.2.0.vsix` | One combined VS Code & Antigravity package (LSP + syntax + `.vy` icon + optional **VEYXON Icons** theme; also bundled inside installers) |
+| Combined Editor Extension | `veyxon-extension-1.2.0.vsix` | One combined VS Code & Antigravity package (LSP + syntax + `.ve` icon + optional **VEYXON Icons** theme; also bundled inside installers) |
 | Consolidated Checksums | `veyxon-1.2.0-SHA256SUMS.txt` | Single SHA-256 manifest covering all primary deliverables |
 | Common Cargo SBOM | `veyxon-1.2.0-sbom-cargo.json` | Versioned dependency metadata (`159` workspace + `Cargo.lock` packages) |
 
@@ -113,13 +113,13 @@ veyxon --version
 **Check, Execute & Compile Native:**
 
 ```bash
-veyxon check hello.vy
-veyxon hello.vy
-veyxon vm hello.vy
-veyxon build hello.vy --release
+veyxon check hello.ve
+veyxon hello.ve
+veyxon vm hello.ve
+veyxon build hello.ve --release
 ```
 
-> **Prerequisites:** Ordinary VEYXON usage (`veyxon --version`, `veyxon check`, `veyxon file.vy`, `veyxon vm`, `veyxon test`, `veyxon pkg`, and `veyxon lsp`) requires **no** Rust, Cargo, LLVM, MinGW, GCC, Python, or Node.js installation. Native and WebAssembly compilation (`veyxon build`) optionally requires user-installed LLVM (`23.1.7` on Windows CI / `18.1.3` on Ubuntu 24.04 CI) plus GCC/MinGW-w64, Android NDK r30 LTS, or Wasmtime/wasm-tools for the selected target (see [INSTALL.md](./INSTALL.md)).
+> **Prerequisites:** Ordinary VEYXON usage (`veyxon --version`, `veyxon check`, `veyxon file.ve`, `veyxon vm`, `veyxon test`, `veyxon pkg`, and `veyxon lsp`) requires **no** Rust, Cargo, LLVM, MinGW, GCC, Python, or Node.js installation. Native and WebAssembly compilation (`veyxon build`) optionally requires user-installed LLVM (`23.1.7` on Windows CI / `18.1.3` on Ubuntu 24.04 CI) plus GCC/MinGW-w64, Android NDK r30 LTS, or Wasmtime/wasm-tools for the selected target (see [INSTALL.md](./INSTALL.md)).
 
 ---
 
@@ -139,7 +139,7 @@ veyxon build hello.vy --release
 ## Compiler & Execution Architecture
 
 ```text
-  .vy Source ─▶ Lexer & Parser (veyxon-syntax) ─▶ Static Type Checker (veyxon-sema)
+  .ve Source ─▶ Lexer & Parser (veyxon-syntax) ─▶ Static Type Checker (veyxon-sema)
                                                           │
                  ┌────────────────────────────────────────┴────────────────────────┐
                  ▼                                                                 ▼
@@ -153,7 +153,7 @@ veyxon build hello.vy --release
                        └─ Android ARM64 ELF
 ```
 
-- **Tree-Walk Interpreter (`veyxon-interp`):** Immediate execution (`veyxon file.vy`, `veyxon run`, `veyxon repl`) sharing `veyxon-runtime` values and built-in `veyxon test`.
+- **Tree-Walk Interpreter (`veyxon-interp`):** Immediate execution (`veyxon file.ve`, `veyxon run`, `veyxon repl`) sharing `veyxon-runtime` values and built-in `veyxon test`.
 - **Typed Intermediate Representation (`veyxon-ir`, `PROPOSED`):** SSA-like typed CFG IR with source-location preservation and lowering validation.
 - **Register-Based Bytecode VM (`veyxon-vm`, `PROPOSED`):** Compact register bytecode compiler, disassembler (`veyxon bytecode`), and pooled-frame VM (`veyxon vm`).
 - **LLVM Native Backend (`veyxon-backend-llvm` & `veyxon-rt-native`, `PROPOSED`):** Generates native executables with ARC+COW memory runtime, DWARF v4 debug info (`--debug`), and SHA-256 incremental build cache.
@@ -177,7 +177,7 @@ veyxon build hello.vy --release
 
 Under founder-approved **`D-024`** and **`D-025`**:
 
-- **Standalone Default Deny:** Running `veyxon script.vy` without a `veyxon.toml` denies all `net.*` and `http.*` calls (`R024`) unless `--allow-net[=HOSTS]` or `VEYXON_NET_ALLOW` is explicitly supplied.
+- **Standalone Default Deny:** Running `veyxon script.ve` without a `veyxon.toml` denies all `net.*` and `http.*` calls (`R024`) unless `--allow-net[=HOSTS]` or `VEYXON_NET_ALLOW` is explicitly supplied.
 - **Project Manifest Policy:** Projects configure `[permissions.network]` in the root `veyxon.toml` (inherited by modules and package dependencies, which cannot elevate privileges).
 - **Safe Defaults:** `allow_private = false` (blocks loopback, RFC1918, link-local, cloud metadata, and IPv6 ULA/multicast), `allow_redirects = false` (and hop-by-hop validation without HTTPS-to-HTTP downgrade when enabled), `allow_wildcards = false`, and DNS pinning against post-resolution private-IP redirects.
 - **Known Boundary:** The sandbox governs VEYXON-managed `net.*` and `http.*` APIs only; it is **not** an OS-level kernel sandbox against arbitrary external binaries, linked native C libraries, or direct OS syscalls.
@@ -221,7 +221,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 ## Performance Benchmarks (Methodology & Limitations)
 
 - **Cross-Engine Prototype Benchmarks ([benchmarks/PERFORMANCE_REPORT.md](./benchmarks/PERFORMANCE_REPORT.md)):** Measured in Milestone 7.6 on Windows 11 x86-64 (`benchmarks/run_bench.ps1 -Runs 10 -Warmups 2`, LLVM `23.1.7` + MinGW-w64) and Ubuntu 24.04 CI (`benchmarks/run_bench.sh 10 2`, LLVM `18.1.3` + GCC `13.3.0`), using `--bench-timing` to isolate Interpreter/VM execution from process startup while verifying identical stdout across Interpreter, Bytecode VM, Native `--debug`, and Native `--release`. Example local Windows 11 averages: `funcs_fib` (`723.77 ms` Interpreter wall / `75.66 ms` VM wall / `8.19 ms` Native `--release` wall) and `arith_mix` (`120.91 ms` Interpreter wall / `44.85 ms` VM wall / `8.77 ms` Native `--release` wall).
-- **CPU Tensor Prototype Benchmark ([benchmarks/TENSOR_BENCHMARK_REPORT.md](./benchmarks/TENSOR_BENCHMARK_REPORT.md)):** Measured end-to-end with `Measure-Command` on `tensor_work.vy` across Interpreter (`19.54 ms`), Bytecode VM (`19.76 ms`), Native release (`66.51 ms`, dominated by process startup/setup on a tiny workload), and Wasmtime WASI (`167.64 ms`) with verified output parity (`1228800`, `921600.0`).
+- **CPU Tensor Prototype Benchmark ([benchmarks/TENSOR_BENCHMARK_REPORT.md](./benchmarks/TENSOR_BENCHMARK_REPORT.md)):** Measured end-to-end with `Measure-Command` on `tensor_work.ve` across Interpreter (`19.54 ms`), Bytecode VM (`19.76 ms`), Native release (`66.51 ms`, dominated by process startup/setup on a tiny workload), and Wasmtime WASI (`167.64 ms`) with verified output parity (`1228800`, `921600.0`).
 - **Limitations:** These are **prototype** measurements on specific small workloads—**not** claims that VEYXON beats Rust, C++, or BLAS/NumPy.
 
 ---

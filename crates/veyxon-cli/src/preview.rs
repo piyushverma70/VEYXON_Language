@@ -1,4 +1,4 @@
-//! `veyxon preview <file.vy>` — build the browser WASM bundle (reusing the
+//! `veyxon preview <file.ve>` — build the browser WASM bundle (reusing the
 //! exact `veyxon build --target wasm32-web` path) and serve it on localhost
 //! with a small std-only HTTP server, then open it in the default browser.
 //!
@@ -28,7 +28,7 @@ pub struct PreviewOptions {
 
 pub fn print_preview_usage() {
     eprintln!("Usage:");
-    eprintln!("  veyxon preview <file.vy> [--port <N>] [--no-open] [--release]");
+    eprintln!("  veyxon preview <file.ve> [--port <N>] [--no-open] [--release]");
     eprintln!();
     eprintln!("Builds the browser WASM bundle (same as 'veyxon build --target wasm32-web'),");
     eprintln!("serves it at http://127.0.0.1:<port>/ and opens your browser. Ctrl+C stops.");
@@ -80,11 +80,11 @@ pub fn parse_preview_args(args: &[String]) -> Result<PreviewOptions, String> {
         i += 1;
     }
     let Some(file) = file else {
-        return Err("error: 'veyxon preview' requires a '.vy' source file.".to_string());
+        return Err("error: 'veyxon preview' requires a '.ve' source file.".to_string());
     };
-    if !file.ends_with(".vy") {
+    if !file.ends_with(".ve") {
         return Err(format!(
-            "error: unsupported file extension for '{}'. VEYXON source files must use the '.vy' extension.",
+            "error: unsupported file extension for '{}'. VEYXON source files must use the '.ve' extension.",
             file
         ));
     }
@@ -457,11 +457,11 @@ mod tests {
 
     #[test]
     fn parse_args_defaults_and_flags() {
-        let opts = parse_preview_args(&["app.vy".to_string()]).unwrap();
+        let opts = parse_preview_args(&["app.ve".to_string()]).unwrap();
         assert_eq!(opts.port, DEFAULT_PORT);
         assert!(opts.open_browser && !opts.release && !opts.port_explicit);
 
-        let args: Vec<String> = ["--port=9000", "--no-open", "--release", "app.vy"]
+        let args: Vec<String> = ["--port=9000", "--no-open", "--release", "app.ve"]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -475,14 +475,14 @@ mod tests {
         assert!(parse_preview_args(&[]).is_err());
         assert!(parse_preview_args(&["app.txt".to_string()]).is_err());
         assert!(
-            parse_preview_args(&["--port".to_string(), "0".to_string(), "a.vy".to_string()])
+            parse_preview_args(&["--port".to_string(), "0".to_string(), "a.ve".to_string()])
                 .is_err()
         );
         assert!(
-            parse_preview_args(&["--port".to_string(), "abc".to_string(), "a.vy".to_string()])
+            parse_preview_args(&["--port".to_string(), "abc".to_string(), "a.ve".to_string()])
                 .is_err()
         );
-        assert!(parse_preview_args(&["--bogus".to_string(), "a.vy".to_string()]).is_err());
+        assert!(parse_preview_args(&["--bogus".to_string(), "a.ve".to_string()]).is_err());
     }
 
     #[test]

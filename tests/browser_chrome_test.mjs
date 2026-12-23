@@ -35,7 +35,7 @@ execFileSync(
   veyxonExe,
   [
     "build",
-    path.join(repoRoot, "examples", "wasm", "browser_storage.vy"),
+    path.join(repoRoot, "examples", "wasm", "browser_storage.ve"),
     "--target",
     "wasm32-web",
     "--release",
@@ -48,7 +48,7 @@ execFileSync(
   veyxonExe,
   [
     "build",
-    path.join(repoRoot, "examples", "wasm", "browser_fetch.vy"),
+    path.join(repoRoot, "examples", "wasm", "browser_fetch.ve"),
     "--target",
     "wasm32-web",
     "--release",

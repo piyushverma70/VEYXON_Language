@@ -86,8 +86,8 @@ function add(a, b)
 end
 show add(10, 20)
 "#;
-    let prog = parse("ok.vy", ok_src).unwrap();
-    let ir = compile_to_ir("ok.vy", &prog).unwrap();
+    let prog = parse("ok.ve", ok_src).unwrap();
+    let ir = compile_to_ir("ok.ve", &prog).unwrap();
     let m = emit_wasm_llvm_ir(&ir, WasmTarget::Wasm32Web.triple()).expect("emit wasm ir");
     assert!(m
         .llvm_ir
@@ -98,8 +98,8 @@ show add(10, 20)
     // Lists, Maps, and supported veyxon-std calls now emit valid WASM LLVM IR;
     // unknown std modules and wasm32-wasi must still fail clearly.
     for ok_m82 in ["xs = [1, 2, 3]\nshow xs", "use math\nshow math.abs(-5)"] {
-        let p = parse("m82.vy", ok_m82).unwrap();
-        let ok_ir = compile_to_ir("m82.vy", &p).unwrap();
+        let p = parse("m82.ve", ok_m82).unwrap();
+        let ok_ir = compile_to_ir("m82.ve", &p).unwrap();
         let m82 = emit_wasm_llvm_ir(&ok_ir, WasmTarget::Wasm32Web.triple())
             .expect("M8.2 Lists/Maps/StdCall must emit valid LLVM IR");
         assert!(m82
@@ -135,7 +135,7 @@ show add(10, 20)
     assert!(entry_err.iter().any(|d| d.code == "WASM001"));
 
     let wasi_err = WasmTarget::Wasm32Wasi
-        .ensure_supported("wasi.vy", Span::new(1, 1, 1))
+        .ensure_supported("wasi.ve", Span::new(1, 1, 1))
         .expect_err("WASI target must be explicitly deferred");
     assert_eq!(wasi_err[0].code, "WASM005");
 }
@@ -153,8 +153,8 @@ fn wasm_validation_and_missing_imports_rejected() {
 
     // Compile a valid module and verify Node rejects instantiating without veyxon host imports.
     let src = "show 42";
-    let prog = parse("val.vy", src).unwrap();
-    let ir = compile_to_ir("val.vy", &prog).unwrap();
+    let prog = parse("val.ve", src).unwrap();
+    let ir = compile_to_ir("val.ve", &prog).unwrap();
     let out_wasm = dir.join("val.wasm");
     let mut opts = WasmBuildOptions::new(
         BuildProfile::Release,
@@ -162,7 +162,7 @@ fn wasm_validation_and_missing_imports_rejected() {
         dir.join(".veyxon-build"),
         out_wasm,
     );
-    opts.source_inputs = vec![("val.vy".to_string(), src.to_string())];
+    opts.source_inputs = vec![("val.ve".to_string(), src.to_string())];
     let artifacts = build_wasm(&ir, &opts).expect("build val.wasm");
 
     let node = find_optional_node().expect("Node.js installed");
@@ -193,8 +193,8 @@ WebAssembly.instantiate(bytes, {}).then(() => {
 
 #[test]
 fn wasm_parity_examples_and_features() {
-    let hello_src = include_str!("../../../examples/wasm/hello_web.vy");
-    assert_three_way_wasm_parity("hello_web", "examples/wasm/hello_web.vy", hello_src);
+    let hello_src = include_str!("../../../examples/wasm/hello_web.ve");
+    assert_three_way_wasm_parity("hello_web", "examples/wasm/hello_web.ve", hello_src);
 
     let arith_and_funcs = r#"
 function fib(n)
@@ -226,7 +226,7 @@ show float_mod(7.5, 2.0)
 show fib(10)
 do_nothing()
 "#;
-    assert_three_way_wasm_parity("arith_fib", "arith_fib.vy", arith_and_funcs);
+    assert_three_way_wasm_parity("arith_fib", "arith_fib.ve", arith_and_funcs);
 
     let logic_and_loops = r#"
 var zero = 0
@@ -262,7 +262,7 @@ for k in 5..1
     show k
 end
 "#;
-    assert_three_way_wasm_parity("logic_loops", "logic_loops.vy", logic_and_loops);
+    assert_three_way_wasm_parity("logic_loops", "logic_loops.ve", logic_and_loops);
 
     let strings_and_conds = r#"
 name = "VEYXON"
@@ -282,7 +282,7 @@ else
     show "C"
 end
 "#;
-    assert_three_way_wasm_parity("strings_conds", "strings_conds.vy", strings_and_conds);
+    assert_three_way_wasm_parity("strings_conds", "strings_conds.ve", strings_and_conds);
 }
 
 #[test]
@@ -291,15 +291,15 @@ fn wasm_runtime_traps_and_cache() {
 
     // 1. Division by zero runtime trap
     let divz_src = "var x = 0\nshow 10 / x";
-    let p_div = parse("divz.vy", divz_src).unwrap();
-    let ir_div = compile_to_ir("divz.vy", &p_div).unwrap();
+    let p_div = parse("divz.ve", divz_src).unwrap();
+    let ir_div = compile_to_ir("divz.ve", &p_div).unwrap();
     let mut div_opts = WasmBuildOptions::new(
         BuildProfile::Debug,
         WasmTarget::Wasm32Web,
         dir.join(".veyxon-build"),
         dir.join("divz.wasm"),
     );
-    div_opts.source_inputs = vec![("divz.vy".to_string(), divz_src.to_string())];
+    div_opts.source_inputs = vec![("divz.ve".to_string(), divz_src.to_string())];
     let div_art = build_wasm(&ir_div, &div_opts).expect("build divz");
     let res = execute_wasm_via_node(div_art.js_path.as_ref().unwrap(), &div_art.wasm_path).unwrap();
     assert_ne!(res.exit_code, 0);
@@ -307,15 +307,15 @@ fn wasm_runtime_traps_and_cache() {
 
     // 2. Integer overflow runtime trap + cache hit / miss behavior
     let ovf_src = "var a = 2147483647\nshow a + 1";
-    let p_ovf = parse("ovf.vy", ovf_src).unwrap();
-    let ir_ovf = compile_to_ir("ovf.vy", &p_ovf).unwrap();
+    let p_ovf = parse("ovf.ve", ovf_src).unwrap();
+    let ir_ovf = compile_to_ir("ovf.ve", &p_ovf).unwrap();
     let mut ovf_opts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Web,
         dir.join(".veyxon-build"),
         dir.join("ovf.wasm"),
     );
-    ovf_opts.source_inputs = vec![("ovf.vy".to_string(), ovf_src.to_string())];
+    ovf_opts.source_inputs = vec![("ovf.ve".to_string(), ovf_src.to_string())];
     let first = build_wasm(&ir_ovf, &ovf_opts).expect("first build");
     assert!(!first.cache_hit);
     let second = build_wasm(&ir_ovf, &ovf_opts).expect("second cached build");
@@ -332,8 +332,8 @@ fn wasm_runtime_traps_and_cache() {
 
     // 3. Modifying IR with the same entry label must NOT hit stale cache.
     let diff_src = "var a = 2147483640\nshow a + 1";
-    let p_diff = parse("ovf.vy", diff_src).unwrap();
-    let ir_diff = compile_to_ir("ovf.vy", &p_diff).unwrap();
+    let p_diff = parse("ovf.ve", diff_src).unwrap();
+    let ir_diff = compile_to_ir("ovf.ve", &p_diff).unwrap();
     let mut diff_opts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Web,
@@ -460,8 +460,8 @@ show "done: {acc}"
 show acc == "xxxxxxxxxxxxxxxxxxxxxxxx"
 show acc != "other"
 "#;
-    assert_three_way_wasm_parity("m82_strings", "m82_strings.vy", src);
-    assert_zero_leaks("m82_strings", "m82_strings.vy", src);
+    assert_three_way_wasm_parity("m82_strings", "m82_strings.ve", src);
+    assert_zero_leaks("m82_strings", "m82_strings.ve", src);
 
     // Verify bounded peak linear memory under repeated string growth (coalescing free-list)
     let grow_src = r#"
@@ -471,8 +471,8 @@ for i in 0..500
 end
 show acc == ""
 "#;
-    let gprog = parse("grow_str.vy", grow_src).unwrap();
-    let gir = compile_to_ir("grow_str.vy", &gprog).unwrap();
+    let gprog = parse("grow_str.ve", grow_src).unwrap();
+    let gir = compile_to_ir("grow_str.ve", &gprog).unwrap();
     let gdir = temp_wasm_dir("grow_str_peak");
     let mut gopts = WasmBuildOptions::new(
         BuildProfile::Release,
@@ -550,18 +550,18 @@ for s in strs
 end
 show strs
 "#;
-    assert_three_way_wasm_parity("m82_lists", "m82_lists.vy", src);
-    assert_zero_leaks("m82_lists", "m82_lists.vy", src);
+    assert_three_way_wasm_parity("m82_lists", "m82_lists.ve", src);
+    assert_zero_leaks("m82_lists", "m82_lists.ve", src);
 
     assert_wasm_trap(
         "list_oob",
-        "list_oob.vy",
+        "list_oob.ve",
         "xs = [1, 2]\nshow xs[5]",
         "error[R013]",
     );
     assert_wasm_trap(
         "list_empty_pop",
-        "list_empty_pop.vy",
+        "list_empty_pop.ve",
         "use list\nvar xs: List<i32> = []\nshow list.pop(xs)",
         "error[R013]",
     );
@@ -609,12 +609,12 @@ map.set(bf, true, 3.5)
 map.set(bf, false, 1.25)
 show bf
 "#;
-    assert_three_way_wasm_parity("m82_maps", "m82_maps.vy", src);
-    assert_zero_leaks("m82_maps", "m82_maps.vy", src);
+    assert_three_way_wasm_parity("m82_maps", "m82_maps.ve", src);
+    assert_zero_leaks("m82_maps", "m82_maps.ve", src);
 
     assert_wasm_trap(
         "map_miss",
-        "map_miss.vy",
+        "map_miss.ve",
         "use map\nvar m: Map<String, i32> = map.new()\nshow map.get(m, \"nope\")",
         "error[R016]",
     );
@@ -627,17 +627,17 @@ fn wasm_m82_four_way_parity_and_stdlib() {
     let example = root
         .join("examples")
         .join("wasm")
-        .join("collections_web.vy");
-    let src = fs::read_to_string(&example).expect("read collections_web.vy");
+        .join("collections_web.ve");
+    let src = fs::read_to_string(&example).expect("read collections_web.ve");
 
     // 3-way (Interpreter, VM, WASM debug/release) + zero leaks
-    assert_three_way_wasm_parity("collections_web", "examples/wasm/collections_web.vy", &src);
-    assert_zero_leaks("collections_web", "examples/wasm/collections_web.vy", &src);
+    assert_three_way_wasm_parity("collections_web", "examples/wasm/collections_web.ve", &src);
+    assert_zero_leaks("collections_web", "examples/wasm/collections_web.ve", &src);
 
     // 4th way: Native LLVM parity on the exact same program
-    let program = parse("examples/wasm/collections_web.vy", &src).unwrap();
-    let ir = compile_to_ir("examples/wasm/collections_web.vy", &program).unwrap();
-    let mut interp = Interpreter::new("examples/wasm/collections_web.vy");
+    let program = parse("examples/wasm/collections_web.ve", &src).unwrap();
+    let ir = compile_to_ir("examples/wasm/collections_web.ve", &program).unwrap();
+    let mut interp = Interpreter::new("examples/wasm/collections_web.ve");
     interp.execute(&program).unwrap();
     let expected = interp.output().join("\n");
 
@@ -654,7 +654,7 @@ fn wasm_m82_four_way_parity_and_stdlib() {
         native_exe.clone(),
     );
     nopts.no_cache = true;
-    nopts.source_inputs = vec![("examples/wasm/collections_web.vy".to_string(), src)];
+    nopts.source_inputs = vec![("examples/wasm/collections_web.ve".to_string(), src)];
     veyxon_backend_llvm::build_native(&ir, &nopts).expect("native build succeeds");
     let nat_out = Command::new(&native_exe)
         .output()
@@ -676,8 +676,8 @@ show math.max(3.5, 9.25)
 t = time.now()
 show t > 1700000000.0
 "#;
-    let tprog = parse("time_pow.vy", time_src).unwrap();
-    let tir = compile_to_ir("time_pow.vy", &tprog).unwrap();
+    let tprog = parse("time_pow.ve", time_src).unwrap();
+    let tir = compile_to_ir("time_pow.ve", &tprog).unwrap();
     let mut topts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Web,
@@ -694,7 +694,7 @@ show t > 1700000000.0
 }
 
 fn has_wasi_toolchain_and_runtime() -> bool {
-    WasiToolchainPaths::discover("wasi_check.vy").is_ok() && find_optional_wasmtime().is_some()
+    WasiToolchainPaths::discover("wasi_check.ve").is_ok() && find_optional_wasmtime().is_some()
 }
 
 fn run_wasi_via_wasmtime(wasm_path: &PathBuf, extra_args: &[&str]) -> (i32, String, String) {
@@ -724,14 +724,14 @@ fn wasi_component_vertical_slice_and_wit_validation() {
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir.parent().unwrap().parent().unwrap();
-    let hello_path = root.join("examples").join("wasi").join("hello_wasi.vy");
-    let src = fs::read_to_string(&hello_path).expect("read hello_wasi.vy");
+    let hello_path = root.join("examples").join("wasi").join("hello_wasi.ve");
+    let src = fs::read_to_string(&hello_path).expect("read hello_wasi.ve");
 
-    let program = parse("examples/wasi/hello_wasi.vy", &src).unwrap();
-    let ir = compile_to_ir("examples/wasi/hello_wasi.vy", &program).unwrap();
+    let program = parse("examples/wasi/hello_wasi.ve", &src).unwrap();
+    let ir = compile_to_ir("examples/wasi/hello_wasi.ve", &program).unwrap();
 
     // Generic wasm32-wasi remains rejected (Q-022 OPEN).
-    let rej = WasmTarget::Wasm32Wasi.ensure_supported("hello_wasi.vy", Span::new(1, 1, 1));
+    let rej = WasmTarget::Wasm32Wasi.ensure_supported("hello_wasi.ve", Span::new(1, 1, 1));
     assert!(rej.is_err());
     assert_eq!(rej.unwrap_err()[0].code, "WASM005");
 
@@ -745,7 +745,7 @@ fn wasi_component_vertical_slice_and_wit_validation() {
             out_wasm.clone(),
         );
         opts.no_cache = true;
-        opts.source_inputs = vec![("examples/wasi/hello_wasi.vy".to_string(), src.clone())];
+        opts.source_inputs = vec![("examples/wasi/hello_wasi.ve".to_string(), src.clone())];
 
         let artifacts = build_wasm(&ir, &opts).expect("build wasm32-wasip2 component");
         assert!(artifacts.wasm_path.is_file());
@@ -795,9 +795,9 @@ fn wasi_five_way_parity_and_collections_stdlib() {
     let example = root
         .join("examples")
         .join("wasi")
-        .join("collections_wasi.vy");
-    let src = fs::read_to_string(&example).expect("read collections_wasi.vy");
-    let file = "examples/wasi/collections_wasi.vy";
+        .join("collections_wasi.ve");
+    let src = fs::read_to_string(&example).expect("read collections_wasi.ve");
+    let file = "examples/wasi/collections_wasi.ve";
 
     let program = parse(file, &src).unwrap();
     let ir = compile_to_ir(file, &program).unwrap();
@@ -871,8 +871,8 @@ fn wasi_five_way_parity_and_collections_stdlib() {
 
     // Also verify time.now() & math.pow() in WASI
     let time_src = "use time\nuse math\nshow math.pow(2.0, 10.0)\nshow time.now() > 1700000000.0";
-    let tp = parse("wasi_time.vy", time_src).unwrap();
-    let tir = compile_to_ir("wasi_time.vy", &tp).unwrap();
+    let tp = parse("wasi_time.ve", time_src).unwrap();
+    let tir = compile_to_ir("wasi_time.ve", &tp).unwrap();
     let mut topts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Wasip2,
@@ -920,20 +920,20 @@ fn wasi_runtime_traps_cache_and_capability_isolation() {
     }
     assert_wasi_trap(
         "ovf",
-        "ovf.vy",
+        "ovf.ve",
         "var a = 2147483647\nshow a + 1",
         "error[R005]",
     );
     assert_wasi_trap(
         "divz",
-        "divz.vy",
+        "divz.ve",
         "var a = 10\nvar b = 0\nshow a / b",
         "error[R006]",
     );
-    assert_wasi_trap("oob", "oob.vy", "a = [1, 2]\nshow a[5]", "error[R013]");
+    assert_wasi_trap("oob", "oob.ve", "a = [1, 2]\nshow a[5]", "error[R013]");
     assert_wasi_trap(
         "map_miss",
-        "map_miss.vy",
+        "map_miss.ve",
         "use map\nvar m: Map<String, i32> = map.new()\nshow map.get(m, \"missing\")",
         "error[R016]",
     );
@@ -941,15 +941,15 @@ fn wasi_runtime_traps_cache_and_capability_isolation() {
     // Cache hit + capability isolation check (runs with zero --dir grants).
     let dir = temp_wasm_dir("wasi_cache_cap");
     let src = "name = \"Sandbox\"\nshow \"Hello {name}\"";
-    let p = parse("cap.vy", src).unwrap();
-    let ir = compile_to_ir("cap.vy", &p).unwrap();
+    let p = parse("cap.ve", src).unwrap();
+    let ir = compile_to_ir("cap.ve", &p).unwrap();
     let mut opts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Wasip2,
         dir.join(".veyxon-build"),
         dir.join("cap.wasm"),
     );
-    opts.source_inputs = vec![("cap.vy".to_string(), src.to_string())];
+    opts.source_inputs = vec![("cap.ve".to_string(), src.to_string())];
     let first = build_wasm(&ir, &opts).expect("first wasi build");
     assert!(!first.cache_hit);
     let second = build_wasm(&ir, &opts).expect("cached wasi build");
@@ -973,11 +973,11 @@ fn wasi_m85_filesystem_capabilities_and_isolation() {
 
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir.parent().unwrap().parent().unwrap();
-    let fs_example = root.join("examples").join("wasi").join("filesystem.vy");
-    let src = fs::read_to_string(&fs_example).expect("read filesystem.vy");
+    let fs_example = root.join("examples").join("wasi").join("filesystem.ve");
+    let src = fs::read_to_string(&fs_example).expect("read filesystem.ve");
 
-    let program = parse("examples/wasi/filesystem.vy", &src).unwrap();
-    let ir = compile_to_ir("examples/wasi/filesystem.vy", &program).unwrap();
+    let program = parse("examples/wasi/filesystem.ve", &src).unwrap();
+    let ir = compile_to_ir("examples/wasi/filesystem.ve", &program).unwrap();
 
     let dir = temp_wasm_dir("wasi_m85_fs");
     let sandbox = dir.join("sandbox");
@@ -992,8 +992,8 @@ fn wasi_m85_filesystem_capabilities_and_isolation() {
         wasm_path.clone(),
     );
     opts.no_cache = true;
-    opts.source_inputs = vec![("examples/wasi/filesystem.vy".to_string(), src)];
-    let art = build_wasm(&ir, &opts).expect("build filesystem.vy");
+    opts.source_inputs = vec![("examples/wasi/filesystem.ve".to_string(), src)];
+    let art = build_wasm(&ir, &opts).expect("build filesystem.ve");
 
     // 1. Allowed preopen directory succeeds
     let dir_arg = format!("{}::/sandbox", sandbox.display());
@@ -1033,8 +1033,8 @@ show fs.size("/sandbox/big.txt")
 read_back = fs.read_text("/sandbox/big.txt")
 show string.length(read_back) == 65536
 "#;
-    let lp = parse("large_fs.vy", large_src).unwrap();
-    let lir = compile_to_ir("large_fs.vy", &lp).unwrap();
+    let lp = parse("large_fs.ve", large_src).unwrap();
+    let lir = compile_to_ir("large_fs.ve", &lp).unwrap();
     let mut lopts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Wasip2,
@@ -1062,8 +1062,8 @@ show string.length(read_back) == 65536
     ] {
         let escaped = bad_path.replace('\\', "\\\\");
         let neg_src = format!("use fs\nshow fs.read_text(\"{}\")", escaped);
-        let np = parse(&format!("{}.vy", tag), &neg_src).unwrap();
-        let nir = compile_to_ir(&format!("{}.vy", tag), &np).unwrap();
+        let np = parse(&format!("{}.ve", tag), &neg_src).unwrap();
+        let nir = compile_to_ir(&format!("{}.ve", tag), &np).unwrap();
         let mut nopts = WasmBuildOptions::new(
             BuildProfile::Release,
             WasmTarget::Wasm32Wasip2,
@@ -1097,11 +1097,11 @@ fn wasi_m85_environment_capabilities_and_isolation() {
 
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir.parent().unwrap().parent().unwrap();
-    let env_example = root.join("examples").join("wasi").join("environment.vy");
-    let src = fs::read_to_string(&env_example).expect("read environment.vy");
+    let env_example = root.join("examples").join("wasi").join("environment.ve");
+    let src = fs::read_to_string(&env_example).expect("read environment.ve");
 
-    let program = parse("examples/wasi/environment.vy", &src).unwrap();
-    let ir = compile_to_ir("examples/wasi/environment.vy", &program).unwrap();
+    let program = parse("examples/wasi/environment.ve", &src).unwrap();
+    let ir = compile_to_ir("examples/wasi/environment.ve", &program).unwrap();
 
     let dir = temp_wasm_dir("wasi_m85_env");
     let mut opts = WasmBuildOptions::new(
@@ -1111,8 +1111,8 @@ fn wasi_m85_environment_capabilities_and_isolation() {
         dir.join("environment.wasm"),
     );
     opts.no_cache = true;
-    opts.source_inputs = vec![("examples/wasi/environment.vy".to_string(), src)];
-    let art = build_wasm(&ir, &opts).expect("build environment.vy");
+    opts.source_inputs = vec![("examples/wasi/environment.ve".to_string(), src)];
+    let art = build_wasm(&ir, &opts).expect("build environment.ve");
 
     // 1. Explicit --env passing (present, empty, unicode, missing)
     let (code, stdout, stderr) = run_wasi_via_wasmtime(
@@ -1159,10 +1159,10 @@ fn wasi_m85_environment_capabilities_and_isolation() {
 fn wasi_m85_unsupported_backends_fail_safely() {
     for (file, src) in [
         (
-            "fs_unavail.vy",
+            "fs_unavail.ve",
             "use fs\nshow fs.read_text(\"/sandbox/a.txt\")",
         ),
-        ("env_unavail.vy", "use env\nshow env.get(\"VEYXON_TEST\")"),
+        ("env_unavail.ve", "use env\nshow env.get(\"VEYXON_TEST\")"),
     ] {
         let program = parse(file, src).unwrap();
         let ir = compile_to_ir(file, &program).unwrap();
@@ -1210,13 +1210,13 @@ fn wasm_m86_browser_capabilities_and_isolation() {
     let root = manifest_dir.parent().unwrap().parent().unwrap();
     let dir = temp_wasm_dir("m86_browser_caps");
 
-    let storage_src = fs::read_to_string(root.join("examples/wasm/browser_storage.vy"))
-        .expect("browser_storage.vy");
+    let storage_src = fs::read_to_string(root.join("examples/wasm/browser_storage.ve"))
+        .expect("browser_storage.ve");
     let fetch_src =
-        fs::read_to_string(root.join("examples/wasm/browser_fetch.vy")).expect("browser_fetch.vy");
+        fs::read_to_string(root.join("examples/wasm/browser_fetch.ve")).expect("browser_fetch.ve");
 
-    let sp = parse("examples/wasm/browser_storage.vy", &storage_src).unwrap();
-    let sir = compile_to_ir("examples/wasm/browser_storage.vy", &sp).unwrap();
+    let sp = parse("examples/wasm/browser_storage.ve", &storage_src).unwrap();
+    let sir = compile_to_ir("examples/wasm/browser_storage.ve", &sp).unwrap();
     let mut sopts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Web,
@@ -1226,8 +1226,8 @@ fn wasm_m86_browser_capabilities_and_isolation() {
     sopts.no_cache = true;
     let sart = build_wasm(&sir, &sopts).expect("build browser_storage.wasm");
 
-    let fp = parse("examples/wasm/browser_fetch.vy", &fetch_src).unwrap();
-    let fir = compile_to_ir("examples/wasm/browser_fetch.vy", &fp).unwrap();
+    let fp = parse("examples/wasm/browser_fetch.ve", &fetch_src).unwrap();
+    let fir = compile_to_ir("examples/wasm/browser_fetch.ve", &fp).unwrap();
     let mut fopts = WasmBuildOptions::new(
         BuildProfile::Release,
         WasmTarget::Wasm32Web,
@@ -1466,7 +1466,7 @@ fn m811_tensor_browser_rejections_are_explicit_wasm001() {
         ),
     ];
     for (tag, src) in cases {
-        let file = format!("web_tensor_{}.vy", tag);
+        let file = format!("web_tensor_{}.ve", tag);
         let program = parse(&file, src).unwrap_or_else(|e| panic!("parse {}: {:?}", tag, e));
         let ir = compile_to_ir(&file, &program).unwrap_or_else(|e| panic!("ir {}: {:?}", tag, e));
         let errs = emit_wasm_llvm_ir(&ir, WasmTarget::Wasm32Web.triple())
@@ -1481,8 +1481,8 @@ fn m811_tensor_browser_rejections_are_explicit_wasm001() {
 
     // WASI target keeps tensor IR supported (runtime symbols are referenced).
     let wasi_src = "use tensor\nvar a: Tensor<i32> = tensor.from_list([1, 2, 3, 4], [2, 2])\nvar b: Tensor<i32> = tensor.add(a, a)\nshow b\nshow \"{b}\"\n";
-    let p = parse("wasi_tensor_ir.vy", wasi_src).unwrap();
-    let ir = compile_to_ir("wasi_tensor_ir.vy", &p).unwrap();
+    let p = parse("wasi_tensor_ir.ve", wasi_src).unwrap();
+    let ir = compile_to_ir("wasi_tensor_ir.ve", &p).unwrap();
     let m = emit_wasm_llvm_ir_for_target(
         &ir,
         WasmTarget::Wasm32Wasip2,
@@ -1532,7 +1532,7 @@ var r: Tensor<i32> = tensor.reshape(c, [4])
 show r
 show "{r}"
 "#;
-    let file = "m811_wasi_tensor.vy";
+    let file = "m811_wasi_tensor.ve";
     let program = parse(file, src).unwrap();
     let ir = compile_to_ir(file, &program).unwrap();
 
@@ -1574,8 +1574,8 @@ show "{r}"
 
     // Budget override is honored only when the host grants the env var.
     let budget_src = "use tensor\nvar a: Tensor<i32> = tensor.zeros([16])\nshow tensor.sum(a)\n";
-    let bp = parse("m811_wasi_tensor_budget.vy", budget_src).unwrap();
-    let bir = compile_to_ir("m811_wasi_tensor_budget.vy", &bp).unwrap();
+    let bp = parse("m811_wasi_tensor_budget.ve", budget_src).unwrap();
+    let bir = compile_to_ir("m811_wasi_tensor_budget.ve", &bp).unwrap();
     let budget_wasm = dir.join("m811_tensor_budget.wasm");
     let mut bopts = WasmBuildOptions::new(
         BuildProfile::Release,
@@ -1585,7 +1585,7 @@ show "{r}"
     );
     bopts.no_cache = true;
     bopts.source_inputs = vec![(
-        "m811_wasi_tensor_budget.vy".to_string(),
+        "m811_wasi_tensor_budget.ve".to_string(),
         budget_src.to_string(),
     )];
     let bart = build_wasm(&bir, &bopts).expect("build wasi tensor budget component");
@@ -1650,7 +1650,7 @@ show "{r}"
         ),
     ];
     for (tag, tsrc, code_str) in traps {
-        let tfile = format!("m811_wasi_tensor_trap_{}.vy", tag);
+        let tfile = format!("m811_wasi_tensor_trap_{}.ve", tag);
         let tp = parse(&tfile, tsrc).unwrap();
         let tir = compile_to_ir(&tfile, &tp).unwrap();
         let twasm = dir.join(format!("m811_tensor_trap_{}.wasm", tag));
@@ -1682,7 +1682,7 @@ show "{r}"
 fn wasm_v110_i64_f32_nested_lists_promotion_parity() {
     assert_three_way_wasm_parity(
         "v110",
-        "v110.vy",
+        "v110.ve",
         r#"
 function add(a, b) -> i32
     return a + b

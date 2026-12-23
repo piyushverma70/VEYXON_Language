@@ -2362,7 +2362,7 @@ impl<'a> Codegen<'a> {
                 "Standard library function '{}' is not supported by native codegen.",
                 qualified
             ),
-            "Run with 'veyxon <file.vy>' or 'veyxon vm <file.vy>'.",
+            "Run with 'veyxon <file.ve>' or 'veyxon vm <file.ve>'.",
         );
     }
 
@@ -2652,7 +2652,7 @@ impl<'a> Codegen<'a> {
                         "Unsupported binary operation '{}' on '{}' in native backend.",
                         op, operand_ty
                     ),
-                    "Check types or execute with 'veyxon <file.vy>' / 'veyxon vm <file.vy>'.",
+                    "Check types or execute with 'veyxon <file.ve>' / 'veyxon vm <file.ve>'.",
                 );
                 false
             }

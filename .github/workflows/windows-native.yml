@@ -141,25 +141,25 @@ jobs:
           VEYXON=./target/release/veyxon.exe
 
           echo "--- Build hello_native (--debug) ---"
-          $VEYXON build examples/native/hello_native.vy --debug -o dist-windows/hello_native_debug.exe
+          $VEYXON build examples/native/hello_native.ve --debug -o dist-windows/hello_native_debug.exe
           llvm-readobj --file-headers dist-windows/hello_native_debug.exe | grep -E 'Format: COFF|Machine: IMAGE_FILE_MACHINE_AMD64'
           llvm-dwarfdump --debug-line dist-windows/hello_native_debug.exe | sed -n '1,45p'
 
           echo "--- Build hello_native (--release, cold + cache hit + --no-cache) ---"
-          cold="$($VEYXON build examples/native/hello_native.vy --release -o dist-windows/hello_native.exe)"
+          cold="$($VEYXON build examples/native/hello_native.ve --release -o dist-windows/hello_native.exe)"
           echo "$cold"
           echo "$cold" | grep -q "rebuilt"
-          warm="$($VEYXON build examples/native/hello_native.vy --release -o dist-windows/hello_native.exe)"
+          warm="$($VEYXON build examples/native/hello_native.ve --release -o dist-windows/hello_native.exe)"
           echo "$warm"
           echo "$warm" | grep -q "cached"
-          nocache="$($VEYXON build examples/native/hello_native.vy --release --no-cache -o dist-windows/hello_native.exe)"
+          nocache="$($VEYXON build examples/native/hello_native.ve --release --no-cache -o dist-windows/hello_native.exe)"
           echo "$nocache"
           echo "$nocache" | grep -q "rebuilt (--no-cache)"
 
           echo "--- Build bench_compute, collections_native, modules/main ---"
-          $VEYXON build examples/native/bench_compute.vy --release --target windows-x64 -o dist-windows/bench_compute.exe
-          $VEYXON build examples/native/collections_native.vy --release --target windows-x64 -o dist-windows/collections_native.exe
-          $VEYXON build examples/modules/main.vy --release -o dist-windows/modules_main.exe
+          $VEYXON build examples/native/bench_compute.ve --release --target windows-x64 -o dist-windows/bench_compute.exe
+          $VEYXON build examples/native/collections_native.ve --release --target windows-x64 -o dist-windows/collections_native.exe
+          $VEYXON build examples/modules/main.ve --release -o dist-windows/modules_main.exe
 
           echo "--- PE headers and Windows imports ---"
           for bin in \
@@ -173,7 +173,7 @@ jobs:
 
           echo "--- Verify unsupported cross-target diagnostic on Windows ---"
           set +e
-          $VEYXON build examples/native/hello_native.vy --target linux-x64 -o dist-windows/should_not_exist
+          $VEYXON build examples/native/hello_native.ve --target linux-x64 -o dist-windows/should_not_exist
           status=$?
           set -e
           test "$status" -ne 0
@@ -184,11 +184,11 @@ jobs:
         run: |
           VEYXON=./target/release/veyxon.exe
           for pair in \
-            "examples/native/hello_native.vy|dist-windows/hello_native.exe" \
-            "examples/native/hello_native.vy|dist-windows/hello_native_debug.exe" \
-            "examples/native/bench_compute.vy|dist-windows/bench_compute.exe" \
-            "examples/native/collections_native.vy|dist-windows/collections_native.exe" \
-            "examples/modules/main.vy|dist-windows/modules_main.exe"
+            "examples/native/hello_native.ve|dist-windows/hello_native.exe" \
+            "examples/native/hello_native.ve|dist-windows/hello_native_debug.exe" \
+            "examples/native/bench_compute.ve|dist-windows/bench_compute.exe" \
+            "examples/native/collections_native.ve|dist-windows/collections_native.exe" \
+            "examples/modules/main.ve|dist-windows/modules_main.exe"
           do
             IFS='|' read -r src bin <<<"$pair"
             echo "Parity check: $src vs $bin"
@@ -201,8 +201,8 @@ jobs:
           done
 
           echo "--- CLI execution checks ---"
-          $VEYXON examples/hello.vy
-          $VEYXON check examples/native/collections_native.vy
+          $VEYXON examples/hello.ve
+          $VEYXON check examples/native/collections_native.ve
           $VEYXON test tests
 
       - name: Run Windows performance and build-cache benchmarks

@@ -17,7 +17,7 @@ assert.equal(pkgJson.name, "veyxon-extension");
 assert.equal(pkgJson.version, "1.2.0");
 assert.equal(pkgJson.contributes.languages.length, 1);
 assert.equal(pkgJson.contributes.languages[0].id, "veyxon");
-assert.deepEqual(pkgJson.contributes.languages[0].extensions, [".vy"]);
+assert.deepEqual(pkgJson.contributes.languages[0].extensions, [".ve"]);
 assert.equal(pkgJson.contributes.languages[0].icon.light, "./icons/veyxon.svg");
 assert.equal(pkgJson.contributes.languages[0].icon.dark, "./icons/veyxon.svg");
 assert.equal(pkgJson.contributes.grammars.length, 1);
@@ -27,7 +27,7 @@ assert.equal(pkgJson.contributes.iconThemes[0].id, "veyxon-icon-theme");
 assert.equal(pkgJson.contributes.iconThemes[0].label, "VEYXON Icons");
 
 const iconTheme = JSON.parse(fs.readFileSync(path.join(extDir, "themes/veyxon-icon-theme.json"), "utf8"));
-assert.equal(iconTheme.fileExtensions.vy, "veyxon");
+assert.equal(iconTheme.fileExtensions.ve, "veyxon");
 assert.equal(iconTheme.languageIds.veyxon, "veyxon");
 for (const svgRel of [
   "icons/veyxon.svg",
@@ -127,7 +127,7 @@ const init = await request("initialize", { processId: process.pid, rootUri: null
 assert.equal(init.result.serverInfo.name, "veyxon-lsp");
 sendRaw({ jsonrpc: "2.0", method: "initialized", params: {} });
 
-const uri = "file:///F:/veyxon_stdio_e2e/sample.vy";
+const uri = "file:///F:/veyxon_stdio_e2e/sample.ve";
 const badSrc = "function add(a, b)\n    return a + b\nend\nx = add(10, 20)\nshow missing_var\n";
 let n0 = notifications.length;
 sendRaw({

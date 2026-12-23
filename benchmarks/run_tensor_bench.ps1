@@ -6,7 +6,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Release CLI build failed with code $LASTEXITCODE"
 }
 
-$workload = Join-Path (Get-Location) "benchmarks\workloads\tensor_work.vy"
+$workload = Join-Path (Get-Location) "benchmarks\workloads\tensor_work.ve"
 if (-not (Test-Path $workload)) {
     throw "Missing tensor benchmark workload: $workload"
 }
@@ -77,7 +77,7 @@ if ($wasmtime) {
 
 Write-Output "=== VEYXON M8.11 Tensor Benchmark (100x 32x32 i32 add/mul/sum + 16x16 f64 matmul/reshape/sum) ==="
 Write-Output ("Host               : " + [System.Environment]::OSVersion.VersionString + " / " + [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)
-Write-Output ("Workload           : benchmarks/workloads/tensor_work.vy")
+Write-Output ("Workload           : benchmarks/workloads/tensor_work.ve")
 Write-Output ("Expected output    : 1228800, 921600.0")
 Write-Output ("Native compile time: {0:N2} ms" -f $tCompile.TotalMilliseconds)
 Write-Output "Runtime timings are end-to-end wall time including process startup; they are not isolated kernel times."

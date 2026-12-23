@@ -37,20 +37,20 @@ fn std_modules_and_signatures_exist() {
 fn math_functions_and_edge_cases() {
     let s = Span::new(1, 1, 1);
     assert_eq!(
-        call_std("t.vy", "math.abs", &[Value::Int(-5)], s).unwrap(),
+        call_std("t.ve", "math.abs", &[Value::Int(-5)], s).unwrap(),
         Value::Int(5)
     );
     assert_eq!(
-        call_std("t.vy", "math.abs", &[Value::Float(-2.5)], s).unwrap(),
+        call_std("t.ve", "math.abs", &[Value::Float(-2.5)], s).unwrap(),
         Value::Float(2.5)
     );
     assert_eq!(
-        call_std("t.vy", "math.min", &[Value::Int(3), Value::Int(7)], s).unwrap(),
+        call_std("t.ve", "math.min", &[Value::Int(3), Value::Int(7)], s).unwrap(),
         Value::Int(3)
     );
     assert_eq!(
         call_std(
-            "t.vy",
+            "t.ve",
             "math.max",
             &[Value::Float(1.2), Value::Float(4.5)],
             s
@@ -59,30 +59,30 @@ fn math_functions_and_edge_cases() {
         Value::Float(4.5)
     );
     assert_eq!(
-        call_std("t.vy", "math.sqrt", &[Value::Int(25)], s).unwrap(),
+        call_std("t.ve", "math.sqrt", &[Value::Int(25)], s).unwrap(),
         Value::Float(5.0)
     );
     assert_eq!(
-        call_std("t.vy", "math.pow", &[Value::Int(2), Value::Int(3)], s).unwrap(),
+        call_std("t.ve", "math.pow", &[Value::Int(2), Value::Int(3)], s).unwrap(),
         Value::Float(8.0)
     );
 
     // Edge cases
     assert_eq!(
-        call_std("t.vy", "math.sqrt", &[Value::Int(-1)], s)
+        call_std("t.ve", "math.sqrt", &[Value::Int(-1)], s)
             .unwrap_err()
             .code,
         "R005"
     );
     assert_eq!(
-        call_std("t.vy", "math.abs", &[Value::Int(i32::MIN)], s)
+        call_std("t.ve", "math.abs", &[Value::Int(i32::MIN)], s)
             .unwrap_err()
             .code,
         "R005"
     );
     // v1.1.0: int-to-float promotion makes mixed numeric args valid.
     assert_eq!(
-        call_std("t.vy", "math.min", &[Value::Int(1), Value::Float(2.0)], s).unwrap(),
+        call_std("t.ve", "math.min", &[Value::Int(1), Value::Float(2.0)], s).unwrap(),
         Value::Float(1.0)
     );
 }
@@ -92,7 +92,7 @@ fn string_and_time_functions() {
     let s = Span::new(1, 1, 1);
     assert_eq!(
         call_std(
-            "t.vy",
+            "t.ve",
             "string.length",
             &[Value::String("VEYXON".into())],
             s
@@ -101,16 +101,16 @@ fn string_and_time_functions() {
         Value::Int(6)
     );
     assert_eq!(
-        call_std("t.vy", "string.upper", &[Value::String("hello".into())], s).unwrap(),
+        call_std("t.ve", "string.upper", &[Value::String("hello".into())], s).unwrap(),
         Value::String("HELLO".into())
     );
     assert_eq!(
-        call_std("t.vy", "string.lower", &[Value::String("VEYXON".into())], s).unwrap(),
+        call_std("t.ve", "string.lower", &[Value::String("VEYXON".into())], s).unwrap(),
         Value::String("veyxon".into())
     );
     assert_eq!(
         call_std(
-            "t.vy",
+            "t.ve",
             "string.contains",
             &[
                 Value::String("hello veyxon".into()),
@@ -121,16 +121,16 @@ fn string_and_time_functions() {
         .unwrap(),
         Value::Bool(true)
     );
-    let ts = call_std("t.vy", "time.now", &[], s).unwrap();
+    let ts = call_std("t.ve", "time.now", &[], s).unwrap();
     assert!(matches!(ts, Value::Float(n) if n > 0.0));
     assert_eq!(
-        call_std("t.vy", "time.now", &[Value::Int(1)], s)
+        call_std("t.ve", "time.now", &[Value::Int(1)], s)
             .unwrap_err()
             .code,
         "R003"
     );
     assert_eq!(
-        call_std("t.vy", "string.upper", &[Value::Int(5)], s)
+        call_std("t.ve", "string.upper", &[Value::Int(5)], s)
             .unwrap_err()
             .code,
         "R003"

@@ -20,13 +20,13 @@ Starts the language server over stdio, exits `0` after `shutdown` -> `exit` (det
 - **Diagnostics:** `textDocument/publishDiagnostics` mapping 1-based `char` `Span`s to 0-based UTF-16 `Range`s (tested with ASCII, Hindi, and surrogate-pair emoji).
 - **Completion:** `textDocument/completion` (trigger `.` for `math`, `string`, `time`, `list`, `map`, `fs`, `env` stdlib functions, plus scope-visible variables, parameters, functions, types, and keywords).
 - **Hover:** `textDocument/hover` showing declared/inferred variable types, parameter types, function signatures (`function name(a: T1, b: T2) -> Ret`), and stdlib signatures.
-- **Go to Definition:** `textDocument/definition` for local variables, parameters, functions, and cross-file `use "*.vy"` module functions.
+- **Go to Definition:** `textDocument/definition` for local variables, parameters, functions, and cross-file `use "*.ve"` module functions.
 - **Document Symbols:** `textDocument/documentSymbol` (`Module`, `Function`, `Variable`).
 
 ## 4. VS Code / Antigravity Extension
 
 Located at [editors/veyxon-language-support/](./editors/veyxon-language-support/) (kept separate from `extensions/veyxon-icon-theme/`):
-- Registers `.vy` (`veyxon`), TextMate grammar, snippets, and `veyxon.serverPath` (defaults to `veyxon` on `PATH`).
+- Registers `.ve` (`veyxon`), TextMate grammar, snippets, and `veyxon.serverPath` (defaults to `veyxon` on `PATH`).
 - Packaged via [package-vsix.ps1](./editors/veyxon-language-support/package-vsix.ps1) into `veyxon-language-support-0.1.0.vsix`.
 
 ## 5. Verification Scope

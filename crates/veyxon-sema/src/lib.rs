@@ -1047,7 +1047,7 @@ impl Checker {
                         *span,
                         format!("Unknown standard library module '{}'.", module),
                         format!(
-                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.vy\".",
+                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.ve\".",
                             module
                         ),
                     );
@@ -2046,7 +2046,7 @@ fn op_symbol(op: BinOp) -> &'static str {
     }
 }
 
-/// Convenience helper: tokenize, parse, and statically check a `.vy` source string.
+/// Convenience helper: tokenize, parse, and statically check a `.ve` source string.
 pub fn check_source(file: &str, source: &str) -> Result<CheckSummary, Vec<Diagnostic>> {
     let program = veyxon_syntax::parse(file, source)?;
     Checker::new(file).check(&program)

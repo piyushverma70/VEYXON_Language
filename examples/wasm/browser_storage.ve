@@ -1,5 +1,5 @@
 # VEYXON Browser WebAssembly Storage Prototype Example (`wasm32-web`)
-# Built with: veyxon build examples/wasm/browser_storage.vy --target wasm32-web --release
+# Built with: veyxon build examples/wasm/browser_storage.ve --target wasm32-web --release
 # Hosted via VeyxonWasm.create({ capabilities: { storage: true } }) for OPFS operations.
 
 use string

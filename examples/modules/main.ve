@@ -1,7 +1,7 @@
 # Multi-file VEYXON entry point
 
-use "greeting.vy"
-use "math_utils.vy"
+use "greeting.ve"
+use "math_utils.ve"
 
 welcome("Piyush", 25)
 show "Sum: {add(10, 20)}"

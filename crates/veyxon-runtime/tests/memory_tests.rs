@@ -38,7 +38,7 @@ fn into_detached_reuses_unique_collections_and_isolates_shared_ones() {
     assert_eq!(stats_after_move.live_lists, 1);
 
     // Binding `a` consumes `moved` (still 1 allocation total!).
-    let mut env = Environment::new("mem.vy");
+    let mut env = Environment::new("mem.ve");
     env.define_var("a".into(), moved, false, None, span)
         .unwrap();
     assert_eq!(memory_stats().lists_allocated, 1);
@@ -65,7 +65,7 @@ fn into_detached_reuses_unique_collections_and_isolates_shared_ones() {
 fn assign_preserves_inferred_collection_type_after_emptying() {
     let _guard = TrackingGuard::start();
     let span = Span::new(1, 1, 1);
-    let mut env = Environment::new("empty_assign.vy");
+    let mut env = Environment::new("empty_assign.ve");
 
     env.define_var(
         "xs".into(),
@@ -113,7 +113,7 @@ fn assign_preserves_inferred_collection_type_after_emptying() {
 fn scope_pop_and_repeated_allocation_leave_zero_live_collections() {
     let _guard = TrackingGuard::start();
     let span = Span::new(1, 1, 1);
-    let mut env = Environment::new("scopes.vy");
+    let mut env = Environment::new("scopes.ve");
 
     for i in 0..200 {
         env.push_scope();
