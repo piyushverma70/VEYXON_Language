@@ -307,7 +307,7 @@ fn detects_circular_dependencies_and_version_conflicts() {
         &[
             (
                 "core_lib",
-                "1.2.0",
+                "1.2.1",
                 "function c()\n    return 1\nend\n",
                 BTreeMap::new(),
             ),
@@ -365,7 +365,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
             ),
             (
                 "greeter",
-                "1.2.0",
+                "1.2.1",
                 "function greet()\n    return \"hi v1.2\"\nend\n",
                 BTreeMap::new(),
             ),
@@ -386,7 +386,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
 
     let (graph, wrote) = install_project(&app_dir, &cache).unwrap();
     assert!(wrote);
-    assert_eq!(graph.packages["greeter"].version, "1.2.0");
+    assert_eq!(graph.packages["greeter"].version, "1.2.1");
     verify_project(&app_dir, &cache).unwrap();
     let registry_index: PackageIndex =
         serde_json::from_slice(&fs::read(reg_dir.join("index/greeter.json")).unwrap()).unwrap();
@@ -394,7 +394,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
         &registry_index
             .versions
             .iter()
-            .find(|entry| entry.version == "1.2.0")
+            .find(|entry| entry.version == "1.2.1")
             .unwrap()
             .tarball,
     );
@@ -442,7 +442,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
             .unwrap()
             .package
             .version,
-        "1.2.0"
+        "1.2.1"
     );
 
     // Existing extracted files are untrusted and verify is read-only.
@@ -475,7 +475,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
         .map(|_| {
             let cache = cache.clone();
             let sha = graph.packages["greeter"].checksum_sha256.clone();
-            std::thread::spawn(move || cache.ensure_extracted("greeter", "1.2.0", &sha))
+            std::thread::spawn(move || cache.ensure_extracted("greeter", "1.2.1", &sha))
         })
         .collect();
     for worker in concurrent {
@@ -489,7 +489,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
     let old_1_2 = old_index
         .versions
         .iter()
-        .find(|entry| entry.version == "1.2.0")
+        .find(|entry| entry.version == "1.2.1")
         .unwrap()
         .clone();
     let old_tarball_path = reg_dir.join(&old_1_2.tarball);
@@ -509,7 +509,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
             ),
             (
                 "greeter",
-                "1.2.0",
+                "1.2.1",
                 "function greet()\n    return \"hi v1.2\"\nend\n",
                 BTreeMap::new(),
             ),
@@ -528,7 +528,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
     *new_index
         .versions
         .iter_mut()
-        .find(|entry| entry.version == "1.2.0")
+        .find(|entry| entry.version == "1.2.1")
         .unwrap() = old_1_2;
     fs::write(
         &old_index_path,
@@ -543,7 +543,7 @@ fn signed_registry_resolution_update_revocation_and_cache_recovery() {
             .unwrap()
             .package
             .version,
-        "1.2.0"
+        "1.2.1"
     );
     fs::write(
         app_dir.join("veyxon.toml"),

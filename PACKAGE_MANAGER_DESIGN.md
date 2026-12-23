@@ -33,7 +33,7 @@ repository = "https://..." # Optional metadata
 
 [dependencies]
 math_utils = { path = "../math_utils" }
-json_kit = "^1.2.0"
+json_kit = "^1.2.1"
 crypto_kit = { version = ">=1.0.0, <2.0.0", registry = "local" }
 
 [registries.local]

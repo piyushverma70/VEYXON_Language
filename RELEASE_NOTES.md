@@ -1,6 +1,6 @@
-# VEYXON Release Notes — v1.2.0
+# VEYXON Release Notes — v1.2.1
 
-**Release Type:** v1.2.0<br>
+**Release Type:** v1.2.1<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
 **License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
 
@@ -8,7 +8,7 @@
 
 ---
 
-## v1.2.0 Highlights
+## v1.2.1 Highlights
 
 - **New File Extension `.ve`:** Source files are now `name.ve` instead of `name.vy`, everywhere — compiler, editor, examples, docs, playground.
 - **Structs + Methods:** `struct Point` with typed fields, constructor `Point(3, 4)`, field access/assignment, and methods taking `self`. No inheritance; composition instead.
@@ -17,7 +17,7 @@
 - **Online Playground:** Write and run VEYXON in the browser, no login or install: https://veyxon.vybronx.online/
 - **Smaller Windows Setup:** Only the tools and DLLs the native build actually needs are bundled, instead of whole tool folders.
 - **Quieter Installer:** No Windows Installer popup during setup; circular loader with percentage, green tick per completed step, and the real VEYXON logo throughout.
-- **Assets:** `veyxon-1.2.0-windows-x64-setup.exe`, `veyxon-1.2.0-windows-x64.msi`, `veyxon_1.2.0_amd64.deb`, `veyxon-1.2.0-linux-x86_64.tar.gz`, `veyxon-extension-1.2.0.vsix`, and `veyxon-1.2.0-SHA256SUMS.txt`.
+- **Assets:** `veyxon-1.2.1-windows-x64-setup.exe`, `veyxon-1.2.1-windows-x64.msi`, `veyxon_1.2.1_amd64.deb`, `veyxon-1.2.1-linux-x86_64.tar.gz`, `veyxon-extension-1.2.1.vsix`, and `veyxon-1.2.1-SHA256SUMS.txt`.
 
 ---
 

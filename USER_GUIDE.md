@@ -1,12 +1,12 @@
 # VEYXON User Guide & Beginner Tutorial
 
-> **Status:** v1.2.0 (Easy Setup line; v1.0.0 Stable published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.2.0.vsix`), and optional compiler prerequisites.
+> **Status:** v1.2.1 (Easy Setup line; v1.0.0 Stable published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.2.1.vsix`), and optional compiler prerequisites.
 
 ---
 
 ## 1. Installing or Building VEYXON
 
-For prebuilt v1.2.0 Windows and Linux packages, see [INSTALL.md](./INSTALL.md). The Windows installer is graphical; Linux installation is command-based.
+For prebuilt v1.2.1 Windows and Linux packages, see [INSTALL.md](./INSTALL.md). The Windows installer is graphical; Linux installation is command-based.
 
 To build from source (`1.100.1` Rust toolchain pinned in CI):
 
