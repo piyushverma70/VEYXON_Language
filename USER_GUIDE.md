@@ -1,12 +1,12 @@
 # VEYXON User Guide & Beginner Tutorial
 
-> **Status:** v1.2.1 (Easy Setup line; v1.0.0 Stable published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.2.1.vsix`), and optional compiler prerequisites.
+> **Status:** v1.2.2 (Easy Setup line; v1.0.0 Stable published 21 December 2026) — See [INSTALL.md](./INSTALL.md) for prebuilt Windows (`.exe`/`.msi`) and Linux (`.deb`/`.tar.gz`) installation, IDE extension setup (`veyxon-extension-1.2.2.vsix`), and optional compiler prerequisites.
 
 ---
 
 ## 1. Installing or Building VEYXON
 
-For prebuilt v1.2.1 Windows and Linux packages, see [INSTALL.md](./INSTALL.md). The Windows installer is graphical; Linux installation is command-based.
+For prebuilt v1.2.2 Windows and Linux packages, see [INSTALL.md](./INSTALL.md). The Windows installer is graphical; Linux installation is command-based.
 
 To build from source (`1.100.1` Rust toolchain pinned in CI):
 
@@ -39,6 +39,8 @@ end
 
 show add(10, 20)
 ```
+
+Or start a whole project folder in one command (new in v1.2.2): `veyxon new myapp` creates `myapp/` with a starter `main.ve`, a `README.md`, and a `veyxon.toml` holding the project name and version. It refuses to overwrite an existing non-empty folder, so your files are never replaced by accident.
 
 Run it directly with the interpreter, static checker, bytecode VM, or native builder:
 
@@ -292,3 +294,52 @@ covers the core language including structs, error handling, and
 > `convert` module, which is unavailable on the `wasm32-web` target
 > (`WASM001`); struct/error programs run on the interpreter, VM, and native
 > Windows/Linux/Android targets.
+
+---
+
+## 11. What's New in v1.2.2
+
+### Friendlier errors: "Did you mean ...?"
+
+When a name is mistyped, VEYXON now suggests the closest match in plain
+English. This covers undefined variables and functions, unknown
+standard-library modules and functions, and unknown CLI commands:
+
+```text
+veyxon chek hello.ve
+# Unknown command 'chek'. Did you mean 'check'?
+```
+
+### New string and list helpers
+
+```veyxon
+use string
+use list
+
+show string.trim("  hello  ")            # hello
+show string.reverse("veyxon")            # noxyev
+show string.starts_with("veyxon", "vey") # true
+show string.ends_with("veyxon", "xon")   # true
+show string.replace("one two one", "one", "three") # three two three
+
+var numbers = [1, 2, 3]
+list.reverse(numbers)                    # reverses in place: [3, 2, 1]
+show numbers
+show list.contains(numbers, 2)           # true
+```
+
+Notes:
+
+- `string.trim` removes spaces (and other whitespace) from both ends.
+- `string.replace(text, from, to)` replaces every occurrence of `from`;
+  if `from` is empty (`""`), the text is returned unchanged.
+- `list.reverse` changes the list itself (like `list.push`), so the list
+  must be declared with `var`. `list.contains` only reads the list.
+- The same seven functions work in the online playground.
+
+### Installer fix (Windows)
+
+The graphical installer window no longer hangs or opens off-screen on
+smaller displays: the window is smaller (it fits a 1024×768 screen), opens
+visible and centered, and falls back to software rendering when GPU
+rendering is unavailable.

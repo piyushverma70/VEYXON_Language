@@ -11,7 +11,11 @@ pub struct RuntimeNeeds {
     pub str_cmp: bool,
     pub str_char_len: bool,
     pub str_contains: bool,
+    pub str_starts_with: bool,
+    pub str_ends_with: bool,
     pub list: bool,
+    pub list_reverse: bool,
+    pub list_contains: bool,
     pub map: bool,
 }
 
@@ -678,6 +682,83 @@ ret_false:
 "#
         );
     }
+    if needs.str_starts_with {
+        let _ = writeln!(
+            ir,
+            r#"define internal i1 @vy_str_starts_with(ptr %s, ptr %p) nounwind {{
+entry:
+  %slp = getelementptr inbounds i8, ptr %s, i32 4
+  %slen = load i32, ptr %slp
+  %plp = getelementptr inbounds i8, ptr %p, i32 4
+  %plen = load i32, ptr %plp
+  %too_big = icmp ugt i32 %plen, %slen
+  br i1 %too_big, label %ret_false, label %prep
+prep:
+  %sp = getelementptr inbounds i8, ptr %s, i32 8
+  %pp = getelementptr inbounds i8, ptr %p, i32 8
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %prep ], [ %next, %step ]
+  %done = icmp eq i32 %i, %plen
+  br i1 %done, label %ret_true, label %cmp_byte
+cmp_byte:
+  %s_bp = getelementptr inbounds i8, ptr %sp, i32 %i
+  %p_bp = getelementptr inbounds i8, ptr %pp, i32 %i
+  %sb = load i8, ptr %s_bp
+  %pb = load i8, ptr %p_bp
+  %eq = icmp eq i8 %sb, %pb
+  br i1 %eq, label %step, label %ret_false
+step:
+  %next = add i32 %i, 1
+  br label %loop
+ret_true:
+  ret i1 1
+ret_false:
+  ret i1 0
+}}
+"#
+        );
+    }
+
+    if needs.str_ends_with {
+        let _ = writeln!(
+            ir,
+            r#"define internal i1 @vy_str_ends_with(ptr %s, ptr %p) nounwind {{
+entry:
+  %slp = getelementptr inbounds i8, ptr %s, i32 4
+  %slen = load i32, ptr %slp
+  %plp = getelementptr inbounds i8, ptr %p, i32 4
+  %plen = load i32, ptr %plp
+  %too_big = icmp ugt i32 %plen, %slen
+  br i1 %too_big, label %ret_false, label %prep
+prep:
+  %off = sub i32 %slen, %plen
+  %sp0 = getelementptr inbounds i8, ptr %s, i32 8
+  %sp = getelementptr inbounds i8, ptr %sp0, i32 %off
+  %pp = getelementptr inbounds i8, ptr %p, i32 8
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %prep ], [ %next, %step ]
+  %done = icmp eq i32 %i, %plen
+  br i1 %done, label %ret_true, label %cmp_byte
+cmp_byte:
+  %s_bp = getelementptr inbounds i8, ptr %sp, i32 %i
+  %p_bp = getelementptr inbounds i8, ptr %pp, i32 %i
+  %sb = load i8, ptr %s_bp
+  %pb = load i8, ptr %p_bp
+  %eq = icmp eq i8 %sb, %pb
+  br i1 %eq, label %step, label %ret_false
+step:
+  %next = add i32 %i, 1
+  br label %loop
+ret_true:
+  ret i1 1
+ret_false:
+  ret i1 0
+}}
+"#
+        );
+    }
 }
 
 /// Emit dynamic homogeneous List helpers (`%VeyxonWasmList = { i32 rc, i32 len, i32 cap, ptr data }`).
@@ -1089,6 +1170,173 @@ finish:
         empty_pop_ptr = empty_pop_ptr,
         empty_pop_len = empty_pop_len
     );
+}
+
+/// Emit `list.reverse` / `list.contains` helpers. Must be emitted after
+/// `emit_list_helpers` (uses `vy_list_read_slot` / `vy_list_write_slot`) and,
+/// for `list_contains`, after the string helpers with `str_eq` enabled
+/// (uses `vy_str_eq`). Element kinds follow `elem_kind` in codegen:
+/// 0=I32, 1=F64, 2=String, 3=Bool, 4=I64, 5=F32, >=100 nested list
+/// (inner kind = kind - 100). Equality is deep for strings and nested
+/// lists; floats compare with `fcmp oeq` (NaN never matches, -0.0 == 0.0).
+pub fn emit_list_reverse_contains_helpers(ir: &mut String, needs: RuntimeNeeds) {
+    if needs.list_reverse {
+        let _ = writeln!(
+            ir,
+            r#"define internal void @vy_list_reverse(ptr %l, i32 %elem_size) nounwind {{
+entry:
+  %lp = getelementptr inbounds i8, ptr %l, i32 4
+  %len = load i32, ptr %lp
+  %dp = getelementptr inbounds i8, ptr %l, i32 12
+  %data = load ptr, ptr %dp
+  %half = udiv i32 %len, 2
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %entry ], [ %next, %step ]
+  %done = icmp eq i32 %i, %half
+  br i1 %done, label %exit, label %step
+step:
+  %j0 = sub i32 %len, 1
+  %j = sub i32 %j0, %i
+  %a = call i64 @vy_list_read_slot(ptr %data, i32 %i, i32 %elem_size)
+  %b = call i64 @vy_list_read_slot(ptr %data, i32 %j, i32 %elem_size)
+  call void @vy_list_write_slot(ptr %data, i32 %i, i32 %elem_size, i64 %b)
+  call void @vy_list_write_slot(ptr %data, i32 %j, i32 %elem_size, i64 %a)
+  %next = add i32 %i, 1
+  br label %loop
+exit:
+  ret void
+}}
+"#
+        );
+    }
+
+    if needs.list_contains {
+        let _ = writeln!(
+            ir,
+            r#"define internal i32 @vy_elem_size_for_kind(i32 %kind) nounwind {{
+entry:
+  %is8a = icmp eq i32 %kind, 1
+  %is8b = icmp eq i32 %kind, 4
+  %is8 = or i1 %is8a, %is8b
+  br i1 %is8, label %ret8, label %chk1
+ret8:
+  ret i32 8
+chk1:
+  %is1 = icmp eq i32 %kind, 3
+  br i1 %is1, label %ret1, label %ret4
+ret1:
+  ret i32 1
+ret4:
+  ret i32 4
+}}
+
+define internal i1 @vy_elem_eq(i64 %a, i64 %b, i32 %kind) nounwind {{
+entry:
+  %is_str = icmp eq i32 %kind, 2
+  br i1 %is_str, label %cmp_str, label %chk_list
+cmp_str:
+  %ai = trunc i64 %a to i32
+  %ap = inttoptr i32 %ai to ptr
+  %bi = trunc i64 %b to i32
+  %bp = inttoptr i32 %bi to ptr
+  %seq = call i1 @vy_str_eq(ptr %ap, ptr %bp)
+  ret i1 %seq
+chk_list:
+  %is_list = icmp sge i32 %kind, 100
+  br i1 %is_list, label %cmp_list, label %chk_f64
+cmp_list:
+  %ali = trunc i64 %a to i32
+  %alp = inttoptr i32 %ali to ptr
+  %bli = trunc i64 %b to i32
+  %blp = inttoptr i32 %bli to ptr
+  %inner = sub i32 %kind, 100
+  %leq = call i1 @vy_list_eq(ptr %alp, ptr %blp, i32 %inner)
+  ret i1 %leq
+chk_f64:
+  %is_f64 = icmp eq i32 %kind, 1
+  br i1 %is_f64, label %cmp_f64, label %chk_f32
+cmp_f64:
+  %af = bitcast i64 %a to double
+  %bf = bitcast i64 %b to double
+  %feq = fcmp oeq double %af, %bf
+  ret i1 %feq
+chk_f32:
+  %is_f32 = icmp eq i32 %kind, 5
+  br i1 %is_f32, label %cmp_f32, label %cmp_int
+cmp_f32:
+  %ai32 = trunc i64 %a to i32
+  %af32 = bitcast i32 %ai32 to float
+  %bi32 = trunc i64 %b to i32
+  %bf32 = bitcast i32 %bi32 to float
+  %f32eq = fcmp oeq float %af32, %bf32
+  ret i1 %f32eq
+cmp_int:
+  %ieq = icmp eq i64 %a, %b
+  ret i1 %ieq
+}}
+
+define internal i1 @vy_list_eq(ptr %a, ptr %b, i32 %kind) nounwind {{
+entry:
+  br label %chk_len
+chk_len:
+  %alp = getelementptr inbounds i8, ptr %a, i32 4
+  %alen = load i32, ptr %alp
+  %blp = getelementptr inbounds i8, ptr %b, i32 4
+  %blen = load i32, ptr %blp
+  %len_eq = icmp eq i32 %alen, %blen
+  br i1 %len_eq, label %prep, label %ret_false
+prep:
+  %adp = getelementptr inbounds i8, ptr %a, i32 12
+  %adata = load ptr, ptr %adp
+  %bdp = getelementptr inbounds i8, ptr %b, i32 12
+  %bdata = load ptr, ptr %bdp
+  %es = call i32 @vy_elem_size_for_kind(i32 %kind)
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %prep ], [ %next, %step ]
+  %done = icmp eq i32 %i, %alen
+  br i1 %done, label %ret_true, label %cmp_elem
+cmp_elem:
+  %av = call i64 @vy_list_read_slot(ptr %adata, i32 %i, i32 %es)
+  %bv = call i64 @vy_list_read_slot(ptr %bdata, i32 %i, i32 %es)
+  %eq = call i1 @vy_elem_eq(i64 %av, i64 %bv, i32 %kind)
+  br i1 %eq, label %step, label %ret_false
+step:
+  %next = add i32 %i, 1
+  br label %loop
+ret_true:
+  ret i1 1
+ret_false:
+  ret i1 0
+}}
+
+define internal i1 @vy_list_contains(ptr %l, i64 %val, i32 %elem_size, i32 %kind) nounwind {{
+entry:
+  %lp = getelementptr inbounds i8, ptr %l, i32 4
+  %len = load i32, ptr %lp
+  %dp = getelementptr inbounds i8, ptr %l, i32 12
+  %data = load ptr, ptr %dp
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %entry ], [ %next, %step ]
+  %done = icmp eq i32 %i, %len
+  br i1 %done, label %ret_false, label %cmp_elem
+cmp_elem:
+  %ev = call i64 @vy_list_read_slot(ptr %data, i32 %i, i32 %elem_size)
+  %eq = call i1 @vy_elem_eq(i64 %ev, i64 %val, i32 %kind)
+  br i1 %eq, label %ret_true, label %step
+step:
+  %next = add i32 %i, 1
+  br label %loop
+ret_true:
+  ret i1 1
+ret_false:
+  ret i1 0
+}}
+"#
+        );
+    }
 }
 
 /// Heap retain/release by encoded element kind (see `elem_kind` in

@@ -1,10 +1,20 @@
-# VEYXON Release Notes — v1.2.1
+# VEYXON Release Notes — v1.2.2
 
-**Release Type:** v1.2.1<br>
+**Release Type:** v1.2.2<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
 **License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
 
 > **Release Notice:** Windows binaries are currently unsigned; SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
+
+---
+
+## v1.2.2 Highlights
+
+- **Installer Window Fix:** The Windows installer window no longer hangs or opens off-screen on smaller displays: it fits a 1024x768 screen, opens visible and centered, uses software rendering so old graphics drivers cannot block it, and falls back to a visible passive install if the window cannot open.
+- **"Did you mean ...?" Suggestions:** Mistyped variable, function, standard-library module/function, and CLI command names now get a helpful suggestion in plain English.
+- **New Project Command:** `veyxon new myapp` creates a ready project folder with `main.ve`, `README.md`, and `veyxon.toml`. It refuses to overwrite an existing non-empty folder.
+- **New Standard Library Functions:** `string.trim`, `string.reverse`, `string.starts_with`, `string.ends_with`, `string.replace`, `list.reverse`, and `list.contains` — also available in the online playground.
+- **Assets:** `veyxon-1.2.2-windows-x64-setup.exe`, `veyxon-1.2.2-windows-x64.msi`, `veyxon_1.2.2_amd64.deb`, `veyxon-1.2.2-linux-x86_64.tar.gz`, `veyxon-extension-1.2.2.vsix`, and `veyxon-1.2.2-SHA256SUMS.txt`.
 
 ---
 
@@ -21,7 +31,7 @@
 
 ---
 
-## Previous Release — v1.1.2 (historical)
+## Previous Release — v1.2.1 (historical)
 
 ## v1.1.1 Highlights
 

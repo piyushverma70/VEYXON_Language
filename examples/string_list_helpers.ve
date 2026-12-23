@@ -1,0 +1,18 @@
+# New in v1.2.2: string and list helpers.
+# Run with: veyxon examples/string_list_helpers.ve
+
+use string
+use list
+
+show string.trim("  hello veyxon  ")
+show string.reverse("veyxon")
+show string.starts_with("veyxon", "vey")
+show string.ends_with("veyxon", "xon")
+show string.replace("one two one", "one", "three")
+show string.replace("hello", "", "x")
+
+var numbers = [1, 2, 3]
+list.reverse(numbers)
+show numbers
+show list.contains(numbers, 2)
+show list.contains(numbers, 9)

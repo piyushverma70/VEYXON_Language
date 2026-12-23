@@ -151,9 +151,22 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
                 eframe::icon_data::from_png_bytes(LOGO_PNG)
                     .expect("bundled VEYXON logo is a valid PNG"),
             ))
-            .with_inner_size([820.0, 540.0])
-            .with_min_inner_size([820.0, 540.0])
-            .with_resizable(false),
+            // Fit small screens (e.g. 1024x768, also at 125% scaling):
+            // a minimum size larger than the work area can leave the
+            // window off-screen or never shown.
+            .with_inner_size([760.0, 500.0])
+            .with_min_inner_size([700.0, 460.0])
+            .with_resizable(true)
+            .with_visible(true),
+        // Software rendering: an installer must open on every PC,
+        // including old integrated graphics whose OpenGL driver can
+        // hang window creation. The UI is simple 2D; it does not
+        // need the GPU.
+        glow_options: eframe::egui_glow::GlowConfiguration {
+            hardware_acceleration: eframe::egui_glow::HardwareAcceleration::Off,
+            ..Default::default()
+        },
+        centered: true,
         ..Default::default()
     };
     eframe::run_native(

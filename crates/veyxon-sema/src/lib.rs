@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use veyxon_diag::{Diagnostic, Span};
-use veyxon_std::{is_std_module, lookup_signature, StdType};
+use veyxon_diag::{did_you_mean, Diagnostic, Span};
+use veyxon_std::{is_std_module, lookup_signature, StdType, STD_FUNCTIONS, STD_MODULES};
 use veyxon_syntax::{BinOp, Expr, ForTarget, Program, Stmt, StringPart, UnaryOp};
 use veyxon_tensor::Dtype as TensorDtype;
 
@@ -559,6 +559,21 @@ impl Checker {
         self.scopes.iter().rev().find_map(|s| s.get(name))
     }
 
+    fn var_hint(&self, name: &str) -> String {
+        let names: Vec<&str> = self
+            .scopes
+            .iter()
+            .flat_map(|s| s.keys().map(String::as_str))
+            .collect();
+        match did_you_mean(name, names) {
+            Some(close) => format!("Did you mean '{}'?", close),
+            None => format!(
+                "Declare '{}' before using it, e.g., {} = <value>.",
+                name, name
+            ),
+        }
+    }
+
     fn lookup_var_current(&self, name: &str) -> Option<&VarInfo> {
         self.scopes.last().and_then(|s| s.get(name))
     }
@@ -1046,10 +1061,13 @@ impl Checker {
                         "S012",
                         *span,
                         format!("Unknown standard library module '{}'.", module),
-                        format!(
-                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.ve\".",
-                            module
-                        ),
+                        match did_you_mean(module, STD_MODULES.iter().copied()) {
+                            Some(close) => format!("Did you mean '{}'?", close),
+                            None => format!(
+                                "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.ve\".",
+                                module
+                            ),
+                        },
                     );
                 } else {
                     self.imported_std.insert(module.clone());
@@ -1472,10 +1490,7 @@ impl Checker {
                         "S001",
                         *span,
                         format!("Undefined variable '{}'.", name),
-                        format!(
-                            "Declare '{}' before using it, e.g., {} = <value>.",
-                            name, name
-                        ),
+                        self.var_hint(name),
                     );
                     Type::Unknown
                 }
@@ -1545,10 +1560,13 @@ impl Checker {
                         "S007",
                         *span,
                         format!("Undefined function '{}'.", callee),
-                        format!(
-                            "Declare 'function {}(...) ... end' before calling it.",
-                            callee
-                        ),
+                        match did_you_mean(callee, self.functions.keys().map(String::as_str)) {
+                            Some(close) => format!("Did you mean '{}'?", close),
+                            None => format!(
+                                "Declare 'function {}(...) ... end' before calling it.",
+                                callee
+                            ),
+                        },
                     );
                     return Type::Unknown;
                 };
@@ -1705,7 +1723,10 @@ impl Checker {
                 "S012",
                 span,
                 format!("Unknown standard library module '{}'.", module),
-                "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor.",
+                match did_you_mean(module, STD_MODULES.iter().copied()) {
+                    Some(close) => format!("Did you mean '{}'?", close),
+                    None => "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor.".to_string(),
+                },
             );
             return Type::Unknown;
         }
@@ -1726,10 +1747,13 @@ impl Checker {
                 "S007",
                 span,
                 format!("Unknown function '{}' in module '{}'.", callee, module),
-                format!(
-                    "Check the function name in standard library module '{}'.",
-                    module
-                ),
+                match did_you_mean(callee, STD_FUNCTIONS.iter().copied()) {
+                    Some(close) => format!("Did you mean '{}'?", close),
+                    None => format!(
+                        "Check the function name in standard library module '{}'.",
+                        module
+                    ),
+                },
             );
             return Type::Unknown;
         };

@@ -34,6 +34,10 @@ fn main() {
             );
             return;
         }
+        "new" => {
+            run_new(&args[2..]);
+            return;
+        }
         "repl" => {
             run_repl();
             return;
@@ -114,6 +118,15 @@ fn main() {
         }
         other => {
             eprintln!("error: unknown command '{}'.", other);
+            if let Some(close) = veyxon_diag::did_you_mean(
+                other,
+                [
+                    "new", "run", "vm", "check", "build", "test", "preview", "doctor", "setup",
+                    "repl", "lsp", "pkg", "lex", "parse", "ir", "bytecode", "help", "version",
+                ],
+            ) {
+                eprintln!("Did you mean '{}'?", close);
+            }
             print_usage();
             process::exit(2);
         }
@@ -1010,6 +1023,78 @@ fn run_repl() {
     }
 }
 
+fn run_new(args: &[String]) {
+    if args.len() != 1 {
+        eprintln!("error: usage: veyxon new <name>");
+        process::exit(2);
+    }
+    let name = &args[0];
+    let valid = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+    if !valid {
+        eprintln!(
+            "error: invalid project name '{}'. Use letters, numbers, '-' or '_', starting with a letter.",
+            name
+        );
+        process::exit(2);
+    }
+    let dir = Path::new(name);
+    if dir.exists() {
+        let empty_dir = dir.is_dir()
+            && fs::read_dir(dir)
+                .map(|mut d| d.next().is_none())
+                .unwrap_or(false);
+        if !empty_dir {
+            eprintln!(
+                "error: '{}' already exists and is not an empty folder. Choose a different name.",
+                name
+            );
+            process::exit(1);
+        }
+    } else if let Err(e) = fs::create_dir(dir) {
+        eprintln!("error: could not create folder '{}': {}", name, e);
+        process::exit(1);
+    }
+    let pkg_name = name.replace('-', "_");
+    let files: [(&str, String); 3] = [
+        (
+            "main.ve",
+            format!(
+                "# {} — created with VEYXON\nshow \"Hello from {}!\"\n",
+                name, name
+            ),
+        ),
+        (
+            "veyxon.toml",
+            format!(
+                "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nedition = \"1\"\nentry = \"main.ve\"\n",
+                pkg_name
+            ),
+        ),
+        (
+            "README.md",
+            format!(
+                "# {}\n\nA VEYXON project.\n\n## Run\n\n```sh\nveyxon main.ve\n```\n\n## Check\n\n```sh\nveyxon check main.ve\n```\n",
+                name
+            ),
+        ),
+    ];
+    for (file, content) in &files {
+        if let Err(e) = fs::write(dir.join(file), content) {
+            eprintln!("error: could not write '{}/{}': {}", name, file, e);
+            process::exit(1);
+        }
+    }
+    println!("Created VEYXON project '{}'", name);
+    println!("  {}/main.ve", name);
+    println!("  {}/veyxon.toml", name);
+    println!("  {}/README.md", name);
+    println!("Run it with: cd {} && veyxon main.ve", name);
+}
+
 fn print_usage() {
     eprintln!(
         "VEYXON {} — Programming Language CLI",
@@ -1032,6 +1117,7 @@ fn print_usage() {
         "  veyxon doctor            Check CLI version, PATH, compiler tools and target readiness"
     );
     eprintln!("  veyxon setup [target]    Guided optional toolchain setup (native, wasm, wasi, android; --yes, --dry-run)");
+    eprintln!("  veyxon new <name>        Create a new VEYXON project folder");
     eprintln!("  veyxon repl              Start interactive REPL");
     eprintln!("  veyxon lsp               Start Language Server Protocol server over stdio");
     eprintln!(

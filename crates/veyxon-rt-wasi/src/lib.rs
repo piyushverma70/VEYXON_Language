@@ -355,17 +355,10 @@ pub extern "C" fn veyxon_host_time_now() -> f64 {
 /// Type alias for VEYXON's `@vy_alloc_str(i32) -> ptr` callback.
 pub type AllocStrFn = unsafe extern "C" fn(i32) -> *mut u8;
 
-unsafe fn transform_case(ptr: *const u8, len: i32, upper: bool, alloc_str: AllocStrFn) -> *mut u8 {
-    // SAFETY: `ptr` and `len` come from a valid VEYXON `%VeyxonWasmStr` payload.
-    let bytes = unsafe { read_utf8_bytes(ptr, len) };
-    let input = String::from_utf8_lossy(bytes);
-    let converted = match try_case_map(&input, upper) {
-        Some(text) => text,
-        None => trap_wasi(31, "WASI string case-conversion allocation failed."),
-    };
+unsafe fn alloc_write_str(converted: &str, alloc_str: AllocStrFn) -> *mut u8 {
     let out_bytes = converted.as_bytes();
     let out_len = i32::try_from(out_bytes.len()).unwrap_or_else(|_| {
-        eprintln!("error[R005]: Converted string length exceeds i32 range.");
+        eprintln!("error[R005]: Transformed string length exceeds i32 range.");
         std::process::exit(1);
     });
     // SAFETY: `alloc_str` returns a `%VeyxonWasmStr` object with `8 + out_len` writable bytes.
@@ -375,6 +368,24 @@ unsafe fn transform_case(ptr: *const u8, len: i32, upper: bool, alloc_str: Alloc
         unsafe { std::ptr::copy_nonoverlapping(out_bytes.as_ptr(), obj.add(8), out_bytes.len()) };
     }
     obj
+}
+
+unsafe fn transform_case(ptr: *const u8, len: i32, upper: bool, alloc_str: AllocStrFn) -> *mut u8 {
+    // SAFETY: `ptr` and `len` come from a valid VEYXON `%VeyxonWasmStr` payload.
+    let bytes = unsafe { read_utf8_bytes(ptr, len) };
+    let input = String::from_utf8_lossy(bytes);
+    let converted = match try_case_map(&input, upper) {
+        Some(text) => text,
+        None => trap_wasi(31, "WASI string case-conversion allocation failed."),
+    };
+    // SAFETY: `alloc_str` contract is upheld by the caller.
+    unsafe { alloc_write_str(&converted, alloc_str) }
+}
+
+unsafe fn read_input_str<'a>(ptr: *const u8, len: i32) -> std::borrow::Cow<'a, str> {
+    // SAFETY: `ptr` and `len` come from a valid VEYXON `%VeyxonWasmStr` payload.
+    let bytes = unsafe { read_utf8_bytes(ptr, len) };
+    String::from_utf8_lossy(bytes)
 }
 
 /// Convert a UTF-8 string to uppercase using `alloc_str`.
@@ -408,6 +419,93 @@ pub unsafe extern "C" fn veyxon_host_str_lower_alloc(
     wasi_guard(|| {
         // SAFETY: Delegated pointer/length & allocator contract checked in `transform_case`.
         unsafe { transform_case(ptr, len, false, alloc_str) }
+    })
+}
+
+/// Trim Unicode whitespace from both ends using `alloc_str`.
+///
+/// # Safety
+///
+/// `ptr`/`len` must be a valid byte slice and `alloc_str` must return a valid `%VeyxonWasmStr` object.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_host_str_trim_alloc(
+    ptr: *const u8,
+    len: i32,
+    alloc_str: AllocStrFn,
+) -> *mut u8 {
+    wasi_guard(|| {
+        // SAFETY: Delegated pointer/length & allocator contract.
+        let input = unsafe { read_input_str(ptr, len) };
+        // SAFETY: `alloc_str` contract is upheld by the caller.
+        unsafe { alloc_write_str(input.trim(), alloc_str) }
+    })
+}
+
+/// Reverse a UTF-8 string by Unicode scalar value using `alloc_str`.
+///
+/// # Safety
+///
+/// `ptr`/`len` must be a valid byte slice and `alloc_str` must return a valid `%VeyxonWasmStr` object.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_host_str_reverse_alloc(
+    ptr: *const u8,
+    len: i32,
+    alloc_str: AllocStrFn,
+) -> *mut u8 {
+    wasi_guard(|| {
+        // SAFETY: Delegated pointer/length & allocator contract.
+        let input = unsafe { read_input_str(ptr, len) };
+        let mut out = String::new();
+        if out.try_reserve_exact(input.len()).is_err() {
+            trap_wasi(31, "WASI string reverse allocation failed.");
+        }
+        out.extend(input.chars().rev());
+        // SAFETY: `alloc_str` contract is upheld by the caller.
+        unsafe { alloc_write_str(&out, alloc_str) }
+    })
+}
+
+/// Replace every non-overlapping occurrence of `from` with `to` using
+/// `alloc_str`. An empty `from` leaves the original string unchanged.
+///
+/// # Safety
+///
+/// Each pointer/length pair must be a valid byte slice and `alloc_str` must
+/// return a valid `%VeyxonWasmStr` object.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_host_str_replace_alloc(
+    ptr: *const u8,
+    len: i32,
+    from_ptr: *const u8,
+    from_len: i32,
+    to_ptr: *const u8,
+    to_len: i32,
+    alloc_str: AllocStrFn,
+) -> *mut u8 {
+    wasi_guard(|| {
+        // SAFETY: Delegated pointer/length & allocator contract.
+        let input = unsafe { read_input_str(ptr, len) };
+        // SAFETY: Delegated pointer/length & allocator contract.
+        let from = unsafe { read_input_str(from_ptr, from_len) };
+        // SAFETY: Delegated pointer/length & allocator contract.
+        let to = unsafe { read_input_str(to_ptr, to_len) };
+        if from.is_empty() {
+            // SAFETY: `alloc_str` contract is upheld by the caller.
+            return unsafe { alloc_write_str(&input, alloc_str) };
+        }
+        let mut out = String::new();
+        let mut last = 0;
+        for (idx, matched) in input.match_indices(from.as_ref()) {
+            if !try_push_str(&mut out, &input[last..idx]) || !try_push_str(&mut out, &to) {
+                trap_wasi(31, "WASI string replace allocation failed.");
+            }
+            last = idx + matched.len();
+        }
+        if !try_push_str(&mut out, &input[last..]) {
+            trap_wasi(31, "WASI string replace allocation failed.");
+        }
+        // SAFETY: `alloc_str` contract is upheld by the caller.
+        unsafe { alloc_write_str(&out, alloc_str) }
     })
 }
 

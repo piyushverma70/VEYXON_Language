@@ -136,3 +136,57 @@ fn string_and_time_functions() {
         "R003"
     );
 }
+
+#[test]
+fn string_and_list_helpers_v122() {
+    let s = Span::new(1, 1, 1);
+    let call = |name: &str, args: Vec<Value>| call_std("t.ve", name, &args, s).unwrap();
+    let text = |v: &str| Value::String(v.to_string());
+    assert_eq!(call("string.trim", vec![text("  hi  ")]), text("hi"));
+    assert_eq!(call("string.reverse", vec![text("abc")]), text("cba"));
+    assert_eq!(
+        call("string.starts_with", vec![text("hello"), text("he")]),
+        Value::Bool(true)
+    );
+    assert_eq!(
+        call("string.ends_with", vec![text("hello"), text("lo")]),
+        Value::Bool(true)
+    );
+    assert_eq!(
+        call("string.replace", vec![text("a-b-a"), text("a"), text("x")]),
+        text("x-b-x")
+    );
+    assert_eq!(
+        call("string.replace", vec![text("abc"), text(""), text("x")]),
+        text("abc")
+    );
+    let list = Value::list(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
+    assert_eq!(
+        call("list.contains", vec![list.clone(), Value::Int(2)]),
+        Value::Bool(true)
+    );
+    assert_eq!(
+        call("list.contains", vec![list.clone(), Value::Int(9)]),
+        Value::Bool(false)
+    );
+    call("list.reverse", vec![list.clone()]);
+    assert_eq!(
+        format!("{list:?}"),
+        format!(
+            "{:?}",
+            Value::list(vec![Value::Int(3), Value::Int(2), Value::Int(1)])
+        )
+    );
+    for name in [
+        "string.trim",
+        "string.reverse",
+        "string.starts_with",
+        "string.ends_with",
+        "string.replace",
+        "list.reverse",
+        "list.contains",
+    ] {
+        assert!(lookup_signature(name).is_some(), "{name}");
+        assert!(veyxon_std::STD_FUNCTIONS.contains(&name), "{name}");
+    }
+}

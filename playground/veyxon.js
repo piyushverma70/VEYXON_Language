@@ -5,7 +5,9 @@
 // and / or / not, if / else if / else, repeat N times, while, for x in a..b
 // and a..=b (and over lists), break / continue, function / return, lists with
 // indexing and length, string interpolation "{x}", # comments, use/import math
-// (abs, min, max, sqrt, pow), use/import list (length, push, pop, remove),
+// (abs, min, max, sqrt, pow), use/import list (length, push, pop, remove,
+// reverse, contains), use/import string (trim, reverse, starts_with,
+// ends_with, replace),
 // structs with fields and methods, and error values
 // (return error "msg", if r is error, r.message).
 //
@@ -307,7 +309,7 @@
           var m = this.next();
           if (m.type === "str")
             fail("Importing other files is not available in the playground. " +
-                 "Try 'use math' or 'use list'.", t.line);
+                 "Try 'use math', 'use list' or 'use string'.", t.line);
           if (m.type !== "ident")
             fail("Expected a module name after '" + t.value + "', like: use math", t.line);
           return { kind: "use", module: m.value, line: t.line };
@@ -747,9 +749,9 @@
       case "break": throw BREAK;
       case "continue": throw CONTINUE;
       case "use":
-        if (s.module !== "math" && s.module !== "list")
+        if (s.module !== "math" && s.module !== "list" && s.module !== "string")
           fail("Module '" + s.module + "' is not available in the playground. " +
-               "Available modules: math, list.", s.line);
+               "Available modules: math, list, string.", s.line);
         this.modules[s.module] = true;
         env.vars[s.module] = { mutable: false, value: { __module: s.module } };
         return;
@@ -786,7 +788,7 @@
       case "name": {
         var slot = env.lookup(e.name);
         if (!slot) {
-          if (e.name === "math" || e.name === "list")
+          if (e.name === "math" || e.name === "list" || e.name === "string")
             fail("Add 'use " + e.name + "' at the top of your program first.", e.line);
           fail("'" + e.name + "' is not defined. Declare it first, like: " +
                e.name + " = ...", e.line);
@@ -1013,8 +1015,52 @@
           if (!Array.isArray(args[0])) fail("list.remove needs a list first", line);
           this.checkIndex(args[0], args[1], line);
           return args[0].splice(args[1], 1)[0];
+        case "reverse":
+          this.checkArity("list.reverse", 1, args, line);
+          if (!Array.isArray(args[0])) fail("list.reverse needs a list", line);
+          args[0].reverse(); // in place, like list.push
+          return null;
+        case "contains": {
+          this.checkArity("list.contains", 2, args, line);
+          if (!Array.isArray(args[0])) fail("list.contains needs a list first", line);
+          var wanted = args[1];
+          return args[0].some(function (item) { return deepEqual(item, wanted); });
+        }
       }
-      fail("list has no function '" + name + "'. Available: length, push, pop, remove", line);
+      fail("list has no function '" + name + "'. Available: length, push, pop, remove, reverse, contains", line);
+    }
+    if (mod === "string") {
+      var needString = function (v, what) {
+        if (typeof v !== "string")
+          fail(what + " needs a string, but got " + typeName(v), line);
+        return v;
+      };
+      switch (name) {
+        case "trim":
+          this.checkArity("string.trim", 1, args, line);
+          return needString(args[0], "string.trim").trim();
+        case "reverse":
+          this.checkArity("string.reverse", 1, args, line);
+          // Reverse by Unicode code point, so emoji stay whole.
+          return Array.from(needString(args[0], "string.reverse")).reverse().join("");
+        case "starts_with":
+          this.checkArity("string.starts_with", 2, args, line);
+          return needString(args[0], "string.starts_with")
+            .startsWith(needString(args[1], "string.starts_with"));
+        case "ends_with":
+          this.checkArity("string.ends_with", 2, args, line);
+          return needString(args[0], "string.ends_with")
+            .endsWith(needString(args[1], "string.ends_with"));
+        case "replace": {
+          this.checkArity("string.replace", 3, args, line);
+          var text = needString(args[0], "string.replace");
+          var from = needString(args[1], "string.replace");
+          var to = needString(args[2], "string.replace");
+          if (from === "") return text; // empty search text: unchanged
+          return text.split(from).join(to); // replaces every occurrence
+        }
+      }
+      fail("string has no function '" + name + "'. Available: trim, reverse, starts_with, ends_with, replace", line);
     }
     fail("Module '" + mod + "' is not available in the playground", line);
   };

@@ -282,5 +282,52 @@ for i in 1..=6
 end
 `, ["1", "2", "Fizz", "4", "Buzz", "Fizz"]);
 
+// v1.2.2 string helpers (string module is new in the playground)
+check("string helpers", `
+use string
+show string.trim("  hello veyxon  ")
+show string.reverse("veyxon")
+show string.reverse("a🚀b")
+show string.starts_with("veyxon", "vey")
+show string.starts_with("veyxon", "xon")
+show string.ends_with("veyxon", "xon")
+show string.ends_with("veyxon", "vey")
+show string.replace("one two one", "one", "three")
+show string.replace("hello", "", "x")
+show string.replace("hello", "z", "x")
+`, ["hello veyxon", "noxyev", "b🚀a", "true", "false", "true", "false",
+    "three two three", "hello", "hello"]);
+
+check("import string", `
+import string
+show string.trim("  hi  ")
+`, ["hi"]);
+
+checkError("string without import", `show string.trim(" hi ")`, /use string/, 1);
+checkError("string.trim wrong type", `use string\nshow string.trim(5)`, /needs a string/, 2);
+checkError("string.replace wrong arg count", `use string\nshow string.replace("a", "b")`, /expects 3 argument/, 2);
+checkError("string unknown function", `use string\nshow string.trin(" hi ")`, /string has no function 'trin'/, 2);
+
+// v1.2.2 list helpers: reverse is in place, contains uses value equality
+check("list reverse + contains", `
+use list
+var numbers = [1, 2, 3]
+list.reverse(numbers)
+show numbers
+list.reverse(numbers)
+show numbers
+show list.contains(numbers, 2)
+show list.contains(numbers, 9)
+show list.contains(["a", "b"], "b")
+show list.contains([[1, 2]], [1, 2])
+var empty = []
+list.reverse(empty)
+show empty
+show list.contains(empty, 1)
+`, ["[3, 2, 1]", "[1, 2, 3]", "true", "false", "true", "true", "[]", "false"]);
+
+checkError("list.reverse wrong type", `use list\nlist.reverse(5)`, /list.reverse needs a list/, 2);
+checkError("list.contains wrong type", `use list\nshow list.contains(5, 5)`, /list.contains needs a list/, 2);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -175,6 +175,86 @@ pub unsafe extern "C" fn veyxon_rt_str_contains(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_str_trim(s: *const VeyxonStrObj) -> *const VeyxonStrObj {
+    ffi_guard(|| {
+        // SAFETY: Borrowed input.
+        let text = unsafe { str_ref(s) };
+        alloc_heap_str_bytes(text.trim().as_bytes())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_str_reverse(s: *const VeyxonStrObj) -> *const VeyxonStrObj {
+    ffi_guard(|| {
+        // SAFETY: Borrowed input.
+        let text = unsafe { str_ref(s) };
+        let mut out = String::new();
+        if out.try_reserve_exact(text.len()).is_err() {
+            alloc_fatal();
+        }
+        // Reverse by Unicode scalar value (`char`), not by byte or grapheme.
+        out.extend(text.chars().rev());
+        alloc_heap_str_bytes(out.as_bytes())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_str_starts_with(
+    s: *const VeyxonStrObj,
+    prefix: *const VeyxonStrObj,
+) -> u8 {
+    ffi_guard(|| {
+        // SAFETY: Borrowed inputs.
+        let text = unsafe { str_ref(s) };
+        let prefix = unsafe { str_ref(prefix) };
+        u8::from(text.starts_with(prefix.as_ref()))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_str_ends_with(
+    s: *const VeyxonStrObj,
+    suffix: *const VeyxonStrObj,
+) -> u8 {
+    ffi_guard(|| {
+        // SAFETY: Borrowed inputs.
+        let text = unsafe { str_ref(s) };
+        let suffix = unsafe { str_ref(suffix) };
+        u8::from(text.ends_with(suffix.as_ref()))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_str_replace(
+    s: *const VeyxonStrObj,
+    from: *const VeyxonStrObj,
+    to: *const VeyxonStrObj,
+) -> *const VeyxonStrObj {
+    ffi_guard(|| {
+        // SAFETY: Borrowed inputs.
+        let text = unsafe { str_ref(s) };
+        let from = unsafe { str_ref(from) };
+        let to = unsafe { str_ref(to) };
+        if from.is_empty() {
+            // An empty pattern leaves the original string unchanged.
+            return alloc_heap_str_bytes(text.as_bytes());
+        }
+        let mut out = String::new();
+        let mut last = 0;
+        for (idx, matched) in text.match_indices(from.as_ref()) {
+            if !try_push_str(&mut out, &text[last..idx]) || !try_push_str(&mut out, &to) {
+                alloc_fatal();
+            }
+            last = idx + matched.len();
+        }
+        if !try_push_str(&mut out, &text[last..]) {
+            alloc_fatal();
+        }
+        alloc_heap_str_bytes(out.as_bytes())
+    })
+}
+
+#[no_mangle]
 pub extern "C" fn veyxon_rt_sb_new() -> *mut VeyxonStrBuilder {
     ffi_guard(|| {
         let mut boxed = SB_POOL

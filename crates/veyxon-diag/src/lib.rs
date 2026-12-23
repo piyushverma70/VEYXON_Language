@@ -104,3 +104,60 @@ impl fmt::Display for Diagnostic {
 }
 
 impl std::error::Error for Diagnostic {}
+
+/// Closest candidate name for a typo, for "Did you mean ...?" hints.
+/// Returns `None` when nothing is close enough to suggest confidently.
+pub fn did_you_mean<'a>(
+    name: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    fn distance(a: &str, b: &str) -> usize {
+        let a: Vec<char> = a.chars().collect();
+        let b: Vec<char> = b.chars().collect();
+        let mut prev: Vec<usize> = (0..=b.len()).collect();
+        for (i, ca) in a.iter().enumerate() {
+            let mut cur = vec![i + 1];
+            for (j, cb) in b.iter().enumerate() {
+                let cost = usize::from(ca != cb);
+                cur.push((prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1));
+            }
+            prev = cur;
+        }
+        let mut best = prev[b.len()];
+        // Adjacent transposition ("shwo" -> "show") counts as one typo.
+        if a.len() == b.len() {
+            let diff: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+            if diff.len() == 2
+                && diff[1] == diff[0] + 1
+                && a[diff[0]] == b[diff[1]]
+                && a[diff[1]] == b[diff[0]]
+            {
+                best = best.min(1);
+            }
+        }
+        best
+    }
+    let limit = if name.chars().count() <= 4 { 1 } else { 2 };
+    candidates
+        .into_iter()
+        .filter(|c| *c != name)
+        .map(|c| (distance(name, c), c))
+        .filter(|(d, _)| *d <= limit)
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, c)| c)
+}
+
+#[cfg(test)]
+mod did_you_mean_tests {
+    use super::did_you_mean;
+    #[test]
+    fn suggests_close_names_only() {
+        assert_eq!(
+            did_you_mean("shwo", ["show", "function", "end"]),
+            Some("show")
+        );
+        assert_eq!(did_you_mean("coutn", ["count", "total"]), Some("count"));
+        assert_eq!(did_you_mean("zebra", ["show", "count"]), None);
+        assert_eq!(did_you_mean("show", ["show"]), None);
+    }
+}

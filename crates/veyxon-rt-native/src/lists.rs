@@ -1,7 +1,7 @@
 //! Native homogeneous `List<T>` runtime with ARC + Copy-on-Write.
 
 use crate::mem::{
-    alloc_fatal, fatal_runtime_error, ffi_guard, format_f32, format_f64, str_from_raw,
+    alloc_fatal, fatal_runtime_error, ffi_guard, format_f32, format_f64, str_from_raw, str_ref,
     try_reserve_vec_exact, ArcBox, StrHandle, VeyxonStrObj,
 };
 use crate::strings::VeyxonStrBuilder;
@@ -269,6 +269,55 @@ impl ListStorage {
             ListStorage::Bool(v) => v.pop().map(u64::from),
             ListStorage::Str(v) => v.pop().map(|h| h.into_raw() as usize as u64),
             ListStorage::List(v) => v.pop().map(|h| h.into_raw() as usize as u64),
+        }
+    }
+
+    fn reverse_in_place(&mut self) {
+        match self {
+            ListStorage::I32(v) => v.reverse(),
+            ListStorage::I64(v) => v.reverse(),
+            ListStorage::F32(v) => v.reverse(),
+            ListStorage::F64(v) => v.reverse(),
+            ListStorage::Bool(v) => v.reverse(),
+            ListStorage::Str(v) => v.reverse(),
+            ListStorage::List(v) => v.reverse(),
+        }
+    }
+
+    /// Deep-equality membership test against a packed element (same packing
+    /// as `push_raw`). Strings compare by bytes, nested lists recursively by
+    /// storage equality, and floats with `==` (so NaN never matches and
+    /// `-0.0` matches `0.0`).
+    fn contains_raw(&self, raw: u64) -> bool {
+        match self {
+            ListStorage::I32(v) => v.contains(&(raw as i32)),
+            ListStorage::I64(v) => v.contains(&(raw as i64)),
+            ListStorage::F32(v) => {
+                let needle = f32::from_bits(raw as u32);
+                v.iter().any(|x| *x == needle)
+            }
+            ListStorage::F64(v) => {
+                let needle = f64::from_bits(raw);
+                v.iter().any(|x| *x == needle)
+            }
+            ListStorage::Bool(v) => v.contains(&(raw != 0)),
+            ListStorage::Str(v) => {
+                // SAFETY: Caller passes valid borrowed `VeyxonStrObj` pointer
+                // packed in `raw` (null is treated as the empty string).
+                let needle = unsafe { str_ref(raw as usize as *const VeyxonStrObj) };
+                v.iter().any(|s| s.as_str().as_bytes() == needle.as_bytes())
+            }
+            ListStorage::List(v) => {
+                let needle_ptr = raw as usize as *mut VeyxonListBox;
+                if needle_ptr.is_null() {
+                    // Defensive: a null nested list is an empty list.
+                    return v.iter().any(|inner| inner.storage().len() == 0);
+                }
+                // SAFETY: Caller passes a valid borrowed list pointer packed
+                // in `raw`; it stays live for the duration of the call.
+                let needle = unsafe { ArcBox::borrow(needle_ptr) };
+                v.iter().any(|inner| inner.storage() == needle)
+            }
         }
     }
 
@@ -541,6 +590,36 @@ pub unsafe extern "C" fn veyxon_rt_list_remove(
             col,
         );
         storage.remove_raw(u)
+    })
+}
+
+/// Reverse a list in place, detaching from shared aliases first (COW).
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_list_reverse(slot: *mut *mut VeyxonListBox) {
+    ffi_guard(|| {
+        if slot.is_null() {
+            alloc_null_handle("list.reverse");
+        }
+        // SAFETY: `slot` points to mutable `alloca` slot holding live `VeyxonListBox`.
+        let slot_ref = unsafe { &mut *slot };
+        if slot_ref.is_null() {
+            alloc_null_handle("list.reverse");
+        }
+        let storage = unsafe { ArcBox::ensure_unique(slot_ref) };
+        storage.reverse_in_place();
+    });
+}
+
+/// Deep-equality membership test; `raw_val` uses the `list.push` packing.
+#[no_mangle]
+pub unsafe extern "C" fn veyxon_rt_list_contains(list: *const VeyxonListBox, raw_val: u64) -> u8 {
+    ffi_guard(|| {
+        if list.is_null() {
+            alloc_null_handle("list.contains");
+        }
+        // SAFETY: Borrowed live list; `raw_val` packing matches its element type.
+        let storage = unsafe { ArcBox::borrow(list) };
+        u8::from(storage.contains_raw(raw_val))
     })
 }
 

@@ -58,6 +58,79 @@ pub fn is_std_module(name: &str) -> bool {
     STD_MODULES.contains(&name)
 }
 
+/// Every standard library function name, for "Did you mean ...?" hints.
+pub const STD_FUNCTIONS: &[&str] = &[
+    "convert.to_int",
+    "convert.to_number",
+    "convert.to_string",
+    "crypto.constant_time_eq",
+    "crypto.random_hex",
+    "env.exists",
+    "env.get",
+    "fs.exists",
+    "fs.list_dir",
+    "fs.read_text",
+    "fs.size",
+    "fs.write_text",
+    "http.get",
+    "http.get_status",
+    "http.get_with_timeout",
+    "http.post",
+    "http.post_status",
+    "io.input",
+    "json.is_valid",
+    "json.parse",
+    "json.stringify",
+    "list.contains",
+    "list.length",
+    "list.pop",
+    "list.push",
+    "list.remove",
+    "list.reverse",
+    "map.contains",
+    "map.get",
+    "map.keys",
+    "map.length",
+    "map.new",
+    "map.remove",
+    "map.set",
+    "map.values",
+    "math.abs",
+    "math.max",
+    "math.min",
+    "math.pow",
+    "math.sqrt",
+    "net.resolve",
+    "net.tcp_send",
+    "net.udp_send",
+    "string.contains",
+    "string.ends_with",
+    "string.length",
+    "string.lower",
+    "string.replace",
+    "string.reverse",
+    "string.starts_with",
+    "string.trim",
+    "string.upper",
+    "tensor.add",
+    "tensor.at",
+    "tensor.div",
+    "tensor.dtype",
+    "tensor.from_list",
+    "tensor.full",
+    "tensor.matmul",
+    "tensor.mul",
+    "tensor.numel",
+    "tensor.ones",
+    "tensor.rank",
+    "tensor.reshape",
+    "tensor.shape",
+    "tensor.sub",
+    "tensor.sum",
+    "tensor.zeros",
+    "time.now",
+];
+
 pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
     match callee {
         "math.abs" => Some(StdFnSig {
@@ -132,6 +205,46 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             mutates_first_arg: false,
             ret: Some(StdType::Bool),
         }),
+        "string.trim" => Some(StdFnSig {
+            module: "string",
+            name: "trim",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "string.reverse" => Some(StdFnSig {
+            module: "string",
+            name: "reverse",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "string.starts_with" => Some(StdFnSig {
+            module: "string",
+            name: "starts_with",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "string.ends_with" => Some(StdFnSig {
+            module: "string",
+            name: "ends_with",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
+        }),
+        "string.replace" => Some(StdFnSig {
+            module: "string",
+            name: "replace",
+            params: &[StdType::String, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
         "time.now" => Some(StdFnSig {
             module: "time",
             name: "now",
@@ -171,6 +284,22 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             matching_args: false,
             mutates_first_arg: true,
             ret: Some(StdType::ListElem),
+        }),
+        "list.reverse" => Some(StdFnSig {
+            module: "list",
+            name: "reverse",
+            params: &[StdType::AnyList],
+            matching_args: false,
+            mutates_first_arg: true,
+            ret: Some(StdType::Unit),
+        }),
+        "list.contains" => Some(StdFnSig {
+            module: "list",
+            name: "contains",
+            params: &[StdType::AnyList, StdType::ListElem],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Bool),
         }),
         "map.new" => Some(StdFnSig {
             module: "map",
@@ -626,6 +755,25 @@ fn coerce_map_key(
     veyxon_runtime::MapKey::from_value(key_val)
 }
 
+/// Deep value equality for `list.contains` (strings and nested lists
+/// compare by content; floats compare with `==`).
+fn values_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Int(x), Value::Int(y)) => x == y,
+        (Value::Int64(x), Value::Int64(y)) => x == y,
+        (Value::Float32(x), Value::Float32(y)) => x == y,
+        (Value::Float(x), Value::Float(y)) => x == y,
+        (Value::String(x), Value::String(y)) => x == y,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::List(x), Value::List(y)) => {
+            let (x, y) = (x.borrow(), y.borrow());
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(u, v)| values_equal(u, v))
+        }
+        (Value::Unit, Value::Unit) => true,
+        _ => false,
+    }
+}
+
 pub fn call_std(file: &str, callee: &str, args: &[Value], span: Span) -> Result<Value, Diagnostic> {
     call_std_with_dtype(file, callee, args, None, span)
 }
@@ -780,6 +928,36 @@ pub fn call_std_with_policy(
             }
             _ => err_args(file, span, callee, "2 Strings"),
         },
+        "string.trim" => match &args {
+            [Value::String(s)] => Ok(Value::String(s.trim().to_string())),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "string.reverse" => match &args {
+            [Value::String(s)] => Ok(Value::String(s.chars().rev().collect())),
+            _ => err_args(file, span, callee, "1 String"),
+        },
+        "string.starts_with" => match &args {
+            [Value::String(s), Value::String(prefix)] => {
+                Ok(Value::Bool(s.starts_with(prefix.as_str())))
+            }
+            _ => err_args(file, span, callee, "2 Strings"),
+        },
+        "string.ends_with" => match &args {
+            [Value::String(s), Value::String(suffix)] => {
+                Ok(Value::Bool(s.ends_with(suffix.as_str())))
+            }
+            _ => err_args(file, span, callee, "2 Strings"),
+        },
+        "string.replace" => match &args {
+            [Value::String(s), Value::String(from), Value::String(to)] => {
+                if from.is_empty() {
+                    Ok(Value::String(s.clone()))
+                } else {
+                    Ok(Value::String(s.replace(from.as_str(), to.as_str())))
+                }
+            }
+            _ => err_args(file, span, callee, "3 Strings"),
+        },
         "time.now" => {
             if !args.is_empty() {
                 return err_args(file, span, callee, "0 arguments");
@@ -897,6 +1075,19 @@ pub fn call_std_with_policy(
                 Ok(items.remove(u))
             }
             _ => err_args(file, span, callee, "a List and an i32 index"),
+        },
+        "list.reverse" => match &args {
+            [Value::List(rc)] => {
+                rc.borrow_mut().reverse();
+                Ok(Value::Unit)
+            }
+            _ => err_args(file, span, callee, "1 List"),
+        },
+        "list.contains" => match &args {
+            [Value::List(rc), needle] => Ok(Value::Bool(
+                rc.borrow().iter().any(|v| values_equal(v, needle)),
+            )),
+            _ => err_args(file, span, callee, "a List and a matching element"),
         },
         "map.new" => {
             if !args.is_empty() {

@@ -9,8 +9,9 @@ use veyxon_ir::{
 };
 
 use crate::runtime_ir::{
-    emit_alloc_helpers, emit_heap_kind_helpers, emit_list_helpers, emit_map_helpers,
-    emit_mem_helpers, emit_string_helpers, emit_wasi_alloc_helpers, RuntimeNeeds,
+    emit_alloc_helpers, emit_heap_kind_helpers, emit_list_helpers,
+    emit_list_reverse_contains_helpers, emit_map_helpers, emit_mem_helpers, emit_string_helpers,
+    emit_wasi_alloc_helpers, RuntimeNeeds,
 };
 use crate::target::WasmTarget;
 
@@ -170,6 +171,9 @@ struct WasmCodegen<'a> {
     needs_time_now: bool,
     needs_str_upper: bool,
     needs_str_lower: bool,
+    needs_str_trim: bool,
+    needs_str_reverse: bool,
+    needs_str_replace: bool,
     needs_show_list: bool,
     needs_show_map: bool,
     needs_unit_str: bool,
@@ -228,6 +232,9 @@ impl<'a> WasmCodegen<'a> {
             needs_time_now: false,
             needs_str_upper: false,
             needs_str_lower: false,
+            needs_str_trim: false,
+            needs_str_reverse: false,
+            needs_str_replace: false,
             needs_show_list: false,
             needs_show_map: false,
             needs_unit_str: false,
@@ -349,6 +356,25 @@ impl<'a> WasmCodegen<'a> {
                 self.emit_release(out, ty, &tmp);
             }
         }
+    }
+
+    /// Emit loads for a string object's `(data_ptr, byte_len)` pair.
+    fn emit_str_ptr_len(&mut self, out: &mut String, arg: ValueId) -> (String, String) {
+        let lp = self.fresh_tmp("slp");
+        let len = self.fresh_tmp("slen");
+        let dp = self.fresh_tmp("sdp");
+        let _ = writeln!(
+            out,
+            "  {} = getelementptr inbounds i8, ptr %v{}, i32 4",
+            lp, arg.0
+        );
+        let _ = writeln!(out, "  {} = load i32, ptr {}", len, lp);
+        let _ = writeln!(
+            out,
+            "  {} = getelementptr inbounds i8, ptr %v{}, i32 8",
+            dp, arg.0
+        );
+        (dp, len)
     }
 
     fn pack_i64(&mut self, out: &mut String, ty: IrType, reg: &str) -> String {
@@ -1450,51 +1476,76 @@ impl<'a> WasmCodegen<'a> {
                     dest.0, args[0].0
                 );
             }
-            "string.upper" | "string.lower" => {
+            "string.upper" | "string.lower" | "string.trim" | "string.reverse" => {
                 self.enable_alloc();
-                let is_up = qualified == "string.upper";
-                if is_up {
-                    self.needs_str_upper = true;
-                } else {
-                    self.needs_str_lower = true;
-                }
-                let lp = self.fresh_tmp("ulp");
-                let len = self.fresh_tmp("ulen");
-                let dp = self.fresh_tmp("udp");
-                let _ = writeln!(
-                    out,
-                    "  {} = getelementptr inbounds i8, ptr %v{}, i32 4",
-                    lp, args[0].0
-                );
-                let _ = writeln!(out, "  {} = load i32, ptr {}", len, lp);
-                let _ = writeln!(
-                    out,
-                    "  {} = getelementptr inbounds i8, ptr %v{}, i32 8",
-                    dp, args[0].0
-                );
+                let (web_fn, wasi_fn) = match qualified.as_str() {
+                    "string.upper" => {
+                        self.needs_str_upper = true;
+                        ("@veyxon_host_str_upper", "@veyxon_host_str_upper_alloc")
+                    }
+                    "string.lower" => {
+                        self.needs_str_lower = true;
+                        ("@veyxon_host_str_lower", "@veyxon_host_str_lower_alloc")
+                    }
+                    "string.trim" => {
+                        self.needs_str_trim = true;
+                        ("@veyxon_host_str_trim", "@veyxon_host_str_trim_alloc")
+                    }
+                    _ => {
+                        self.needs_str_reverse = true;
+                        ("@veyxon_host_str_reverse", "@veyxon_host_str_reverse_alloc")
+                    }
+                };
+                let (dp, len) = self.emit_str_ptr_len(out, args[0]);
                 if self.target == WasmTarget::Wasm32Wasip2 {
-                    let host_fn = if is_up {
-                        "@veyxon_host_str_upper_alloc"
-                    } else {
-                        "@veyxon_host_str_lower_alloc"
-                    };
                     let _ = writeln!(
                         out,
                         "  %v{} = call ptr {}(ptr {}, i32 {}, ptr @vy_alloc_str)",
-                        dest.0, host_fn, dp, len
+                        dest.0, wasi_fn, dp, len
                     );
                 } else {
-                    let host_fn = if is_up {
-                        "@veyxon_host_str_upper"
-                    } else {
-                        "@veyxon_host_str_lower"
-                    };
                     let _ = writeln!(
                         out,
                         "  %v{} = call ptr {}(ptr {}, i32 {})",
-                        dest.0, host_fn, dp, len
+                        dest.0, web_fn, dp, len
                     );
                 }
+            }
+            "string.replace" => {
+                self.enable_alloc();
+                self.needs_str_replace = true;
+                let (sp, slen) = self.emit_str_ptr_len(out, args[0]);
+                let (fp, flen) = self.emit_str_ptr_len(out, args[1]);
+                let (tp, tlen) = self.emit_str_ptr_len(out, args[2]);
+                if self.target == WasmTarget::Wasm32Wasip2 {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_host_str_replace_alloc(ptr {}, i32 {}, ptr {}, i32 {}, ptr {}, i32 {}, ptr @vy_alloc_str)",
+                        dest.0, sp, slen, fp, flen, tp, tlen
+                    );
+                } else {
+                    let _ = writeln!(
+                        out,
+                        "  %v{} = call ptr @veyxon_host_str_replace(ptr {}, i32 {}, ptr {}, i32 {}, ptr {}, i32 {})",
+                        dest.0, sp, slen, fp, flen, tp, tlen
+                    );
+                }
+            }
+            "string.starts_with" => {
+                self.rt.str_starts_with = true;
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call i1 @vy_str_starts_with(ptr %v{}, ptr %v{})",
+                    dest.0, args[0].0, args[1].0
+                );
+            }
+            "string.ends_with" => {
+                self.rt.str_ends_with = true;
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call i1 @vy_str_ends_with(ptr %v{}, ptr %v{})",
+                    dest.0, args[0].0, args[1].0
+                );
             }
             "string.contains" => {
                 self.rt.str_contains = true;
@@ -1513,8 +1564,11 @@ impl<'a> WasmCodegen<'a> {
                 );
                 let _ = writeln!(out, "  %v{} = load i32, ptr {}", dest.0, lp);
             }
-            "list.push" | "list.pop" | "list.remove" => {
+            "list.push" | "list.pop" | "list.remove" | "list.reverse" => {
                 self.enable_list();
+                if qualified == "list.reverse" {
+                    self.rt.list_reverse = true;
+                }
                 let list_ty = arg_types
                     .first()
                     .copied()
@@ -1584,8 +1638,37 @@ impl<'a> WasmCodegen<'a> {
                         );
                         self.unpack_i64(out, et.to_ir_type(), &raw, &format!("%v{}", dest.0));
                     }
+                    "list.reverse" => {
+                        let _ = writeln!(
+                            out,
+                            "  call void @vy_list_reverse(ptr {}, i32 {})",
+                            target_ptr, es
+                        );
+                    }
                     _ => {}
                 }
+            }
+            "list.contains" => {
+                self.enable_list();
+                self.rt.list_contains = true;
+                self.rt.str_eq = true;
+                let list_ty = arg_types
+                    .first()
+                    .copied()
+                    .unwrap_or(IrType::List(IrElemType::I32));
+                let IrType::List(et) = list_ty else {
+                    return;
+                };
+                let packed = self.pack_i64(out, et.to_ir_type(), &format!("%v{}", args[1].0));
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call i1 @vy_list_contains(ptr %v{}, i64 {}, i32 {}, i32 {})",
+                    dest.0,
+                    args[0].0,
+                    packed,
+                    elem_size(et),
+                    elem_kind(et)
+                );
             }
             "map.new" => {
                 self.enable_map();
@@ -2909,6 +2992,21 @@ pub fn emit_wasm_llvm_ir_for_target(
                 "declare ptr @veyxon_host_str_lower_alloc(ptr, i32, ptr)"
             );
         }
+        if cg.needs_str_trim {
+            let _ = writeln!(ir, "declare ptr @veyxon_host_str_trim_alloc(ptr, i32, ptr)");
+        }
+        if cg.needs_str_reverse {
+            let _ = writeln!(
+                ir,
+                "declare ptr @veyxon_host_str_reverse_alloc(ptr, i32, ptr)"
+            );
+        }
+        if cg.needs_str_replace {
+            let _ = writeln!(
+                ir,
+                "declare ptr @veyxon_host_str_replace_alloc(ptr, i32, ptr, i32, ptr, i32, ptr)"
+            );
+        }
         if cg.needs_show_list {
             let _ = writeln!(ir, "declare void @veyxon_host_show_list(ptr, i32)");
         }
@@ -2968,6 +3066,18 @@ pub fn emit_wasm_llvm_ir_for_target(
         }
         if cg.needs_str_lower {
             let _ = writeln!(ir, "declare ptr @veyxon_host_str_lower(ptr, i32) #13");
+        }
+        if cg.needs_str_trim {
+            let _ = writeln!(ir, "declare ptr @veyxon_host_str_trim(ptr, i32) #20");
+        }
+        if cg.needs_str_reverse {
+            let _ = writeln!(ir, "declare ptr @veyxon_host_str_reverse(ptr, i32) #21");
+        }
+        if cg.needs_str_replace {
+            let _ = writeln!(
+                ir,
+                "declare ptr @veyxon_host_str_replace(ptr, i32, ptr, i32, ptr, i32) #22"
+            );
         }
         if cg.needs_show_list {
             let _ = writeln!(ir, "declare void @veyxon_host_show_list(ptr, i32) #14");
@@ -3126,6 +3236,7 @@ pub fn emit_wasm_llvm_ir_for_target(
                 &mut ir, f_ptr, f_len, oom_p, oom_l, oob_p, oob_l, ep_p, ep_l,
             );
             emit_heap_kind_helpers(&mut ir);
+            emit_list_reverse_contains_helpers(&mut ir, cg.rt);
         }
         if cg.rt.map {
             emit_map_helpers(&mut ir, f_ptr, f_len, oom_p, oom_l, mk_p, mk_l);
@@ -3240,6 +3351,24 @@ pub fn emit_wasm_llvm_ir_for_target(
             ir,
             "attributes #19 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"fmt_f32\" }}"
         );
+        if cg.needs_str_trim {
+            let _ = writeln!(
+                ir,
+                "attributes #20 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"str_trim\" }}"
+            );
+        }
+        if cg.needs_str_reverse {
+            let _ = writeln!(
+                ir,
+                "attributes #21 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"str_reverse\" }}"
+            );
+        }
+        if cg.needs_str_replace {
+            let _ = writeln!(
+                ir,
+                "attributes #22 = {{ \"wasm-import-module\"=\"veyxon\" \"wasm-import-name\"=\"str_replace\" }}"
+            );
+        }
     }
 
     Ok(WasmLlvmModule {
