@@ -1,10 +1,17 @@
-# VEYXON Release Notes — v1.2.2
+# VEYXON Release Notes — v1.2.3
 
-**Release Type:** v1.2.2<br>
+**Release Type:** v1.2.3<br>
 **Maintainer / Author:** Piyush Verma ([@piyushverma70](https://github.com/piyushverma70))  
 **License (VEYXON-authored project materials):** Dual-licensed under `MIT OR Apache-2.0` (third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md))
 
 > **Release Notice:** Windows binaries are currently unsigned; SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
+
+---
+
+## v1.2.3 Highlights
+
+- **Installer Window Fix:** The Windows installer window opens reliably again — it now uses the wgpu renderer (DirectX 12 on Windows) instead of OpenGL, which hung on some integrated graphics; any window error is shown on screen before the visible passive install continues, and no saved off-screen position is restored.
+- **Assets:** `veyxon-1.2.3-windows-x64-setup.exe`, `veyxon-1.2.3-windows-x64.msi`, `veyxon_1.2.3_amd64.deb`, `veyxon-1.2.3-linux-x86_64.tar.gz`, `veyxon-extension-1.2.3.vsix`, and `veyxon-1.2.3-SHA256SUMS.txt`.
 
 ---
 

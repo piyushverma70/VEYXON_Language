@@ -4,9 +4,9 @@
 
 ### **One language. Multiple execution targets.**
 
-Created by **Piyush Verma** · Version **`1.2.2` Stable**
+Created by **Piyush Verma** · Version **`1.2.3` Stable**
 
-[![Stable 1.2.2](https://img.shields.io/badge/STABLE-1.2.2-green?style=for-the-badge)](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.2)
+[![Stable 1.2.3](https://img.shields.io/badge/STABLE-1.2.3-green?style=for-the-badge)](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.3)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue?style=for-the-badge)](./LICENSE-MIT)
 
 [GitHub Repository](https://github.com/piyushverma70/VEYXON_Language) ·
@@ -20,7 +20,7 @@ Created by **Piyush Verma** · Version **`1.2.2` Stable**
 
 **VEYXON** (*vey-xon*) is a general-purpose programming language implemented in Rust that pairs readable, English-like `.ve` syntax with static type checking, multi-backend execution (Interpreter, Bytecode VM, LLVM Native, Browser WebAssembly, and WASI 0.2), CPU tensors, and manifest-level network sandboxing.
 
-> **Stable Release:** VEYXON **v1.2.2 Easy Setup**: [github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.2](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.2). Windows binaries are currently unsigned (see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)); SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release.
+> **Stable Release:** VEYXON **v1.2.3 Easy Setup**: [github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.3](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.3). Windows binaries are currently unsigned (see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)); SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release.
 
 > **Identity & Compatibility:** VEYXON is the official name of the language formerly developed as **VYRON**. The `.ve` source file extension is unchanged (`CONFIRMED`), Legacy names from the former name were removed in v1.1.0; only VEYXON names are supported.
 
@@ -33,8 +33,8 @@ Created by **Piyush Verma** · Version **`1.2.2` Stable**
 - **Multi-Backend Execution:** Tree-walk Interpreter, Typed CFG IR, Register Bytecode VM, LLVM Native (`x86_64` Windows/Linux & Android ARM64 ELF), Browser WebAssembly (`wasm32-web`), and WASI 0.2 Component Model (`wasm32-wasip2`).
 - **Modular Standard Library & CPU Tensors:** `math`, `string`, `time`, `list`, `map`, `io` (keyboard input), `convert`, `json`, sandboxed `fs` & allowlisted `env`, sandboxed `net` / `http` / `crypto`, and dependency-free CPU `tensor` (`18` operations with live-byte budgets).
 - **Manifest Network Sandbox (`D-024` / `D-025`):** Standalone `.ve` scripts default to deny-all; projects declare `[permissions.network]` in `veyxon.toml` with private-IP blocking and hop-by-hop redirect validation.
-- **Developer Tooling:** Built-in test runner (`veyxon test`), package manager (`veyxon pkg`), and Language Server Protocol (`veyxon lsp`) with one combined VS Code / Antigravity extension (`veyxon-extension-1.2.2.vsix`).
-- **New in v1.2.2:** `veyxon new myapp` project scaffolding (`main.ve`, `README.md`, `veyxon.toml`; refuses to overwrite a non-empty folder), "Did you mean ...?" suggestions for mistyped variables, functions, standard-library modules/functions, and CLI commands, new `string.trim` / `reverse` / `starts_with` / `ends_with` / `replace` and `list.reverse` / `contains` helpers (also in the online playground), and a Windows installer window fix for smaller displays (fits 1024×768, opens centered, software-rendering fallback). See [CHANGELOG.md](./CHANGELOG.md).
+- **Developer Tooling:** Built-in test runner (`veyxon test`), package manager (`veyxon pkg`), and Language Server Protocol (`veyxon lsp`) with one combined VS Code / Antigravity extension (`veyxon-extension-1.2.3.vsix`).
+- **New in v1.2.2, installer fix in v1.2.3:** `veyxon new myapp` project scaffolding (`main.ve`, `README.md`, `veyxon.toml`; refuses to overwrite a non-empty folder), "Did you mean ...?" suggestions for mistyped variables, functions, standard-library modules/functions, and CLI commands, new `string.trim` / `reverse` / `starts_with` / `ends_with` / `replace` and `list.reverse` / `contains` helpers (also in the online playground), and a Windows installer window fix (fits 1024×768, opens centered; if the window cannot open, the error is shown on screen and a visible passive install continues). See [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
@@ -67,47 +67,47 @@ end
 
 ## Installation, Downloads & Quick Start
 
-Download the stable release from [GitHub Releases](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.2) (packages listed below; see [INSTALL.md](./INSTALL.md) for full details and troubleshooting):
+Download the stable release from [GitHub Releases](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.3) (packages listed below; see [INSTALL.md](./INSTALL.md) for full details and troubleshooting):
 
 | Platform / Package | Release Asset | Notes |
 | --- | --- | --- |
-| Windows x64 EXE *(Recommended)* | `veyxon-1.2.2-windows-x64-setup.exe` | Beginner-friendly one-click installer; embeds MSI offline and offers optional VS Code / Antigravity integration |
-| Windows x64 MSI | `veyxon-1.2.2-windows-x64.msi` | Standalone Windows Installer package for `msiexec /i` and IT deployment (shares one `UpgradeCode` with EXE) |
-| Linux x86_64 DEB *(Recommended)* | `veyxon_1.2.2_amd64.deb` | Debian, Ubuntu, and Kali Linux package (`sudo apt install ./veyxon_1.2.2_amd64.deb`) |
-| Linux x86_64 Portable | `veyxon-1.2.2-linux-x86_64.tar.gz` | Portable archive with user-local `install.sh` / `uninstall.sh` |
-| Combined Editor Extension | `veyxon-extension-1.2.2.vsix` | One combined VS Code & Antigravity package (LSP + syntax + `.ve` icon + optional **VEYXON Icons** theme; also bundled inside installers) |
-| Consolidated Checksums | `veyxon-1.2.2-SHA256SUMS.txt` | Single SHA-256 manifest covering all primary deliverables |
-| Common Cargo SBOM | `veyxon-1.2.2-sbom-cargo.json` | Versioned dependency metadata (`159` workspace + `Cargo.lock` packages) |
+| Windows x64 EXE *(Recommended)* | `veyxon-1.2.3-windows-x64-setup.exe` | Beginner-friendly one-click installer; embeds MSI offline and offers optional VS Code / Antigravity integration |
+| Windows x64 MSI | `veyxon-1.2.3-windows-x64.msi` | Standalone Windows Installer package for `msiexec /i` and IT deployment (shares one `UpgradeCode` with EXE) |
+| Linux x86_64 DEB *(Recommended)* | `veyxon_1.2.3_amd64.deb` | Debian, Ubuntu, and Kali Linux package (`sudo apt install ./veyxon_1.2.3_amd64.deb`) |
+| Linux x86_64 Portable | `veyxon-1.2.3-linux-x86_64.tar.gz` | Portable archive with user-local `install.sh` / `uninstall.sh` |
+| Combined Editor Extension | `veyxon-extension-1.2.3.vsix` | One combined VS Code & Antigravity package (LSP + syntax + `.ve` icon + optional **VEYXON Icons** theme; also bundled inside installers) |
+| Consolidated Checksums | `veyxon-1.2.3-SHA256SUMS.txt` | Single SHA-256 manifest covering all primary deliverables |
+| Common Cargo SBOM | `veyxon-1.2.3-sbom-cargo.json` | Versioned dependency metadata (`159` workspace + `Cargo.lock` packages) |
 
 > [!NOTE]
-> `1.2.2` candidate binaries are **unsigned** (no Authenticode or GPG digital signatures; see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)). Always download `veyxon-1.2.2-SHA256SUMS.txt` directly from the official release page and verify checksums before running downloaded files. A matching SHA-256 checksum verifies **file integrity**, not publisher identity.
+> `1.2.3` candidate binaries are **unsigned** (no Authenticode or GPG digital signatures; see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)). Always download `veyxon-1.2.3-SHA256SUMS.txt` directly from the official release page and verify checksums before running downloaded files. A matching SHA-256 checksum verifies **file integrity**, not publisher identity.
 
 ### Verify Checksums
 
 ```bash
 # Linux (Debian / Kali / Ubuntu)
-sha256sum -c veyxon-1.2.2-SHA256SUMS.txt --ignore-missing
+sha256sum -c veyxon-1.2.3-SHA256SUMS.txt --ignore-missing
 ```
 
 ```powershell
 # Windows PowerShell
-Get-FileHash -Algorithm SHA256 .\veyxon-1.2.2-windows-x64-setup.exe
-Get-FileHash -Algorithm SHA256 .\veyxon-1.2.2-windows-x64.msi
+Get-FileHash -Algorithm SHA256 .\veyxon-1.2.3-windows-x64-setup.exe
+Get-FileHash -Algorithm SHA256 .\veyxon-1.2.3-windows-x64.msi
 ```
 
 ### Install & Run
 
-**Windows (run `veyxon-1.2.2-windows-x64-setup.exe` or `msiexec /i .\veyxon-1.2.2-windows-x64.msi`):**
+**Windows (run `veyxon-1.2.3-windows-x64-setup.exe` or `msiexec /i .\veyxon-1.2.3-windows-x64.msi`):**
 
 ```powershell
 veyxon --version
-# veyxon 1.2.2 — Created by Piyush Verma
+# veyxon 1.2.3 — Created by Piyush Verma
 ```
 
 **Linux (`.deb` on Debian/Kali/Ubuntu, or portable `.tar.gz` with `./install.sh`):**
 
 ```bash
-sudo apt install ./veyxon_1.2.2_amd64.deb
+sudo apt install ./veyxon_1.2.3_amd64.deb
 veyxon --version
 ```
 
@@ -187,13 +187,13 @@ Under founder-approved **`D-024`** and **`D-025`**:
 
 ## VS Code / Antigravity Extension Installation
 
-1. During interactive Windows `setup.exe` installation, you can select detected **Visual Studio Code** or **Antigravity IDE** installations to install `veyxon-extension-1.2.2.vsix` automatically, or install it manually from [GitHub Releases](https://github.com/piyushverma70/VEYXON_Language/releases) (or `editors/` inside every Windows/Linux package):
+1. During interactive Windows `setup.exe` installation, you can select detected **Visual Studio Code** or **Antigravity IDE** installations to install `veyxon-extension-1.2.3.vsix` automatically, or install it manually from [GitHub Releases](https://github.com/piyushverma70/VEYXON_Language/releases) (or `editors/` inside every Windows/Linux package):
    ```bash
    # VS Code
-   code --install-extension veyxon-extension-1.2.2.vsix
+   code --install-extension veyxon-extension-1.2.3.vsix
 
    # Antigravity IDE (Windows default shim)
-   "%LOCALAPPDATA%\Programs\Antigravity IDE\_\bin\antigravity-ide.cmd" --install-extension veyxon-extension-1.2.2.vsix
+   "%LOCALAPPDATA%\Programs\Antigravity IDE\_\bin\antigravity-ide.cmd" --install-extension veyxon-extension-1.2.3.vsix
    ```
    *(Or use **Extensions → `...` → Install from VSIX...** in VS Code / Antigravity.)*
 2. Your existing settings and global File Icon Theme are never overwritten automatically. To enable the bundled explorer icons explicitly, open **Preferences: File Icon Theme** and select **VEYXON Icons**.
@@ -208,7 +208,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 | [USER_GUIDE.md](./USER_GUIDE.md) & [INSTALL.md](./INSTALL.md) | Getting started, CLI usage, installer options, checksums, and troubleshooting |
 | [LANGUAGE_SPECIFICATION.md](./LANGUAGE_SPECIFICATION.md) | VEYXON `1.0` language specification, V1.0 scope, and compatibility contract |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Compiler, VM, native, WASM/WASI, and runtime crate architecture |
-| [RELEASE_NOTES.md](./RELEASE_NOTES.md) & [CHANGELOG.md](./CHANGELOG.md) | `1.2.2` Stable release summary, compatibility matrix, and change history |
+| [RELEASE_NOTES.md](./RELEASE_NOTES.md) & [CHANGELOG.md](./CHANGELOG.md) | `1.2.3` Stable release summary, compatibility matrix, and change history |
 | [PROJECT_CHARTER.md](./PROJECT_CHARTER.md) & [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md) | Project vision, platform scope, and milestone progression (M0–V1.0) |
 | [DECISIONS_AND_OPEN_QUESTIONS.md](./DECISIONS_AND_OPEN_QUESTIONS.md) | Ledger of `CONFIRMED`, `PROPOSED`, and `OPEN` architectural decisions |
 | [NATIVE_BACKEND_DESIGN.md](./NATIVE_BACKEND_DESIGN.md) & [ANDROID_BACKEND_DESIGN.md](./ANDROID_BACKEND_DESIGN.md) | LLVM backend, ARC+COW runtime, DWARF debug info, and Android ARM64 ELF design |
@@ -230,7 +230,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 ## Roadmap & Current Development Status
 
 - **Completed (M0–M9.6.1, merged on `main`):** Core syntax, static type checker, Interpreter, Typed IR, Bytecode VM, LLVM Native (Windows/Linux/Android ARM64), Browser WASM, WASI 0.2, `veyxon lsp` + VSIX, `veyxon pkg`, `net`/`http`/`crypto`, CPU `tensor`, and `[permissions.network]` sandbox.
-- **Current (v1.2.2):** Keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, Cargo SBOM and consolidated SHA-256 manifest.
+- **Current (v1.2.3):** Keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, Cargo SBOM and consolidated SHA-256 manifest.
 - **Deferred Beyond V1.0 (`D-023`):** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`struct`/`class`/`trait`), `Result<T, E>` / exceptions, `Option<T>`, sized integers (`i8`–`u64`), and GPU/BLAS tensor acceleration.
 
 ---

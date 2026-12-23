@@ -1,6 +1,10 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.2.2 follows v1.2.1, which follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.2.3 follows v1.2.2, which follows v1.2.1, which follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+
+## [1.2.3]
+
+- **Installer Window Fix:** The installer window now uses the wgpu renderer (DirectX 12 on Windows) instead of OpenGL, which hung before creating any window on some integrated graphics; a graphics failure can no longer kill setup silently — the error is shown on screen and the visible passive install continues. The window also no longer restores a saved off-screen position.
 
 ## [1.2.2]
 

@@ -158,28 +158,49 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
             .with_min_inner_size([700.0, 460.0])
             .with_resizable(true)
             .with_visible(true),
-        // Software rendering: an installer must open on every PC,
-        // including old integrated graphics whose OpenGL driver can
-        // hang window creation. The UI is simple 2D; it does not
-        // need the GPU.
-        glow_options: eframe::egui_glow::GlowConfiguration {
-            hardware_acceleration: eframe::egui_glow::HardwareAcceleration::Off,
-            ..Default::default()
-        },
+        // wgpu renderer (DirectX 12 on Windows), NOT OpenGL/glow:
+        // on the founder's AMD integrated graphics the OpenGL path
+        // hung before creating any window (v1.2.1), and forcing
+        // software rendering (HardwareAcceleration::Off) made glutin
+        // find no matching config and panic inside eframe (v1.2.2).
+        renderer: eframe::Renderer::Wgpu,
         centered: true,
+        // Return control when the window closes so the caller can
+        // report errors / fall back instead of the process ending
+        // silently inside the event loop.
+        run_and_return: true,
+        // Never restore a saved window position: a stale off-screen
+        // position makes a double-click look like nothing happened.
+        persist_window: false,
         ..Default::default()
     };
-    eframe::run_native(
-        "VEYXON Setup",
-        options,
-        Box::new(move |cc| {
-            egui_extras::install_image_loaders(&cc.egui_ctx);
-            apply_style(&cc.egui_ctx);
-            Ok(Box::new(App::new(opts)))
-        }),
-    )
-    .map_err(|e| format!("failed to open installer window: {e}"))?;
-    Ok(0)
+    // eframe can panic while creating the graphics context (it did
+    // in v1.2.2). A panic must never kill a double-click silently:
+    // catch it and return an error so the caller shows it on screen
+    // and falls back to the visible passive install.
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        eframe::run_native(
+            "VEYXON Setup",
+            options,
+            Box::new(move |cc| {
+                egui_extras::install_image_loaders(&cc.egui_ctx);
+                apply_style(&cc.egui_ctx);
+                Ok(Box::new(App::new(opts)))
+            }),
+        )
+    }));
+    match result {
+        Ok(Ok(())) => Ok(0),
+        Ok(Err(e)) => Err(format!("failed to open installer window: {e}")),
+        Err(panic) => {
+            let detail = panic
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_string())
+                .or_else(|| panic.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown graphics error".to_string());
+            Err(format!("failed to open installer window: {detail}"))
+        }
+    }
 }
 
 /// Style is applied once at startup, never rebuilt per frame.

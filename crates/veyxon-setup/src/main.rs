@@ -22,7 +22,7 @@ use std::process::{Command, ExitCode, Stdio};
 static EMBEDDED_MSI: &[u8] = include_bytes!(env!("VEYXON_EMBEDDED_MSI"));
 pub(crate) const IS_STUB: &str = env!("VEYXON_IS_STUB");
 pub(crate) const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
-const VSIX_FILENAME: &str = "veyxon-extension-1.2.2.vsix";
+const VSIX_FILENAME: &str = "veyxon-extension-1.2.3.vsix";
 const LEGACY_ARP_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -390,9 +390,14 @@ fn run_setup() -> Result<i32, String> {
             Ok(code) => return Ok(code),
             Err(err) => {
                 // The graphical window could not open on this PC.
-                // Never leave a double-click doing nothing: fall back
-                // to the visible passive install instead.
+                // Never leave a double-click doing nothing, and never
+                // hide the reason: show the error on screen (there is
+                // no console on a double-click), then fall back to
+                // the visible passive install.
                 eprintln!("installer window unavailable ({err}); continuing with passive install");
+                show_error_window(&format!(
+                    "The VEYXON installer window could not open:\n\n{err}\n\nSetup will continue with a basic progress window instead."
+                ));
                 opts.passive = true;
             }
         }
@@ -505,6 +510,42 @@ fn attach_parent_console_if_cli() {
 #[cfg(not(windows))]
 fn attach_parent_console_if_cli() {}
 
+/// Show an error on screen. On a double-click there is no console
+/// (`windows_subsystem = "windows"`), so `eprintln!` alone would make
+/// a failure look like nothing happened at all.
+#[cfg(windows)]
+fn show_error_window(message: &str) {
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+    extern "system" {
+        fn MessageBoxW(
+            hwnd: *mut std::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            flags: u32,
+        ) -> i32;
+    }
+    const MB_OK: u32 = 0x0000_0000;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+    const MB_SETFOREGROUND: u32 = 0x0001_0000;
+    // SAFETY: plain Win32 call with NUL-terminated UTF-16 strings
+    // that outlive the call; null HWND = no owner window.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            wide(message).as_ptr(),
+            wide("VEYXON Setup").as_ptr(),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn show_error_window(message: &str) {
+    eprintln!("{message}");
+}
+
 fn main() -> ExitCode {
     attach_parent_console_if_cli();
     match run_setup() {
@@ -512,6 +553,11 @@ fn main() -> ExitCode {
         Ok(code) => ExitCode::from((code & 0xff) as u8),
         Err(err) => {
             eprintln!("error: {}", err);
+            // Double-click launch (no CLI arguments, no console):
+            // the user must see why setup failed.
+            if env::args_os().len() <= 1 {
+                show_error_window(&format!("VEYXON Setup could not finish:\n\n{err}"));
+            }
             ExitCode::from(1)
         }
     }
