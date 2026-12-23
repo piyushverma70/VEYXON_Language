@@ -125,7 +125,7 @@ The `VeyxonTensor` wrapper (handle refcount + tensor + cached `shape_abi`/`strid
 - No VEYXON source-level raw pointers, no external numeric/BLAS libraries, no new third-party runtime dependencies; `veyxon-tensor` has zero dependencies.
 - Unsafe code is confined to the C ABI boundary (`veyxon-rt-native/src/tensors.rs`, `veyxon-rt-wasi/src/tensor.rs`) and small pointer helpers already required by the existing string/list/map runtimes; all handle/pointer misuse outside the documented contract is caller responsibility.
 - Tests cover core tensor semantics (7 focused tests), sema diagnostics, Interpreter/VM parity, native four-way debug/release parity, native C ABI layout/error probes (R030–R035, R005, R006, R032), leak/accounting zero checks, Android ARM64 cross-compilation, WASI tensor parity/traps/budget, and browser `WASM001` rejection.
-- Benchmark workload: `benchmarks/workloads/tensor_work.vy`; runner: `benchmarks/run_tensor_bench.ps1`; recorded actual measurements: `benchmarks/TENSOR_BENCHMARK_REPORT.md`.
+- Benchmark workload: `benchmarks/workloads/tensor_work.ve`; runner: `benchmarks/run_tensor_bench.ps1`; recorded actual measurements: `benchmarks/TENSOR_BENCHMARK_REPORT.md`.
 
 ---
 

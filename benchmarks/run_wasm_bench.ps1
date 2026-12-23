@@ -26,10 +26,10 @@ try {
     New-Item -ItemType Directory -Path $TmpDir | Out-Null
 
     $Workloads = @(
-        @{ Name = "bench_strings"; Path = "benchmarks\wasm\bench_strings.vy" },
-        @{ Name = "bench_lists";   Path = "benchmarks\wasm\bench_lists.vy" },
-        @{ Name = "bench_maps";    Path = "benchmarks\wasm\bench_maps.vy" },
-        @{ Name = "bench_mixed";   Path = "benchmarks\wasm\bench_mixed.vy" }
+        @{ Name = "bench_strings"; Path = "benchmarks\wasm\bench_strings.ve" },
+        @{ Name = "bench_lists";   Path = "benchmarks\wasm\bench_lists.ve" },
+        @{ Name = "bench_maps";    Path = "benchmarks\wasm\bench_maps.ve" },
+        @{ Name = "bench_mixed";   Path = "benchmarks\wasm\bench_mixed.ve" }
     )
 
     foreach ($w in $Workloads) {
@@ -60,8 +60,8 @@ const runs = Number(process.argv[4]);
     const mref = { memory: null, allocStr: null };
     const inst = await WebAssembly.instantiate(mod, host.createVeyxonImports(mref, () => {}));
     mref.memory = inst.exports.memory;
-    mref.allocStr = inst.exports.vy_alloc_str || null;
-    inst.exports.vy_main();
+    mref.allocStr = inst.exports.ve_alloc_str || null;
+    inst.exports.ve_main();
   }
   const times = [];
   let out = "";
@@ -72,14 +72,14 @@ const runs = Number(process.argv[4]);
     const mref = { memory: null, allocStr: null };
     const inst = await WebAssembly.instantiate(mod, host.createVeyxonImports(mref, (s) => lines.push(s)));
     mref.memory = inst.exports.memory;
-    mref.allocStr = inst.exports.vy_alloc_str || null;
+    mref.allocStr = inst.exports.ve_alloc_str || null;
     const t0 = performance.now();
-    inst.exports.vy_main();
+    inst.exports.ve_main();
     const t1 = performance.now();
     times.push(t1 - t0);
     out = lines.join("|");
-    live = typeof inst.exports.vy_live_allocs === "function" ? inst.exports.vy_live_allocs() : 0;
-    allocs = typeof inst.exports.vy_alloc_count === "function" ? inst.exports.vy_alloc_count() : 0;
+    live = typeof inst.exports.ve_live_allocs === "function" ? inst.exports.ve_live_allocs() : 0;
+    allocs = typeof inst.exports.ve_alloc_count === "function" ? inst.exports.ve_alloc_count() : 0;
   }
   times.sort((a, b) => a - b);
   const med = times[Math.floor(times.length / 2)];

@@ -33,7 +33,7 @@ What happened instead? Include the exact diagnostic or output where possible.
 ## Minimal reproduction
 
 ```veyxon
-# Add the smallest relevant .vy example here.
+# Add the smallest relevant .ve example here.
 ```
 
 ## Additional context

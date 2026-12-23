@@ -38,7 +38,7 @@
 
 ## 4. Source, Documentation & Third-Party Boundaries
 
-- **First-Party Source & Docs:** 18 Rust workspace crates (`crates/veyxon-*`), release/build scripts (`scripts/`), VS Code/Antigravity extension (`editors/veyxon-language-support/`), clean-room geometric SVGs ([ASSET_PROVENANCE.md](./ASSET_PROVENANCE.md)), `.vy` examples/tests, and project markdown documentation.
+- **First-Party Source & Docs:** 18 Rust workspace crates (`crates/veyxon-*`), release/build scripts (`scripts/`), VS Code/Antigravity extension (`editors/veyxon-language-support/`), clean-room geometric SVGs ([ASSET_PROVENANCE.md](./ASSET_PROVENANCE.md)), `.ve` examples/tests, and project markdown documentation.
 - **Third-Party Components:** 141 external crates in `Cargo.lock` (`159` total locked packages) retain their respective owners and licenses ([THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)).
 - **MIT / Apache-2.0 Public Usage Rights:** VEYXON-authored materials are dual-licensed under `MIT OR Apache-2.0`. Public usage, modification, and redistribution rights under `MIT` and `Apache-2.0` remain intact. Forks and downstream derivatives belong to their respective authors as to their modifications, while original VEYXON copyright remains with Piyush Verma.
 

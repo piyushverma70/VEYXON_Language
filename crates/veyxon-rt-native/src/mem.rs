@@ -44,7 +44,7 @@ pub fn ffi_guard<R>(f: impl FnOnce() -> R) -> R {
             1,
             1,
             "Unexpected internal panic inside native runtime.",
-            "Report this issue with a minimal reproducing .vy program.",
+            "Report this issue with a minimal reproducing .ve program.",
         ),
     }
 }

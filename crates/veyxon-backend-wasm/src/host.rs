@@ -727,12 +727,12 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
     }}
     memoryRef.memory = instance.exports.memory;
     memoryRef.allocStr =
-      typeof instance.exports.vy_alloc_str === "function" ? instance.exports.vy_alloc_str : null;
-    if (typeof instance.exports.vy_main !== "function") {{
+      typeof instance.exports.ve_alloc_str === "function" ? instance.exports.ve_alloc_str : null;
+    if (typeof instance.exports.ve_main !== "function") {{
       throw new Error("VEYXON WebAssembly module missing exported 'vy_main'.");
     }}
     if (autoRun !== false) {{
-      instance.exports.vy_main();
+      instance.exports.ve_main();
     }}
     return {{ instance, memoryRef }};
   }}
@@ -759,7 +759,7 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
       network: caps.network.enabled ? createNetworkAdapter(caps.network) : null,
       instance,
       run() {{
-        instance.exports.vy_main();
+        instance.exports.ve_main();
       }},
       allocString(text) {{
         return allocWriteUtf8(memoryRef, String(text));

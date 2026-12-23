@@ -7,8 +7,8 @@ use veyxon_vm::{
 };
 
 fn compile_src(src: &str) -> BytecodeModule {
-    let prog = parse("vm_test.vy", src).expect("should parse");
-    let ir = compile_to_ir("vm_test.vy", &prog).expect("should compile to IR");
+    let prog = parse("vm_test.ve", src).expect("should parse");
+    let ir = compile_to_ir("vm_test.ve", &prog).expect("should compile to IR");
     compile_ir_to_bytecode(&ir).expect("should compile to valid bytecode")
 }
 
@@ -46,7 +46,7 @@ end
 #[test]
 fn validator_catches_invalid_reg_jump_func_and_missing_terminator() {
     let mut bad = BytecodeModule {
-        entry_file: "bad.vy".into(),
+        entry_file: "bad.ve".into(),
         std_modules: vec![],
         constants: vec![IrConst::I32(1)],
         entry_func: FnIdx(0),
@@ -110,7 +110,7 @@ fn validator_catches_invalid_reg_jump_func_and_missing_terminator() {
 #[test]
 fn vm_executes_recursion_stdlib_and_runtime_errors() {
     let prog = parse(
-        "rec.vy",
+        "rec.ve",
         r#"
 use math
 use string
@@ -128,22 +128,22 @@ show string.upper("veyxon")
 "#,
     )
     .expect("should parse");
-    let out = run_program_in_vm("rec.vy", &prog).expect("should execute in VM");
+    let out = run_program_in_vm("rec.ve", &prog).expect("should execute in VM");
     assert_eq!(out, vec!["120", "5.0", "VEYXON"]);
 
     // Division by zero
-    let div0 = parse("d.vy", "show 10 / 0").unwrap();
-    let errs = run_program_in_vm("d.vy", &div0).expect_err("should fail on div by zero");
+    let div0 = parse("d.ve", "show 10 / 0").unwrap();
+    let errs = run_program_in_vm("d.ve", &div0).expect_err("should fail on div by zero");
     assert_eq!(errs[0].code, "R006");
 
     // Overflow
-    let ovf = parse("o.vy", "x = 2147483647\nshow x + 1").unwrap();
-    let errs = run_program_in_vm("o.vy", &ovf).expect_err("should fail on overflow");
+    let ovf = parse("o.ve", "x = 2147483647\nshow x + 1").unwrap();
+    let errs = run_program_in_vm("o.ve", &ovf).expect_err("should fail on overflow");
     assert_eq!(errs[0].code, "R005");
 
     // Execution instruction limit
-    let loop_prog = parse("lim.vy", "repeat 1000 times\nshow 1\nend").unwrap();
-    let ir = compile_to_ir("lim.vy", &loop_prog).unwrap();
+    let loop_prog = parse("lim.ve", "repeat 1000 times\nshow 1\nend").unwrap();
+    let ir = compile_to_ir("lim.ve", &loop_prog).unwrap();
     let module = compile_ir_to_bytecode(&ir).unwrap();
     let mut vm = Vm::new(VmConfig {
         max_call_depth: 64,

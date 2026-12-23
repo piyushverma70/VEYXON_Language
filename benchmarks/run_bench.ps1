@@ -115,11 +115,11 @@ New-Item -ItemType Directory -Force -Path $buildBenchDir | Out-Null
 Copy-Item -Recurse -Force 'examples\modules' $modBenchDir
 Remove-Item -Recurse -Force (Join-Path $buildBenchDir '.veyxon-build') -ErrorAction SilentlyContinue
 
-$helloAbs = (Resolve-Path 'examples\native\hello_native.vy').Path
+$helloAbs = (Resolve-Path 'examples\native\hello_native.ve').Path
 $benchHelloDbg = Join-Path $buildBenchDir 'hello_dbg.exe'
 $benchHelloRel = Join-Path $buildBenchDir 'hello_rel.exe'
-$modEntry      = Join-Path $modBenchDir 'main.vy'
-$modMath       = Join-Path $modBenchDir 'math_utils.vy'
+$modEntry      = Join-Path $modBenchDir 'main.ve'
+$modMath       = Join-Path $modBenchDir 'math_utils.ve'
 $modOut        = Join-Path $buildBenchDir 'mod_app.exe'
 
 $bDbgCold    = Measure-Build @('build', "`"$helloAbs`"", '--debug', '--no-cache', '-o', "`"$benchHelloDbg`"") $buildBenchDir
@@ -146,12 +146,12 @@ Write-Output ""
 
 # 2. Build all workload executables (excluded from execution benchmark timing)
 $suites = @(
-    @{ Name = 'hello_native (startup baseline)'; File = 'examples\native\hello_native.vy'; MaxSteps = 1000000 },
-    @{ Name = 'arith_mix (int/float/loops)';     File = 'benchmarks\workloads\arith_mix.vy'; MaxSteps = 20000000 },
-    @{ Name = 'funcs_fib (calls+fib26+stack)'; File = 'benchmarks\workloads\funcs_fib.vy'; MaxSteps = 20000000 },
-    @{ Name = 'strings_work (concat/utf8/fmt)';  File = 'benchmarks\workloads\strings_work.vy'; MaxSteps = 5000000 },
-    @{ Name = 'collections_work (list+map+cow)'; File = 'benchmarks\workloads\collections_work.vy'; MaxSteps = 10000000 },
-    @{ Name = 'mixed_workload (end-to-end)';     File = 'benchmarks\workloads\mixed_workload.vy'; MaxSteps = 5000000 }
+    @{ Name = 'hello_native (startup baseline)'; File = 'examples\native\hello_native.ve'; MaxSteps = 1000000 },
+    @{ Name = 'arith_mix (int/float/loops)';     File = 'benchmarks\workloads\arith_mix.ve'; MaxSteps = 20000000 },
+    @{ Name = 'funcs_fib (calls+fib26+stack)'; File = 'benchmarks\workloads\funcs_fib.ve'; MaxSteps = 20000000 },
+    @{ Name = 'strings_work (concat/utf8/fmt)';  File = 'benchmarks\workloads\strings_work.ve'; MaxSteps = 5000000 },
+    @{ Name = 'collections_work (list+map+cow)'; File = 'benchmarks\workloads\collections_work.ve'; MaxSteps = 10000000 },
+    @{ Name = 'mixed_workload (end-to-end)';     File = 'benchmarks\workloads\mixed_workload.ve'; MaxSteps = 5000000 }
 )
 
 Write-Output "Binary sizes:"

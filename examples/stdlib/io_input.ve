@@ -1,5 +1,5 @@
 # Reads one line from the terminal and greets the user.
-# Run it with: veyxon examples/stdlib/io_input.vy
+# Run it with: veyxon examples/stdlib/io_input.ve
 use io
 use convert
 

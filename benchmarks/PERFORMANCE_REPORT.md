@@ -33,15 +33,15 @@
 
 | Suite | Category | Workload Summary | Verifiable Checksum Output |
 | --- | --- | --- | --- |
-| `examples/native/hello_native.vy` | Startup Baseline | Minimal variable binding + `show` + function call | `Hello from native VEYXON!, Piyush, 70` |
-| `benchmarks/workloads/arith_mix.vy` | Arithmetic & Loops | Integer loops, checked ops, modular reductions, float accumulation | `270604, 956250, true` |
-| `benchmarks/workloads/funcs_fib.vy` | Functions & Recursion | Tight helper calls, recursive `fib(26)`, bounded stack chain | `498750, 121393, 328000` |
-| `benchmarks/workloads/strings_work.vy` | Strings & UTF-8 | ASCII/UTF-8 concatenation, `{var}` interpolation, `string.length`/`contains`/`upper` | `70890, 64890, 1111` |
-| `benchmarks/workloads/collections_work.vy` | Lists, Maps & COW | `List<i32>` creation, indexing, `push`/`pop`/`remove`, `Map<String, i32>` updates/lookups, `COW` isolation | `515730, true, 515730, 244055, 131, 8000, 988000, 750, 750` |
-| `benchmarks/workloads/mixed_workload.vy` | Mixed End-to-End | Functions + loops + strings + lists + maps + `math.*` / `string.*` stdlib | `291, 2115, 1500, 222` |
-| `benchmarks/native_heavy/heavy_arith_fib.vy` | Heavy Native Compute | Deep integer loop + `fib(35)` + IEEE-754 `math.sqrt`/`min`/`max`/`abs` loop | `463697, 9227465, true` |
-| `benchmarks/native_heavy/heavy_strings.vy` | Heavy Native Strings | Dense `{var}` interpolation, UTF-8 `string.length`, `string.contains` | `6080000, 81012` |
-| `benchmarks/native_heavy/heavy_collections.vy` | Heavy Native Collections | 10k-element `List<i32>` ops, `Map<String, i32>` inserts/updates/lookups/deletes, COW detach | `323580, true, 200000, 500000` |
+| `examples/native/hello_native.ve` | Startup Baseline | Minimal variable binding + `show` + function call | `Hello from native VEYXON!, Piyush, 70` |
+| `benchmarks/workloads/arith_mix.ve` | Arithmetic & Loops | Integer loops, checked ops, modular reductions, float accumulation | `270604, 956250, true` |
+| `benchmarks/workloads/funcs_fib.ve` | Functions & Recursion | Tight helper calls, recursive `fib(26)`, bounded stack chain | `498750, 121393, 328000` |
+| `benchmarks/workloads/strings_work.ve` | Strings & UTF-8 | ASCII/UTF-8 concatenation, `{var}` interpolation, `string.length`/`contains`/`upper` | `70890, 64890, 1111` |
+| `benchmarks/workloads/collections_work.ve` | Lists, Maps & COW | `List<i32>` creation, indexing, `push`/`pop`/`remove`, `Map<String, i32>` updates/lookups, `COW` isolation | `515730, true, 515730, 244055, 131, 8000, 988000, 750, 750` |
+| `benchmarks/workloads/mixed_workload.ve` | Mixed End-to-End | Functions + loops + strings + lists + maps + `math.*` / `string.*` stdlib | `291, 2115, 1500, 222` |
+| `benchmarks/native_heavy/heavy_arith_fib.ve` | Heavy Native Compute | Deep integer loop + `fib(35)` + IEEE-754 `math.sqrt`/`min`/`max`/`abs` loop | `463697, 9227465, true` |
+| `benchmarks/native_heavy/heavy_strings.ve` | Heavy Native Strings | Dense `{var}` interpolation, UTF-8 `string.length`, `string.contains` | `6080000, 81012` |
+| `benchmarks/native_heavy/heavy_collections.ve` | Heavy Native Collections | 10k-element `List<i32>` ops, `Map<String, i32>` inserts/updates/lookups/deletes, COW detach | `323580, true, 200000, 500000` |
 
 ---
 
@@ -121,7 +121,7 @@ Process startup baseline (`hello_native`): `~7.9–8.3 ms` wall clock across all
 | Cached `--debug` build (hit) | 132.39 ms | **6.0x** speedup (SHA-256 manifest + cached `.exe` copy) |
 | First `--release` build (cold) | 490.95 ms | LLVM IR -> `llvm-as` -> `opt -O2` -> `llc -O2` -> `gcc -Wl,--gc-sections -s` |
 | Cached `--release` build (hit) | 102.57 ms | **4.8x** speedup |
-| Multi-file first build (`examples/modules/main.vy`) | 517.11 ms | 3 `.vy` files + module dependency graph |
+| Multi-file first build (`examples/modules/main.ve`) | 517.11 ms | 3 `.ve` files + module dependency graph |
 | Multi-file cached build (hit) | 99.48 ms | **5.2x** speedup |
 | Multi-file entry edit rebuild | 443.62 ms | Invalidates cache cleanly on entry edit |
 | Multi-file import edit rebuild | 460.94 ms | Invalidates cache cleanly on transitive import edit |

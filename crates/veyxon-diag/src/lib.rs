@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// Byte-and-line source span within a `.vy` file.
+/// Byte-and-line source span within a `.ve` file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub line: usize,

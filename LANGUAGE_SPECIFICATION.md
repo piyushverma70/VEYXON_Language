@@ -17,7 +17,7 @@
 
 ## 2. Lexical Conventions & Source Files
 
-- **File Extension (`CONFIRMED`, `D-021`):** VEYXON source files use the `.vy` extension (`load_project`, `veyxon-cli`). Other extensions are rejected (`M002`).
+- **File Extension (`CONFIRMED`, `D-021`):** VEYXON source files use the `.ve` extension (`load_project`, `veyxon-cli`). Other extensions are rejected (`M002`).
 - **Encoding:** Source files are UTF-8 text. `veyxon-lsp` maps UTF-8 offsets accurately to LSP UTF-16 line/character positions.
 - **Comments (`CONFIRMED`, `D-019`):** `#` starts a single-line comment extending to the end of the line. `#= ... =#` is a block comment that may span multiple lines and may nest; an unclosed block comment is error `L007`.
 - **Statement Termination (`PROPOSED`, `PENDING_FOUNDER_APPROVAL`):** Statements are newline-terminated; newlines inside `()`, `[]` continue expressions across lines. Semicolons `;` are not part of the implemented grammar.
@@ -97,7 +97,7 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 
 ## 7. Modules, Packages & Standard Library (`PROPOSED`)
 
-- **Relative File Imports (`P-010`):** `use "relative.vy"` resolves relative to the importing file within the entry project root, loads each module once (dependency-first), rejects cycles (`M004`) and duplicate top-level functions (`M005`), and imports `function` declarations only.
+- **Relative File Imports (`P-010`):** `use "relative.ve"` resolves relative to the importing file within the entry project root, loads each module once (dependency-first), rejects cycles (`M004`) and duplicate top-level functions (`M005`), and imports `function` declarations only.
 - **Package Imports (`P-028`):** `use <pkg_name>` resolves dependencies declared in the nearest `veyxon.toml` / `veyxon.lock` (`crates/veyxon-pkg`).
 - **Standard Library (`use <module>`):**
 
@@ -118,7 +118,7 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 | `crypto` | `sha256_hex`, `sha512_hex`, `hmac_sha256_hex`, `random_hex`, `ed25519_verify`, `constant_time_eq` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
 | `tensor` | `zeros`, `ones`, `full`, `from_list`, `to_f32`, `to_f64`, `add`, `sub`, `mul`, `div`, `matmul`, `reshape`, `sum`, `shape`, `rank`, `numel`, `dtype`, `at` | Native (Win/Linux/Android), Interpreter, VM, `wasm32-wasip2` (`WASM001` on `wasm32-web`) |
 
-> **Network Permission Sandbox (M9.6.1, `D-024` / `D-025`):** Standalone `.vy` files and `veyxon.toml` projects without `[permissions.network]` default to **deny-all** (`R024`). Projects opt in via `[permissions.network]` in the entry project's root `veyxon.toml` (inherited by all modules and `use <pkg>` dependencies); standalone `.vy` scripts opt in via `--allow-net[=HOSTS]` or `VEYXON_NET_ALLOW`. By default `allow_private = false`, `allow_redirects = false`, and `allow_wildcards = false`, and `VEYXON_NET_*` env controls can only narrow (never widen) manifest policy. See [NETWORK_RUNTIME_DESIGN.md](./NETWORK_RUNTIME_DESIGN.md) for the exact threat boundary (VEYXON-managed APIs only, not OS-level isolation).
+> **Network Permission Sandbox (M9.6.1, `D-024` / `D-025`):** Standalone `.ve` files and `veyxon.toml` projects without `[permissions.network]` default to **deny-all** (`R024`). Projects opt in via `[permissions.network]` in the entry project's root `veyxon.toml` (inherited by all modules and `use <pkg>` dependencies); standalone `.ve` scripts opt in via `--allow-net[=HOSTS]` or `VEYXON_NET_ALLOW`. By default `allow_private = false`, `allow_redirects = false`, and `allow_wildcards = false`, and `VEYXON_NET_*` env controls can only narrow (never widen) manifest policy. See [NETWORK_RUNTIME_DESIGN.md](./NETWORK_RUNTIME_DESIGN.md) for the exact threat boundary (VEYXON-managed APIs only, not OS-level isolation).
 
 ---
 
@@ -126,7 +126,7 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 
 - **Structs (`Q-006`):** `struct Name` declares typed fields (`i32`, `i64`, `f32`, `f64`, `String`, `Bool`) and methods (`function m(self, ...)`); no inheritance, composition instead. Values are created with the constructor `Name(args...)`, fields are read/written as `p.field`, methods called as `p.m(...)`. Implementation: desugared at parse time onto `Map<String, String>` plus plain functions, so interpreter, VM, and native behaviour are identical (conformance-tested). The receiving variable of a struct-returning call should be annotated (`q: Point = make()`) for field/method access.
 - **Result-style errors (`Q-005`):** `return error "message"` returns an error result; a function returning an error anywhere returns a result from every path. Callers test `result is error` / `is not error`, read `result.message`, and read the ok value as text via `result.value` (convert with `convert.to_int` / `convert.to_number` for arithmetic). No exceptions; programs not using `error` are unchanged.
-- **Namespaced imports (`Q-017`):** `import math` (standard library) and `import helpers` (loads `helpers.vy`, calls via `helpers.fn(...)`). Internals stay private by convention: only functions are imported, top-level statements in imported files do not run. The legacy `use` forms remain supported.
+- **Namespaced imports (`Q-017`):** `import math` (standard library) and `import helpers` (loads `helpers.ve`, calls via `helpers.fn(...)`). Internals stay private by convention: only functions are imported, top-level statements in imported files do not run. The legacy `use` forms remain supported.
 - **Playground:** `playground/index.html` is a static, no-login browser playground for the core language.
 
 ## 8. Diagnostics & Error Model (`CONFIRMED` format, v1.2 Result-style errors)
@@ -141,13 +141,13 @@ All stages emit structured diagnostics (`veyxon-diag`) with code, file, line/col
 ## 9. V1.0 Scope & Compatibility Contract (`CONFIRMED` policy `D-023` / `D-024`)
 
 ### V1.0 Feature Classification (`D-023`)
-- **Supported in V1.0:** Core confirmed syntax (`D-014`–`D-021`), `i32`/`f64`/`Bool`/`String`/`Unit`, `if`/`else if`/`else`, `repeat`/`while`/`for` + ranges, `break`/`continue`, fixpoint function inference, `List<T>`, `Map<K, V>`, `math`/`string`/`time`/`list`/`map`, relative `.vy` modules, `veyxon {run, check, vm, build, test, lsp, pkg}`.
+- **Supported in V1.0:** Core confirmed syntax (`D-014`–`D-021`), `i32`/`f64`/`Bool`/`String`/`Unit`, `if`/`else if`/`else`, `repeat`/`while`/`for` + ranges, `break`/`continue`, fixpoint function inference, `List<T>`, `Map<K, V>`, `math`/`string`/`time`/`list`/`map`, relative `.ve` modules, `veyxon {run, check, vm, build, test, lsp, pkg}`.
 - **Supported with Documented Limitations:** `use <pkg>` flat top-level function import (`Q-017`), `android-arm64` ELF executable cross-compilation (no APK/JNI), `net`/`http`/`crypto` synchronous bounded APIs (enforced by M9.6.1 manifest/standalone network sandbox `D-024`/`D-025` for VEYXON-managed APIs; not OS-level isolation), `fs`/`env` (sandboxed/allowlisted on Native, Interpreter, and VM; capability-scoped on `wasm32-wasip2`), `tensor` (CPU rank 1–8 contiguous only). Platform capabilities are **not** identical across Windows, Linux, Android, and Web; each backend's verified limitations are documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
 - **Deferred Beyond V1.0:** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`structs`/`classes`/`traits`, `Q-006`), `Result<T, E>` / exceptions (`Q-005`), `Option<T>` (`P-004`), sized integer types (`i8`–`u64`), Android APK/Gradle/JNI, GPU/BLAS tensors.
 - **Not Supported:** macOS and iOS (`D-009`), dynamic `Any` (`Q-008`), inline `unsafe` FFI syntax.
 
 ### Compatibility Policy (`CONFIRMED`, `D-023`)
-- **Source Compatibility:** V1.x minor releases preserve valid V1.0 `.vy` programs using `CONFIRMED` syntax and V1.0 stdlib APIs; `PROPOSED` modules may evolve until frozen, and future V1.x releases will continue adding libraries, language features, and platform improvements.
+- **Source Compatibility:** V1.x minor releases preserve valid V1.0 `.ve` programs using `CONFIRMED` syntax and V1.0 stdlib APIs; `PROPOSED` modules may evolve until frozen, and future V1.x releases will continue adding libraries, language features, and platform improvements.
 - **Compiler/Binary Compatibility:** Diagnostic wording and internal IR/bytecode formats (`veyxon ir`, `veyxon bytecode`) are not guaranteed stable across minor releases.
 - **Target Runtime Compatibility:** Platform support is strictly per the verified target matrix in [ARCHITECTURE.md](./ARCHITECTURE.md) and [OPEN_SOURCE_READINESS.md](./OPEN_SOURCE_READINESS.md).
 - **V1.0 Release Gate (`D-024` / `D-025`):** Manifest-level network sandboxing (`L-03`) is implemented and verified in M9.6.1 (`30b11ea`); M9.6.2 prepares `1.0.0-rc.1` distributables, and stable `v1.0.0` was published on 21 December 2026; deferred legal items are tracked in [OPEN_SOURCE_READINESS.md](./OPEN_SOURCE_READINESS.md).

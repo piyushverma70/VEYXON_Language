@@ -1,5 +1,5 @@
 # VEYXON Browser WebAssembly Network Prototype Example (`wasm32-web`)
-# Built with: veyxon build examples/wasm/browser_fetch.vy --target wasm32-web --release
+# Built with: veyxon build examples/wasm/browser_fetch.ve --target wasm32-web --release
 # Hosted via VeyxonWasm.create({ capabilities: { network: { allowedOrigins: [...] } } }) for fetch.
 
 use string

@@ -681,7 +681,7 @@ impl App {
                 self.choice == ExistingChoice::Uninstall,
                 "Uninstall",
                 "",
-                "Remove VEYXON from this PC. Your own .vy files are not touched.",
+                "Remove VEYXON from this PC. Your own .ve files are not touched.",
             ) {
                 self.choice = ExistingChoice::Uninstall;
             }
@@ -1093,7 +1093,7 @@ impl App {
             ui.add_space(22.0);
             ui.label(
                 egui::RichText::new(
-                    "Your own .vy files were not touched. You can reinstall VEYXON any time.",
+                    "Your own .ve files were not touched. You can reinstall VEYXON any time.",
                 )
                 .size(14.0)
                 .color(TEXT),

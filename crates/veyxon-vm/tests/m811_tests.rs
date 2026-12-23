@@ -53,9 +53,9 @@ show e
 #[test]
 fn m811_interp_vm_tensor_parity_errors_and_zero_live_bytes() {
     assert_eq!(live_bytes(), 0);
-    let interp_out = run_source("tensor_api.vy", TENSOR_PROGRAM).expect("interpreter run");
-    let prog = parse("tensor_api.vy", TENSOR_PROGRAM).expect("parse");
-    let vm_out = run_program_in_vm("tensor_api.vy", &prog).expect("vm run");
+    let interp_out = run_source("tensor_api.ve", TENSOR_PROGRAM).expect("interpreter run");
+    let prog = parse("tensor_api.ve", TENSOR_PROGRAM).expect("parse");
+    let vm_out = run_program_in_vm("tensor_api.ve", &prog).expect("vm run");
     assert_eq!(interp_out, vm_out, "Interpreter/VM tensor output mismatch");
     assert_eq!(
         interp_out,
@@ -134,7 +134,7 @@ fn m811_interp_vm_tensor_parity_errors_and_zero_live_bytes() {
     ];
 
     for (i, (src, expected_code)) in error_cases.iter().enumerate() {
-        let label = format!("tensor_err_{}.vy", i);
+        let label = format!("tensor_err_{}.ve", i);
         let interp_err = run_source(&label, src).expect_err("interp should fail");
         assert_eq!(
             interp_err[0].code, *expected_code,

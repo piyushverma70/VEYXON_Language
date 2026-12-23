@@ -101,13 +101,13 @@ fn main() {
                 _ => unreachable!(),
             }
         }
-        _ if first.ends_with(".vy") => {
+        _ if first.ends_with(".ve") => {
             let (path, max_steps, bench_timing, allow_net) = parse_exec_args(&args[1..]);
             run_file_opts(path, max_steps, bench_timing, allow_net.as_ref());
         }
         _ if first.contains('.') && !first.starts_with('-') => {
             eprintln!(
-                "error: unsupported file extension for '{}'. VEYXON source files must use the '.vy' extension.",
+                "error: unsupported file extension for '{}'. VEYXON source files must use the '.ve' extension.",
                 first
             );
             process::exit(2);
@@ -121,9 +121,9 @@ fn main() {
 }
 
 fn ensure_vy_extension(path: &str) {
-    if !path.ends_with(".vy") {
+    if !path.ends_with(".ve") {
         eprintln!(
-            "error: unsupported file extension for '{}'. VEYXON source files must use the '.vy' extension.",
+            "error: unsupported file extension for '{}'. VEYXON source files must use the '.ve' extension.",
             path
         );
         process::exit(2);
@@ -369,7 +369,7 @@ fn parse_exec_args(args: &[String]) -> (&str, Option<u64>, bool, Option<CliAllow
         i += 1;
     }
     let Some(path) = file_arg else {
-        eprintln!("error: missing '.vy' source file.");
+        eprintln!("error: missing '.ve' source file.");
         process::exit(2);
     };
     ensure_vy_extension(path);
@@ -612,7 +612,7 @@ fn run_build(args: &[String]) {
     }
 
     let Some(path) = file_arg else {
-        eprintln!("error: 'veyxon build' requires a '.vy' source file.");
+        eprintln!("error: 'veyxon build' requires a '.ve' source file.");
         print_build_usage();
         process::exit(2);
     };
@@ -781,7 +781,7 @@ fn run_build(args: &[String]) {
 
 fn print_build_usage() {
     eprintln!("Usage:");
-    eprintln!("  veyxon build <file.vy> [options]");
+    eprintln!("  veyxon build <file.ve> [options]");
     eprintln!("Options:");
     eprintln!(
         "  --debug              Compile unoptimized (-O0) with DWARF debug symbols (default)"
@@ -814,7 +814,7 @@ fn run_tests(target: &str, cli_allow_net: Option<&CliAllowNet>) {
     }
 
     if files.is_empty() {
-        println!("No '*_test.vy' files found in '{}'.", target);
+        println!("No '*_test.ve' files found in '{}'.", target);
         return;
     }
 
@@ -919,7 +919,7 @@ fn collect_test_files(dir: &Path, out: &mut Vec<PathBuf>) {
         } else if path
             .file_name()
             .and_then(|n| n.to_str())
-            .is_some_and(|n| n.ends_with("_test.vy"))
+            .is_some_and(|n| n.ends_with("_test.ve"))
         {
             out.push(path);
         }
@@ -1017,17 +1017,17 @@ fn print_usage() {
     );
     eprintln!("Usage:");
     eprintln!(
-        "  veyxon <file.vy>         Run a VEYXON program (--allow-net[=HOSTS] for standalone)"
+        "  veyxon <file.ve>         Run a VEYXON program (--allow-net[=HOSTS] for standalone)"
     );
-    eprintln!("  veyxon check <file.vy>     Run static type and semantic checks");
-    eprintln!("  veyxon build <file.vy>     Compile to native binary (--debug, --release, --target, --allow-net, --no-cache)");
-    eprintln!("  veyxon ir <file.vy>        Lower, validate, and print typed IR");
-    eprintln!("  veyxon bytecode <file.vy>  Compile and disassemble bytecode");
+    eprintln!("  veyxon check <file.ve>     Run static type and semantic checks");
+    eprintln!("  veyxon build <file.ve>     Compile to native binary (--debug, --release, --target, --allow-net, --no-cache)");
+    eprintln!("  veyxon ir <file.ve>        Lower, validate, and print typed IR");
+    eprintln!("  veyxon bytecode <file.ve>  Compile and disassemble bytecode");
     eprintln!(
-        "  veyxon vm <file.vy>        Execute a VEYXON program in the VM (--allow-net[=HOSTS])"
+        "  veyxon vm <file.ve>        Execute a VEYXON program in the VM (--allow-net[=HOSTS])"
     );
-    eprintln!("  veyxon test <path>       Run '*_test.vy' tests in a file or directory (--allow-net[=HOSTS])");
-    eprintln!("  veyxon preview <file.vy> Build browser WASM, serve it locally and open the browser (--port, --no-open)");
+    eprintln!("  veyxon test <path>       Run '*_test.ve' tests in a file or directory (--allow-net[=HOSTS])");
+    eprintln!("  veyxon preview <file.ve> Build browser WASM, serve it locally and open the browser (--port, --no-open)");
     eprintln!(
         "  veyxon doctor            Check CLI version, PATH, compiler tools and target readiness"
     );
@@ -1037,8 +1037,8 @@ fn print_usage() {
     eprintln!(
         "  veyxon pkg <cmd>         Manage VEYXON packages (init, add, install, verify, ...)"
     );
-    eprintln!("  veyxon lex <file.vy>     Print tokens");
-    eprintln!("  veyxon parse <file.vy>   Print AST");
+    eprintln!("  veyxon lex <file.ve>     Print tokens");
+    eprintln!("  veyxon parse <file.ve>   Print AST");
     eprintln!("  veyxon --version         Print version");
     eprintln!("  veyxon --help            Print this help message");
 }

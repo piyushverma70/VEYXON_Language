@@ -413,7 +413,7 @@ pub fn handle_definition(
         )));
     }
 
-    // 2. Function (current file or imported `.vy` module)
+    // 2. Function (current file or imported `.ve` module)
     if let Some(f) = analysis.functions.iter().find(|f| f.name == ident) {
         let target_src = if f.uri == *uri {
             source.to_string()

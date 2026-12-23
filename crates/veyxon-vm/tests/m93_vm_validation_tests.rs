@@ -44,7 +44,7 @@ fn module(
     functions: Vec<BcFunction>,
 ) -> BytecodeModule {
     BytecodeModule {
-        entry_file: "unit.vy".into(),
+        entry_file: "unit.ve".into(),
         std_modules: std_modules.into_iter().map(str::to_string).collect(),
         constants,
         functions,
@@ -93,8 +93,8 @@ show math.sqrt(25)
 t: Tensor<f64> = tensor.zeros([2, 2])
 show tensor.add(t, t)
 "#;
-    let prog = parse("compiler_valid.vy", src).expect("should parse");
-    let ir = compile_to_ir("compiler_valid.vy", &prog).expect("should lower to IR");
+    let prog = parse("compiler_valid.ve", src).expect("should parse");
+    let ir = compile_to_ir("compiler_valid.ve", &prog).expect("should lower to IR");
     let bc = compile_ir_to_bytecode(&ir).expect("compiler bytecode should validate");
     let dis = format_bytecode(&bc);
     assert!(dis.contains("MAKE_LIST"));

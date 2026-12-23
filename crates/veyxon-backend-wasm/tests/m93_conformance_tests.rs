@@ -210,7 +210,7 @@ fn run_web_release(
 }
 
 fn wasi_runtime_available() -> bool {
-    WasiToolchainPaths::discover("wasi_conformance_check.vy").is_ok()
+    WasiToolchainPaths::discover("wasi_conformance_check.ve").is_ok()
         && find_optional_wasmtime().is_some()
 }
 
@@ -466,7 +466,7 @@ const CRYPTO_PROGRAM: &str =
 
 #[test]
 fn conformance_core_interp_vm_native_web_and_wasi() {
-    let label = "m93_core_conformance.vy";
+    let label = "m93_core_conformance.ve";
 
     // Interpreter is the reference implementation for this identical source program.
     let interp = run_source(label, CORE_PROGRAM).expect("interpreter core conformance run");
@@ -595,7 +595,7 @@ fn conformance_runtime_error_behavior_interp_vm_and_overflow_all_targets() {
         ),
     ];
     for (tag, src, expected) in cases {
-        let label = format!("m93_rt_error_{}.vy", tag);
+        let label = format!("m93_rt_error_{}.ve", tag);
         let interp = Interpreter::new(&label).execute(&parse(&label, src).unwrap());
         assert!(interp.is_err(), "interpreter should fail for {}", tag);
         assert_eq!(
@@ -611,7 +611,7 @@ fn conformance_runtime_error_behavior_interp_vm_and_overflow_all_targets() {
     }
 
     // Representative runtime error across all executable targets.
-    let label = "m93_overflow.vy";
+    let label = "m93_overflow.ve";
     let program = parse(label, OVERFLOW_PROGRAM).expect("parse overflow conformance");
     let ierr = Interpreter::new(label)
         .execute(&program)
@@ -659,7 +659,7 @@ fn conformance_runtime_error_behavior_interp_vm_and_overflow_all_targets() {
 #[test]
 fn conformance_tensor_runtime_interp_vm_native_wasi_and_memory_accounting() {
     let _accounting_guard = lock_tensor_accounting();
-    let label = "m93_tensor_conformance.vy";
+    let label = "m93_tensor_conformance.ve";
     assert_eq!(live_bytes(), 0, "tensor live bytes must start at zero");
 
     // Interpreter execution + memory accounting (all tensor buffers freed on drop).
@@ -752,7 +752,7 @@ fn conformance_tensor_runtime_interp_vm_native_wasi_and_memory_accounting() {
         ),
     ];
     for (tag, src, expected) in tensor_errors {
-        let case_label = format!("m93_tensor_error_{}.vy", tag);
+        let case_label = format!("m93_tensor_error_{}.ve", tag);
         let ierr = run_source(&case_label, src)
             .expect_err(&format!("interpreter must fail tensor case {}", tag));
         assert_eq!(ierr[0].code, expected, "interpreter code for {}", tag);
@@ -772,19 +772,19 @@ fn conformance_tensor_dtype_and_shape_errors_native_and_wasi() {
     let cases = [
         (
             "r030_shape",
-            "m93_tensor_shape_error.vy",
+            "m93_tensor_shape_error.ve",
             TENSOR_SHAPE_ERROR_PROGRAM,
             "R030",
         ),
         (
             "r032_dtype",
-            "m93_tensor_dtype_error.vy",
+            "m93_tensor_dtype_error.ve",
             TENSOR_DTYPE_ERROR_PROGRAM,
             "R032",
         ),
         (
             "r033_matmul",
-            "m93_tensor_matmul_error.vy",
+            "m93_tensor_matmul_error.ve",
             TENSOR_MATMUL_ERROR_PROGRAM,
             "R033",
         ),
@@ -836,7 +836,7 @@ fn conformance_tensor_dtype_and_shape_errors_native_and_wasi() {
 
 #[test]
 fn conformance_native_crypto_capability_and_unsupported_wasm_diagnostics() {
-    let label = "m93_crypto.vy";
+    let label = "m93_crypto.ve";
     let expected = [
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         "true",
@@ -873,13 +873,13 @@ fn conformance_native_crypto_capability_and_unsupported_wasm_diagnostics() {
 #[test]
 fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
     // Front-end lexer/parser diagnostics preserve source locations.
-    let lex_err = tokenize("bad.vy", "x = !1").expect_err("lex error");
+    let lex_err = tokenize("bad.ve", "x = !1").expect_err("lex error");
     assert_eq!(lex_err[0].code, "L001");
     assert_eq!(lex_err[0].span.line, 1);
     assert_eq!(lex_err[0].span.column, 5);
-    let parse_err = parse("missing_end.vy", "if true\nshow 1\n").expect_err("parse error");
+    let parse_err = parse("missing_end.ve", "if true\nshow 1\n").expect_err("parse error");
     assert_eq!(parse_err[0].code, "P009");
-    let stray_err = parse("stray.vy", "end").expect_err("stray end");
+    let stray_err = parse("stray.ve", "end").expect_err("stray end");
     assert_eq!(stray_err[0].code, "P003");
 
     let sema_cases = [
@@ -906,7 +906,7 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
         ("missing_use", "var m: Map<String, i32> = map.new()", "S013"),
     ];
     for (tag, src, expected_code) in sema_cases {
-        let label = format!("m93_sema_{}.vy", tag);
+        let label = format!("m93_sema_{}.ve", tag);
         let program = parse(&label, src).unwrap_or_else(|e| panic!("parse {}: {:?}", tag, e));
         let errs = compile_to_ir(&label, &program)
             .expect_err(&format!("source program {} must be rejected", tag));
@@ -925,17 +925,17 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
         );
     }
     let huge_float = format!("x = {}.0", "9".repeat(400));
-    let program = parse("huge_float.vy", &huge_float).expect("parse huge float");
-    let errs = compile_to_ir("huge_float.vy", &program).expect_err("non-finite float rejected");
+    let program = parse("huge_float.ve", &huge_float).expect("parse huge float");
+    let errs = compile_to_ir("huge_float.ve", &program).expect_err("non-finite float rejected");
     assert!(errs.iter().any(|d| d.code == "S006"));
 
     // Explicit backend capability diagnostics (compile-only; no runtime claimed).
     let tensor_program = parse(
-        "web_tensor_reject.vy",
+        "web_tensor_reject.ve",
         "use tensor\nvar a: Tensor<i32> = tensor.ones([2])\nshow a\n",
     )
     .unwrap();
-    let tensor_ir = compile_to_ir("web_tensor_reject.vy", &tensor_program).unwrap();
+    let tensor_ir = compile_to_ir("web_tensor_reject.ve", &tensor_program).unwrap();
     let web_err = emit_wasm_llvm_ir(&tensor_ir, WasmTarget::Wasm32Web.triple())
         .expect_err("wasm32-web tensor rejection");
     assert_eq!(web_err[0].code, "WASM001");
@@ -949,8 +949,8 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
         .llvm_ir
         .contains("target triple = \"wasm32-wasip2\""));
 
-    let fs_program = parse("fs_unavail.vy", "use fs\nshow fs.read_text(\"a.txt\")").unwrap();
-    let fs_ir = compile_to_ir("fs_unavail.vy", &fs_program).unwrap();
+    let fs_program = parse("fs_unavail.ve", "use fs\nshow fs.read_text(\"a.txt\")").unwrap();
+    let fs_ir = compile_to_ir("fs_unavail.ve", &fs_program).unwrap();
     let web_fs_err = emit_wasm_llvm_ir(&fs_ir, WasmTarget::Wasm32Web.triple())
         .expect_err("wasm32-web fs rejection");
     assert_eq!(web_fs_err[0].code, "WASM001");
@@ -961,12 +961,12 @@ fn conformance_unsupported_syntax_and_backend_diagnostics_compile_only() {
         .llvm_ir
         .contains("call ptr @veyxon_rt_fs_read_text"));
     let wasi_alias_err = WasmTarget::Wasm32Wasi
-        .ensure_supported("wasi_alias.vy", veyxon_diag::Span::new(1, 1, 1))
+        .ensure_supported("wasi_alias.ve", veyxon_diag::Span::new(1, 1, 1))
         .expect_err("generic wasm32-wasi must be rejected");
     assert_eq!(wasi_alias_err[0].code, "WASM005");
 
     // Backends validate IR before code generation and do not emit code for malformed IR.
-    let mut bad_ir = ir_for("bad_stdcall_ir.vy", "use math\nshow math.sqrt(25.0)\n");
+    let mut bad_ir = ir_for("bad_stdcall_ir.ve", "use math\nshow math.sqrt(25.0)\n");
     let mut mutated = false;
     for f in &mut bad_ir.functions {
         for bb in &mut f.blocks {

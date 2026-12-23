@@ -120,7 +120,7 @@ pub fn remove_dependency(project_root: &Path, name: &str) -> PkgResult<Manifest>
     Ok(manifest)
 }
 
-/// Discover installed/local package entry points for a `.vy` file by locating the nearest ancestor `veyxon.toml`.
+/// Discover installed/local package entry points for a `.ve` file by locating the nearest ancestor `veyxon.toml`.
 pub fn resolve_project_packages(
     entry_file: &Path,
 ) -> PkgResult<Option<BTreeMap<String, PackageTarget>>> {

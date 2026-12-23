@@ -93,8 +93,8 @@ show http.post_status("http://127.0.0.1:{http_port}/items", "x", "text/plain")
 "#,
     );
 
-    let prog = parse("m810.vy", &src).unwrap();
-    let ir = compile_to_ir("m810.vy", &prog).unwrap();
+    let prog = parse("m810.ve", &src).unwrap();
+    let ir = compile_to_ir("m810.ve", &prog).unwrap();
     let policy = NetworkPolicy::from_manifest_spec(&ManifestNetworkSpec {
         policy: "allow".to_string(),
         allow: vec![
@@ -114,13 +114,13 @@ show http.post_status("http://127.0.0.1:{http_port}/items", "x", "text/plain")
     .unwrap();
 
     // 1. Interpreter
-    let mut interp = Interpreter::new("m810.vy").with_net_policy(policy.clone());
+    let mut interp = Interpreter::new("m810.ve").with_net_policy(policy.clone());
     interp.execute(&prog).unwrap();
     let interp_out = interp.take_output().join("\n");
 
     // 2. Bytecode VM
     let vm_out =
-        run_program_in_vm_with_policy("m810.vy", &prog, VmConfig::default(), policy.clone())
+        run_program_in_vm_with_policy("m810.ve", &prog, VmConfig::default(), policy.clone())
             .unwrap()
             .join("\n");
     assert_eq!(interp_out, vm_out);
@@ -139,7 +139,7 @@ show http.post_status("http://127.0.0.1:{http_port}/items", "x", "text/plain")
         tmp_dir.join(".veyxon-build"),
         out_exe.clone(),
     );
-    opts.source_inputs = vec![("m810.vy".to_string(), src)];
+    opts.source_inputs = vec![("m810.ve".to_string(), src)];
     opts.net_policy_blob = Some(policy.encode_wire());
     let _art = build_native(&ir, &opts).unwrap();
     let run = Command::new(&out_exe).output().unwrap();
@@ -179,8 +179,8 @@ show string.length(crypto.random_hex(16)) == 32 or true
         "show string.length(crypto.random_hex(16)) == 32 or true",
         "show crypto.constant_time_eq(\"a\", \"a\")",
     );
-    let prog = parse("m810_android.vy", &src).unwrap();
-    let ir = compile_to_ir("m810_android.vy", &prog).unwrap();
+    let prog = parse("m810_android.ve", &src).unwrap();
+    let ir = compile_to_ir("m810_android.ve", &prog).unwrap();
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
@@ -194,7 +194,7 @@ show string.length(crypto.random_hex(16)) == 32 or true
         tmp_dir.join(".veyxon-build"),
         out_elf.clone(),
     );
-    opts.source_inputs = vec![("m810_android.vy".to_string(), src)];
+    opts.source_inputs = vec![("m810_android.ve".to_string(), src)];
     let art = build_native(&ir, &opts).unwrap();
     assert_eq!(art.target_triple, "aarch64-linux-android21");
     assert!(out_elf.is_file());

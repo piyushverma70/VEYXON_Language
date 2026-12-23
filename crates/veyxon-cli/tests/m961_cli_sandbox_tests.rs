@@ -64,18 +64,18 @@ fn run_veyxon(cwd: &Path, args: &[&str], envs: &[(&str, &str)]) -> std::process:
 fn cli_standalone_default_deny_and_private_ip_protection_all_engines() {
     let dir = temp_dir("standalone_deny");
     let (port, srv) = spawn_local_http_ok(0);
-    let script = dir.join("standalone.vy");
+    let script = dir.join("standalone.ve");
     fs::write(
         &script,
         format!("use http\nshow http.get(\"http://127.0.0.1:{}/\")\n", port),
     )
     .unwrap();
 
-    // 1. Standalone shorthand `veyxon file.vy`, `veyxon run`, `veyxon vm` must deny.
+    // 1. Standalone shorthand `veyxon file.ve`, `veyxon run`, `veyxon vm` must deny.
     for args in [
-        vec!["standalone.vy"],
-        vec!["run", "standalone.vy"],
-        vec!["vm", "standalone.vy"],
+        vec!["standalone.ve"],
+        vec!["run", "standalone.ve"],
+        vec!["vm", "standalone.ve"],
     ] {
         let out = run_veyxon(&dir, &args, &[]);
         assert!(!out.status.success(), "{:?} unexpectedly succeeded", args);
@@ -84,13 +84,13 @@ fn cli_standalone_default_deny_and_private_ip_protection_all_engines() {
     }
 
     // 2. `--allow-net` and `VEYXON_NET_ALLOW` on standalone must STILL block private IPs (127.0.0.1).
-    let out_flag = run_veyxon(&dir, &["run", "--allow-net", "standalone.vy"], &[]);
+    let out_flag = run_veyxon(&dir, &["run", "--allow-net", "standalone.ve"], &[]);
     assert!(!out_flag.status.success());
     assert!(String::from_utf8_lossy(&out_flag.stderr).contains("R024"));
 
     let out_env = run_veyxon(
         &dir,
-        &["run", "standalone.vy"],
+        &["run", "standalone.ve"],
         &[("VEYXON_NET_ALLOW", "127.0.0.1")],
     );
     assert!(!out_env.status.success());
@@ -106,7 +106,7 @@ fn cli_standalone_default_deny_and_private_ip_protection_all_engines() {
         &dir,
         &[
             "build",
-            "standalone.vy",
+            "standalone.ve",
             "--release",
             "-o",
             exe_path.to_str().unwrap(),
@@ -133,13 +133,13 @@ fn cli_standalone_default_deny_and_private_ip_protection_all_engines() {
 fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
     let dir = temp_dir("manifest_enforce");
     let (port, _srv) = spawn_local_http_ok(4);
-    let app = dir.join("app.vy");
+    let app = dir.join("app.ve");
     fs::write(
         &app,
         format!("use http\nshow http.get(\"http://127.0.0.1:{}/\")\n", port),
     )
     .unwrap();
-    let test_file = dir.join("app_test.vy");
+    let test_file = dir.join("app_test.ve");
     fs::write(
         &test_file,
         format!(
@@ -155,12 +155,12 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
         "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"1\"\n",
     )
     .unwrap();
-    for args in [vec!["run", "app.vy"], vec!["vm", "app.vy"]] {
+    for args in [vec!["run", "app.ve"], vec!["vm", "app.ve"]] {
         let out = run_veyxon(&dir, &args, &[("VEYXON_NET_ALLOW", "*")]);
         assert!(!out.status.success());
         assert!(String::from_utf8_lossy(&out.stderr).contains("R024"));
     }
-    let test_denied = run_veyxon(&dir, &["test", "app_test.vy"], &[]);
+    let test_denied = run_veyxon(&dir, &["test", "app_test.ve"], &[]);
     assert!(!test_denied.status.success());
 
     let exe_path = dir.join(if cfg!(windows) { "app.exe" } else { "app_bin" });
@@ -168,7 +168,7 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
         &dir,
         &[
             "build",
-            "app.vy",
+            "app.ve",
             "--release",
             "-o",
             exe_path.to_str().unwrap(),
@@ -197,7 +197,7 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
     )
     .unwrap();
 
-    for args in [vec!["run", "app.vy"], vec!["vm", "app.vy"]] {
+    for args in [vec!["run", "app.ve"], vec!["vm", "app.ve"]] {
         let out = run_veyxon(&dir, &args, &[]);
         assert!(
             out.status.success(),
@@ -206,7 +206,7 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
         );
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "sandbox");
     }
-    let test_ok = run_veyxon(&dir, &["test", "app_test.vy"], &[]);
+    let test_ok = run_veyxon(&dir, &["test", "app_test.ve"], &[]);
     assert!(
         test_ok.status.success(),
         "{}",
@@ -217,7 +217,7 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
         &dir,
         &[
             "build",
-            "app.vy",
+            "app.ve",
             "--release",
             "-o",
             exe_path.to_str().unwrap(),
@@ -266,7 +266,7 @@ fn cli_manifest_enforcement_cache_invalidation_and_env_intersection() {
         &dir,
         &[
             "build",
-            "app.vy",
+            "app.ve",
             "--release",
             "-o",
             exe_path.to_str().unwrap(),
@@ -298,7 +298,7 @@ fn cli_dependency_and_module_inherit_root_policy_and_cannot_elevate() {
     )
     .unwrap();
     fs::write(
-        dep_dir.join("src").join("lib.vy"),
+        dep_dir.join("src").join("lib.ve"),
         format!(
             "use http\nfunction fetch_secret()\n    return http.get(\"http://127.0.0.1:{}/\")\nend\n",
             port
@@ -318,7 +318,7 @@ fn cli_dependency_and_module_inherit_root_policy_and_cannot_elevate() {
     )
     .unwrap();
     fs::write(
-        sub_dir.join("helper.vy"),
+        sub_dir.join("helper.ve"),
         format!(
             "use http\nfunction sub_fetch()\n    return http.get(\"http://127.0.0.1:{}/\")\nend\n",
             port
@@ -340,17 +340,17 @@ fn cli_dependency_and_module_inherit_root_policy_and_cannot_elevate() {
     );
 
     fs::write(
-        dir.join("main_pkg.vy"),
+        dir.join("main_pkg.ve"),
         "use evil_net\nshow fetch_secret()\n",
     )
     .unwrap();
     fs::write(
-        dir.join("main_sub.vy"),
-        "use \"sub/helper.vy\"\nshow sub_fetch()\n",
+        dir.join("main_sub.ve"),
+        "use \"sub/helper.ve\"\nshow sub_fetch()\n",
     )
     .unwrap();
 
-    for entry in ["main_pkg.vy", "main_sub.vy"] {
+    for entry in ["main_pkg.ve", "main_sub.ve"] {
         for cmd_name in ["run", "vm"] {
             let out = run_veyxon(&dir, &[cmd_name, entry], &[]);
             assert!(
@@ -400,7 +400,7 @@ fn cli_android_arm64_embeds_manifest_policy() {
     )
     .unwrap();
     fs::write(
-        dir.join("droid.vy"),
+        dir.join("droid.ve"),
         "use http\nif false\n    show http.get(\"https://api.example.com/\")\nend\nshow \"android-ok\"\n",
     )
     .unwrap();
@@ -409,7 +409,7 @@ fn cli_android_arm64_embeds_manifest_policy() {
         &dir,
         &[
             "build",
-            "droid.vy",
+            "droid.ve",
             "--target",
             "android-arm64",
             "--release",

@@ -10,7 +10,7 @@
 
 ## 1. Scope of Static Runtime (`veyxon-rt-native`)
 
-When a user compiles a `.vy` program with `veyxon build`, `veyxon-backend-llvm` links the generated object file against:
+When a user compiles a `.ve` program with `veyxon build`, `veyxon-backend-llvm` links the generated object file against:
 1. **`libveyxon_rt_native.a`** (built from `crates/veyxon-rt-native`, dual-licensed `MIT OR Apache-2.0`; copyright retained by Piyush Verma for original VEYXON code).
 2. **External Cargo dependencies** linked into `veyxon-rt-native` (`64` target-scoped normal dependencies validated for `x86_64-pc-windows-gnu` and `x86_64-unknown-linux-gnu`; third-party components retain their respective owners and licenses).
 3. **Host C / OS runtime** provided by the user's independently installed toolchain (MinGW-w64 `gcc`/CRT on Windows, `glibc`/`libm`/`libpthread`/`libdl` on Linux, Bionic on Android). VEYXON installers do **not** redistribute LLVM, MinGW-w64, or Android NDK.

@@ -27,7 +27,7 @@ cargo build --release --locked -p veyxon-rt-native -p veyxon-cli
 
 ## 2. Hello World & Starter Program
 
-Create `hello.vy`:
+Create `hello.ve`:
 
 ```veyxon
 name = "World"
@@ -43,9 +43,9 @@ show add(10, 20)
 Run it directly with the interpreter, static checker, bytecode VM, or native builder:
 
 ```powershell
-veyxon check hello.vy
-veyxon hello.vy
-veyxon vm hello.vy
+veyxon check hello.ve
+veyxon hello.ve
+veyxon vm hello.ve
 ```
 
 Expected output:
@@ -181,7 +181,7 @@ show fs.exists("notes.txt")
 Import functions from a local file:
 
 ```veyxon
-use "math_utils.vy"
+use "math_utils.ve"
 show add(2, 3)
 ```
 
@@ -194,22 +194,22 @@ veyxon pkg install
 veyxon pkg verify
 ```
 
-Run tests in `*_test.vy` files (`test_*` zero-parameter functions using `assert` / `assert_eq`):
+Run tests in `*_test.ve` files (`test_*` zero-parameter functions using `assert` / `assert_eq`):
 
 ```powershell
-veyxon test examples/stdlib/math_test.vy
+veyxon test examples/stdlib/math_test.ve
 ```
 
 ---
 
 ## 9. Execution Targets & Limitations
 
-- `veyxon file.vy` / `veyxon run file.vy` — Tree-walk interpreter.
-- `veyxon vm file.vy` — Register bytecode VM.
-- `veyxon build file.vy --release` — Native executable via LLVM.
-- `veyxon build file.vy --target android-arm64 --release` — Android ARM64 ELF executable (CLI/ADB `/data/local/tmp` only; no APK/JNI yet).
-- `veyxon build file.vy --target wasm32-web` — Browser/Node WebAssembly (`io`, `convert`, `json`, `fs`, `env`, `net`, `http`, `crypto`, `tensor` are disabled with `WASM001`).
-- `veyxon build file.vy --target wasm32-wasip2` — WASI 0.2 Component Model (supports capability-scoped `fs` and `env` via Wasmtime `--dir` / `--env`, plus `tensor`).
+- `veyxon file.ve` / `veyxon run file.ve` — Tree-walk interpreter.
+- `veyxon vm file.ve` — Register bytecode VM.
+- `veyxon build file.ve --release` — Native executable via LLVM.
+- `veyxon build file.ve --target android-arm64 --release` — Android ARM64 ELF executable (CLI/ADB `/data/local/tmp` only; no APK/JNI yet).
+- `veyxon build file.ve --target wasm32-web` — Browser/Node WebAssembly (`io`, `convert`, `json`, `fs`, `env`, `net`, `http`, `crypto`, `tensor` are disabled with `WASM001`).
+- `veyxon build file.ve --target wasm32-wasip2` — WASI 0.2 Component Model (supports capability-scoped `fs` and `env` via Wasmtime `--dir` / `--env`, plus `tensor`).
 - `veyxon lsp` — Language Server Protocol over stdio for IDE integration.
 - `veyxon repl` — Interactive REPL.
 
@@ -277,8 +277,8 @@ show helpers.add(10, 20)
 ```
 
 `import math` loads a standard-library module; `import helpers` loads
-`helpers.vy` from the same folder and calls its functions through the
-`helpers.` namespace. The older `use math` / `use "helpers.vy"` forms keep
+`helpers.ve` from the same folder and calls its functions through the
+`helpers.` namespace. The older `use math` / `use "helpers.ve"` forms keep
 working.
 
 ### Online playground

@@ -175,7 +175,7 @@ function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipN
     $work = Join-Path $env:TEMP ("veyxon-work-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $work | Out-Null
     try {
-        $srcFile = Join-Path $work 'starter.vy'
+        $srcFile = Join-Path $work 'starter.ve'
         $code = @'
 name = "World"
 show "Hello, {name}"
@@ -193,7 +193,7 @@ show add(10, 20)
 
         $runOut = (& $veyxonExe $srcFile) -join "`n"
         if ($LASTEXITCODE -ne 0 -or $runOut -ne "Hello, World`n30") {
-            throw "[$Label] Unexpected direct 'veyxon file.vy' output: '$runOut'"
+            throw "[$Label] Unexpected direct 'veyxon file.ve' output: '$runOut'"
         }
 
         $vmOut = (& $veyxonExe vm $srcFile) -join "`n"
@@ -306,7 +306,7 @@ Write-Output $v
         Write-Host "Fresh PowerShell PATH check passed: $($freshRes.StdOut.Trim())"
 
         # Add unrelated sentinel file inside InstallDir to verify preservation across upgrades and uninstall
-        $sentinel = Join-Path $defDir 'user_saved_project.vy'
+        $sentinel = Join-Path $defDir 'user_saved_project.ve'
         [System.IO.File]::WriteAllText($sentinel, 'show "kept"', [System.Text.UTF8Encoding]::new($false))
 
         # E. EXE-to-MSI transition + EXE upgrade + MSI-to-EXE transition (single ARP entry always)

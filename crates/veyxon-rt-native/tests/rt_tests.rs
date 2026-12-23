@@ -40,13 +40,13 @@ fn formatting_matches_veyxon_runtime_rules() {
 
     let diag = format_runtime_error(
         "R006",
-        "app.vy",
+        "app.ve",
         12,
         5,
         "Division by zero.",
         "Check divisor.",
     );
-    assert!(diag.contains("error[R006] at app.vy:12:5: Division by zero."));
+    assert!(diag.contains("error[R006] at app.ve:12:5: Division by zero."));
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn c_abi_strings_unicode_concat_and_interpolation_release_cleanly() {
     let _guard = ALLOC_TEST_LOCK.lock().unwrap();
     veyxon_rt_init();
     let base = veyxon_rt_live_allocs();
-    let f = b"test.vy";
+    let f = b"test.ve";
 
     let hello = static_str("Hello ");
     let uni = static_str("Veyxon 🚀");
@@ -98,7 +98,7 @@ fn c_abi_strings_unicode_concat_and_interpolation_release_cleanly() {
 fn c_abi_list_cow_isolation_and_zero_leaks() {
     let _guard = ALLOC_TEST_LOCK.lock().unwrap();
     let base = veyxon_rt_live_allocs();
-    let f = b"list.vy";
+    let f = b"list.ve";
 
     unsafe {
         let mut s1 = veyxon_rt_list_new(0, 2); // i32 list
@@ -134,7 +134,7 @@ fn c_abi_list_cow_isolation_and_zero_leaks() {
 fn c_abi_map_cow_deterministic_keys_values_and_zero_leaks() {
     let _guard = ALLOC_TEST_LOCK.lock().unwrap();
     let base = veyxon_rt_live_allocs();
-    let f = b"map.vy";
+    let f = b"map.ve";
     let k_b = static_str("Bob");
     let k_a = static_str("Alice");
 

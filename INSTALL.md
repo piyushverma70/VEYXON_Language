@@ -90,7 +90,7 @@ Installed layout:
 - `/usr/share/veyxon/examples/` and `/usr/share/veyxon/editors/veyxon-extension-1.2.0.vsix`
 - `/usr/share/doc/veyxon/` (documentation, MIT/Apache licenses, `THIRD_PARTY_NOTICES.md`, `ASSET_PROVENANCE.md`, and `third-party-notices/`)
 
-Uninstall cleanly without removing user `.vy` projects:
+Uninstall cleanly without removing user `.ve` projects:
 
 ```bash
 sudo apt remove veyxon
@@ -112,7 +112,7 @@ Uninstall with `$HOME/.local/veyxon/uninstall.sh` (or pass a custom install dire
 
 ## 3. Unified IDE Extension (`veyxon-extension-1.2.0.vsix`)
 
-One combined extension provides `.vy` language registration, syntax highlighting, snippets, `veyxon lsp` features (diagnostics, autocomplete, hover, Go to Definition, document symbols), built-in `.vy` SVG language icon, and optional **VEYXON Icons** theme:
+One combined extension provides `.ve` language registration, syntax highlighting, snippets, `veyxon lsp` features (diagnostics, autocomplete, hover, Go to Definition, document symbols), built-in `.ve` SVG language icon, and optional **VEYXON Icons** theme:
 
 ```bash
 # VS Code
@@ -133,9 +133,9 @@ Run immediately after installation—**no** Rust, Cargo, LLVM, MinGW, GCC, Pytho
 
 ```bash
 veyxon --version
-veyxon check hello.vy
-veyxon hello.vy
-veyxon vm hello.vy
+veyxon check hello.ve
+veyxon hello.ve
+veyxon vm hello.ve
 ```
 
 ### Optional Prerequisites for `veyxon build` (Native, WebAssembly, WASI, Android)

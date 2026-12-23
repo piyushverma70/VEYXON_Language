@@ -71,18 +71,18 @@ BUILD_BENCH="$TMP_DIR/build_bench"
 mkdir -p "$BUILD_BENCH"
 cp -r examples/modules "$BUILD_BENCH/modules"
 VEYXON_ABS="$(realpath "$VEYXON")"
-HELLO_ABS="$(pwd)/examples/native/hello_native.vy"
+HELLO_ABS="$(pwd)/examples/native/hello_native.ve"
 
 DBG_COLD=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$HELLO_ABS" --debug --no-cache -o "$BUILD_BENCH/h_dbg") )
 DBG_WARM=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$HELLO_ABS" --debug -o "$BUILD_BENCH/h_dbg") )
 REL_COLD=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$HELLO_ABS" --release --no-cache -o "$BUILD_BENCH/h_rel") )
 REL_WARM=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$HELLO_ABS" --release -o "$BUILD_BENCH/h_rel") )
-MOD_FIRST=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.vy" --release -o "$BUILD_BENCH/mod_app") )
-MOD_WARM=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.vy" --release -o "$BUILD_BENCH/mod_app") )
-printf '\nshow 999\n' >> "$BUILD_BENCH/modules/main.vy"
-MOD_EDIT_ENTRY=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.vy" --release -o "$BUILD_BENCH/mod_app") )
-sed -i 's/return a + b/return (a + b) + 0/' "$BUILD_BENCH/modules/math_utils.vy"
-MOD_EDIT_IMPORT=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.vy" --release -o "$BUILD_BENCH/mod_app") )
+MOD_FIRST=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.ve" --release -o "$BUILD_BENCH/mod_app") )
+MOD_WARM=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.ve" --release -o "$BUILD_BENCH/mod_app") )
+printf '\nshow 999\n' >> "$BUILD_BENCH/modules/main.ve"
+MOD_EDIT_ENTRY=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.ve" --release -o "$BUILD_BENCH/mod_app") )
+sed -i 's/return a + b/return (a + b) + 0/' "$BUILD_BENCH/modules/math_utils.ve"
+MOD_EDIT_IMPORT=$( (cd "$BUILD_BENCH" && measure_once_ms "$VEYXON_ABS" build "$BUILD_BENCH/modules/main.ve" --release -o "$BUILD_BENCH/mod_app") )
 
 echo "=== Linux Compilation Benchmarks ==="
 printf "  First --debug build   (cold): %8s ms\n" "$DBG_COLD"
@@ -96,12 +96,12 @@ printf "  Multi-file import edited:     %8s ms\n" "$MOD_EDIT_IMPORT"
 echo ""
 
 SUITES=(
-  "hello_native|examples/native/hello_native.vy|1000000"
-  "arith_mix|benchmarks/workloads/arith_mix.vy|20000000"
-  "funcs_fib|benchmarks/workloads/funcs_fib.vy|20000000"
-  "strings_work|benchmarks/workloads/strings_work.vy|5000000"
-  "collections_work|benchmarks/workloads/collections_work.vy|10000000"
-  "mixed_workload|benchmarks/workloads/mixed_workload.vy|5000000"
+  "hello_native|examples/native/hello_native.ve|1000000"
+  "arith_mix|benchmarks/workloads/arith_mix.ve|20000000"
+  "funcs_fib|benchmarks/workloads/funcs_fib.ve|20000000"
+  "strings_work|benchmarks/workloads/strings_work.ve|5000000"
+  "collections_work|benchmarks/workloads/collections_work.ve|10000000"
+  "mixed_workload|benchmarks/workloads/mixed_workload.ve|5000000"
 )
 
 echo "Binary sizes:"
@@ -128,11 +128,11 @@ done
 echo ""
 echo "=== Heavy Native Compute / Memory Benchmarks (warmups=1, runs=5) ==="
 for file in \
-  benchmarks/native_heavy/heavy_arith_fib.vy \
-  benchmarks/native_heavy/heavy_strings.vy \
-  benchmarks/native_heavy/heavy_collections.vy
+  benchmarks/native_heavy/heavy_arith_fib.ve \
+  benchmarks/native_heavy/heavy_strings.ve \
+  benchmarks/native_heavy/heavy_collections.ve
 do
-  label="$(basename "$file" .vy)"
+  label="$(basename "$file" .ve)"
   "$VEYXON" build "$file" --debug --no-cache -o "$TMP_DIR/${label}_debug" >/dev/null
   "$VEYXON" build "$file" --release --no-cache -o "$TMP_DIR/${label}_release" >/dev/null
   sz_dbg=$(stat -c%s "$TMP_DIR/${label}_debug")

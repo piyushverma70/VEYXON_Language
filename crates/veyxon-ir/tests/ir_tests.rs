@@ -11,8 +11,8 @@ use veyxon_sema::{CheckSummary, FunctionSig, Type};
 use veyxon_syntax::{load_project, parse};
 
 fn ir_from_src(src: &str) -> IrProgram {
-    let prog = parse("test.vy", src).expect("should parse");
-    compile_to_ir("test.vy", &prog).expect("should compile to valid IR")
+    let prog = parse("test.ve", src).expect("should parse");
+    compile_to_ir("test.ve", &prog).expect("should compile to valid IR")
 }
 
 #[test]
@@ -62,7 +62,7 @@ show "{s}: {b}"
 
 #[test]
 fn ir_short_circuit_logic_and_conditionals() {
-    let src = include_str!("../../../examples/logic_and_elseif.vy");
+    let src = include_str!("../../../examples/logic_and_elseif.ve");
     let ir = ir_from_src(src);
     let text = format_ir(&ir);
     assert!(text.contains("and_rhs"));
@@ -112,7 +112,7 @@ show string.upper("veyxon")
     assert!(std_text.contains("stdcall math.sqrt"));
     assert!(std_text.contains("stdcall string.upper"));
 
-    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.vy");
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules/main.ve");
     let loaded = load_project(&entry).expect("should load multi-file project");
     let ir_mod = compile_to_ir(&loaded.entry_file, &loaded.program)
         .expect("multi-file project should lower to valid IR");
@@ -122,13 +122,13 @@ show string.upper("veyxon")
 
 #[test]
 fn ir_accepts_hello_via_inference_and_rejects_uncalled_ambiguous_params() {
-    let src = include_str!("../../../examples/hello.vy");
-    let prog = parse("hello.vy", src).expect("should parse");
-    let ir = compile_to_ir("hello.vy", &prog).expect("hello.vy should lower via inference");
+    let src = include_str!("../../../examples/hello.ve");
+    let prog = parse("hello.ve", src).expect("should parse");
+    let ir = compile_to_ir("hello.ve", &prog).expect("hello.ve should lower via inference");
     assert_eq!(ir.functions.len(), 2);
 
-    let uncalled = parse("u.vy", "function unused(a, b)\nreturn a + b\nend\nshow 1").unwrap();
-    let errs = compile_to_ir("u.vy", &uncalled)
+    let uncalled = parse("u.ve", "function unused(a, b)\nreturn a + b\nend\nshow 1").unwrap();
+    let errs = compile_to_ir("u.ve", &uncalled)
         .expect_err("uncalled unannotated unused(a, b) must fail semantic check before IR");
     assert_eq!(errs[0].code, "S019");
 
@@ -145,7 +145,7 @@ fn ir_accepts_hello_via_inference_and_rejects_uncalled_ambiguous_params() {
         unresolved_sites: 3,
         function_sigs,
     };
-    let ir_errs = lower_checked_program("u.vy", &uncalled, &synthetic_summary)
+    let ir_errs = lower_checked_program("u.ve", &uncalled, &synthetic_summary)
         .expect_err("IR lowering must still reject Type::Unknown with IR001");
     assert!(ir_errs.iter().any(|d| d.code == "IR001"));
     assert!(ir_errs
@@ -167,7 +167,7 @@ fn ir_preserves_source_locations() {
 fn ir_validator_catches_malformed_ir() {
     // Missing terminator, invalid jump target, undefined value, return type mismatch
     let bad = IrProgram {
-        entry_file: "bad.vy".into(),
+        entry_file: "bad.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: std::collections::HashMap::new(),
@@ -252,10 +252,10 @@ fn ir_missing_return_on_fallthrough_path_still_ir005() {
     // The return-path check must stay: a branch that falls through
     // without returning is still a genuine IR005.
     let prog = parse(
-        "test.vy",
+        "test.ve",
         "function classify(n)\n    if n > 0\n        return \"positive\"\n    end\nend\nshow classify(5)\n",
     )
     .expect("should parse");
-    let errs = compile_to_ir("test.vy", &prog).expect_err("missing return must be rejected");
+    let errs = compile_to_ir("test.ve", &prog).expect_err("missing return must be rejected");
     assert!(errs.iter().any(|d| d.code == "IR005"), "{errs:?}");
 }

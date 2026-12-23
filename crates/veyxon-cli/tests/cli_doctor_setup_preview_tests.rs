@@ -109,16 +109,16 @@ fn setup_rejects_unknown_target() {
 fn preview_help_and_argument_errors() {
     let out = run(&["preview", "--help"]);
     assert!(out.status.success());
-    assert!(stderr(&out).contains("veyxon preview <file.vy>"));
+    assert!(stderr(&out).contains("veyxon preview <file.ve>"));
 
     let out = run(&["preview"]);
     assert_eq!(out.status.code(), Some(2));
 
     let out = run(&["preview", "app.txt"]);
     assert_eq!(out.status.code(), Some(2));
-    assert!(stderr(&out).contains(".vy"));
+    assert!(stderr(&out).contains(".ve"));
 
-    let out = run(&["preview", "--port", "not-a-port", "app.vy"]);
+    let out = run(&["preview", "--port", "not-a-port", "app.ve"]);
     assert_eq!(out.status.code(), Some(2));
 }
 

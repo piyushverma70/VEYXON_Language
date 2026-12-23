@@ -8,7 +8,7 @@ if (-not (Test-Path $veyxon)) {
 $tmp = Join-Path $env:TEMP ("veyxon_m810_bench_" + $PID)
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
-$cryptoVy = Join-Path $tmp "bench_crypto.vy"
+$cryptoVy = Join-Path $tmp "bench_crypto.ve"
 Set-Content $cryptoVy @"
 use crypto
 var i = 0

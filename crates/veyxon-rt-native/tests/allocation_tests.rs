@@ -23,7 +23,7 @@ fn runtime_probe_child() {
         }
         Ok("list_null") => {
             // SAFETY: Null handle must be rejected before dereferencing.
-            let file = b"null.vy";
+            let file = b"null.ve";
             let _ = unsafe {
                 veyxon_rt_native::lists::veyxon_rt_list_length(
                     std::ptr::null(),

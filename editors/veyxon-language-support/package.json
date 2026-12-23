@@ -41,7 +41,7 @@
           "veyxon"
         ],
         "extensions": [
-          ".vy"
+          ".ve"
         ],
         "configuration": "./language-configuration.json",
         "icon": {

@@ -452,7 +452,7 @@ impl Interpreter {
                         *span,
                         format!("Unknown standard library module '{}'.", module),
                         format!(
-                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.vy\".",
+                            "Available standard library modules are: math, string, time, list, map, io, convert, json, fs, env, net, http, crypto, tensor. For a local file, use quotes: use \"{}.ve\".",
                             module
                         ),
                     ));
@@ -1213,7 +1213,7 @@ fn op_symbol(op: BinOp) -> &'static str {
     }
 }
 
-/// Convenience helper: tokenize, parse, and execute a `.vy` source string.
+/// Convenience helper: tokenize, parse, and execute a `.ve` source string.
 pub fn run_source(file: &str, source: &str) -> Result<Vec<String>, Vec<Diagnostic>> {
     let program = veyxon_syntax::parse(file, source)?;
     let mut interp = Interpreter::new(file);

@@ -44,7 +44,7 @@ impl NetworkOp {
     }
 }
 
-/// CLI `--allow-net` opt-in option for standalone `.vy` scripts or narrowing manifests.
+/// CLI `--allow-net` opt-in option for standalone `.ve` scripts or narrowing manifests.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliAllowNet {
     AllPublic,
@@ -242,7 +242,7 @@ impl NetworkPolicy {
         })
     }
 
-    /// Build an immutable policy for a standalone `.vy` program without `veyxon.toml`.
+    /// Build an immutable policy for a standalone `.ve` program without `veyxon.toml`.
     /// Defaults strictly to deny-all unless `--allow-net` or `VEYXON_NET_ALLOW` is explicitly set.
     /// Private-IP blocking, redirects=false, and wildcards=false remain enforced.
     pub fn from_standalone(

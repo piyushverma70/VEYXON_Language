@@ -316,7 +316,7 @@ impl Parser {
         })
     }
 
-    /// v1.2 `import math` / `import helpers` / `import "helpers.vy"`.
+    /// v1.2 `import math` / `import helpers` / `import "helpers.ve"`.
     /// Namespaced module import; desugar rewrites `helpers.add()` calls.
     fn parse_import(&mut self) -> Option<Stmt> {
         let span = self.advance().span; // 'import'
@@ -341,7 +341,7 @@ impl Parser {
                         "Expected a module name or path string after 'import', found {}.",
                         other.describe()
                     ),
-                    "Write an import like 'import math' or 'import \"helpers.vy\"'.",
+                    "Write an import like 'import math' or 'import \"helpers.ve\"'.",
                 );
                 None
             }
@@ -436,7 +436,7 @@ impl Parser {
                     "P020",
                     tok.span,
                     "Import path in 'use' cannot contain string interpolation.",
-                    "Use a plain string literal (use \"math_utils.vy\") or module name (use math).",
+                    "Use a plain string literal (use \"math_utils.ve\") or module name (use math).",
                 );
                 None
             }
@@ -449,7 +449,7 @@ impl Parser {
                         "Expected a module name or path string after 'use', found {}.",
                         other.describe()
                     ),
-                    "Write an import like 'use math' or 'use \"math_utils.vy\"'.",
+                    "Write an import like 'use math' or 'use \"math_utils.ve\"'.",
                 );
                 None
             }

@@ -12,7 +12,7 @@
 //!   A function that returns `error "..."` anywhere has its other return
 //!   values wrapped as ok results (`__veyxon_value` entry, read via
 //!   `result.value` as text). `result is error` tests for the error entry.
-//! - `import helpers` loads `helpers.vy`; `helpers.add(...)` calls its
+//! - `import helpers` loads `helpers.ve`; `helpers.add(...)` calls its
 //!   `add` function. `import math` is the standard-library import.
 
 use std::collections::{HashMap, HashSet};
@@ -95,7 +95,7 @@ pub fn desugar(file: &str, program: Program) -> Result<Program, Vec<Diagnostic>>
                 d.namespaces.insert(module.clone());
             }
             Stmt::Use { path, .. } => {
-                if let Some(stem) = path.rsplit('/').next().and_then(|f| f.strip_suffix(".vy")) {
+                if let Some(stem) = path.rsplit('/').next().and_then(|f| f.strip_suffix(".ve")) {
                     d.namespaces.insert(stem.to_string());
                 }
             }
@@ -427,9 +427,9 @@ impl Desugar {
                 if STD_MODULES.contains(&module.as_str()) {
                     vec![Stmt::UseStd { module, span }]
                 } else {
-                    // Namespaced local module: import helpers -> use "helpers.vy"
+                    // Namespaced local module: import helpers -> use "helpers.ve"
                     vec![Stmt::Use {
-                        path: format!("{}.vy", module),
+                        path: format!("{}.ve", module),
                         span,
                     }]
                 }

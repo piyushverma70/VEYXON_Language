@@ -87,10 +87,10 @@ jobs:
         run: |
           cargo build --release -p veyxon-cli
           VEYXON=./target/release/veyxon
-          $VEYXON build examples/wasm/hello_web.vy --target wasm32-web --debug
-          $VEYXON build examples/wasm/hello_web.vy --target wasm32-web --release
-          $VEYXON build examples/wasm/collections_web.vy --target wasm32-web --debug -o .veyxon-build/wasm-web/collections-debug/collections_web.wasm
-          $VEYXON build examples/wasm/collections_web.vy --target wasm32-web --release -o .veyxon-build/wasm-web/collections-release/collections_web.wasm
+          $VEYXON build examples/wasm/hello_web.ve --target wasm32-web --debug
+          $VEYXON build examples/wasm/hello_web.ve --target wasm32-web --release
+          $VEYXON build examples/wasm/collections_web.ve --target wasm32-web --debug -o .veyxon-build/wasm-web/collections-debug/collections_web.wasm
+          $VEYXON build examples/wasm/collections_web.ve --target wasm32-web --release -o .veyxon-build/wasm-web/collections-release/collections_web.wasm
           test -f .veyxon-build/wasm-web/debug/hello_web.wasm
           test -f .veyxon-build/wasm-web/release/hello_web.wasm
           test -f .veyxon-build/wasm-web/release/hello_web.js
@@ -119,8 +119,8 @@ jobs:
             fi
           done
 
-          $VEYXON run examples/wasm/hello_web.vy > /tmp/wasm_interp.txt
-          $VEYXON vm examples/wasm/hello_web.vy > /tmp/wasm_vm.txt
+          $VEYXON run examples/wasm/hello_web.ve > /tmp/wasm_interp.txt
+          $VEYXON vm examples/wasm/hello_web.ve > /tmp/wasm_vm.txt
           node .veyxon-build/wasm-web/debug/hello_web.js > /tmp/wasm_dbg.txt
           node .veyxon-build/wasm-web/release/hello_web.js > /tmp/wasm_rel.txt
           diff -u /tmp/wasm_interp.txt /tmp/wasm_vm.txt
@@ -128,8 +128,8 @@ jobs:
           diff -u /tmp/wasm_interp.txt /tmp/wasm_rel.txt
           cat /tmp/wasm_rel.txt
 
-          $VEYXON run examples/wasm/collections_web.vy > /tmp/col_interp.txt
-          $VEYXON vm examples/wasm/collections_web.vy > /tmp/col_vm.txt
+          $VEYXON run examples/wasm/collections_web.ve > /tmp/col_interp.txt
+          $VEYXON vm examples/wasm/collections_web.ve > /tmp/col_vm.txt
           node .veyxon-build/wasm-web/collections-debug/collections_web.js > /tmp/col_dbg.txt
           node .veyxon-build/wasm-web/collections-release/collections_web.js > /tmp/col_rel.txt
           diff -u /tmp/col_interp.txt /tmp/col_vm.txt

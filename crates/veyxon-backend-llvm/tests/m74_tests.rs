@@ -67,8 +67,8 @@ fn find_bin(candidates: &[&str], fallback_dirs: &[&str]) -> PathBuf {
 fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
     let target = BuildTarget::host_default();
     let dir = m74_dir("dwarf_gdb");
-    let helper_path = dir.join("math_help.vy");
-    let main_path = dir.join("app.vy");
+    let helper_path = dir.join("math_help.ve");
+    let main_path = dir.join("app.ve");
 
     fs::write(
         &helper_path,
@@ -77,7 +77,7 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
     .unwrap();
     fs::write(
         &main_path,
-        "use \"math_help.vy\"\n\nvar x: i32 = 10\nvar res: i32 = double_add(x, 5)\nshow res\n",
+        "use \"math_help.ve\"\n\nvar x: i32 = 10\nvar res: i32 = double_add(x, 5)\nshow res\n",
     )
     .unwrap();
 
@@ -95,8 +95,8 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
     assert!(dbg_mod
         .llvm_ir
         .contains("!DISubprogram(name: \"double_add\""));
-    assert!(dbg_mod.llvm_ir.contains("math_help.vy"));
-    assert!(dbg_mod.llvm_ir.contains("app.vy"));
+    assert!(dbg_mod.llvm_ir.contains("math_help.ve"));
+    assert!(dbg_mod.llvm_ir.contains("app.ve"));
     assert!(dbg_mod.llvm_ir.contains("@llvm.dbg.declare("));
     assert!(dbg_mod.llvm_ir.contains("!DILocalVariable(name: \"res\""));
     assert!(dbg_mod.llvm_ir.contains("!DILocation(line:"));
@@ -222,10 +222,10 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
         .expect("run llvm-dwarfdump");
     assert!(dwarf_out.status.success());
     let dwarf_str = String::from_utf8_lossy(&dwarf_out.stdout);
-    assert!(dwarf_str.contains("app.vy"), "missing app.vy in DWARF");
+    assert!(dwarf_str.contains("app.ve"), "missing app.ve in DWARF");
     assert!(
-        dwarf_str.contains("math_help.vy"),
-        "missing math_help.vy in DWARF"
+        dwarf_str.contains("math_help.ve"),
+        "missing math_help.ve in DWARF"
     );
     assert!(
         dwarf_str.contains("double_add"),
@@ -239,7 +239,7 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
     fs::write(
         &gdb_script,
         format!(
-            "file \"{}\"\nbreak app.vy:4\nrun\nprint x\nstep\nbacktrace\ncontinue\n",
+            "file \"{}\"\nbreak app.ve:4\nrun\nprint x\nstep\nbacktrace\ncontinue\n",
             gdb_exe_arg
         ),
     )
@@ -258,7 +258,7 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
     let gdb_str = String::from_utf8_lossy(&gdb_out.stdout);
     assert!(
         gdb_str.contains("Breakpoint 1")
-            && gdb_str.contains("at app.vy:4")
+            && gdb_str.contains("at app.ve:4")
             && gdb_str.contains("$1 = 10")
             && gdb_str.contains("double_add")
             && gdb_str.contains("30"),
@@ -273,13 +273,13 @@ fn debug_metadata_generation_multi_file_dwarf_and_gdb() {
 fn build_cache_hit_miss_dependency_toolchain_and_archive_invalidation() {
     let target = BuildTarget::host_default();
     let dir = m74_dir("cache_invalidation");
-    let mod_path = dir.join("helper.vy");
-    let entry_path = dir.join("main.vy");
+    let mod_path = dir.join("helper.ve");
+    let entry_path = dir.join("main.ve");
     let build_root = dir.join(".veyxon-build");
     let exe_path = dir.join(format_exe_filename("main", target));
 
     fs::write(&mod_path, "function bonus(n: i32)\n    return n + 5\nend\n").unwrap();
-    fs::write(&entry_path, "use \"helper.vy\"\nshow bonus(10)\n").unwrap();
+    fs::write(&entry_path, "use \"helper.ve\"\nshow bonus(10)\n").unwrap();
 
     let load_and_opts = |profile: BuildProfile, no_cache: bool| {
         let loaded = load_project(&entry_path).expect("load ok");
@@ -331,7 +331,7 @@ fn build_cache_hit_miss_dependency_toolchain_and_archive_invalidation() {
     );
 
     // 5. Editing entry file invalidates cache
-    fs::write(&entry_path, "use \"helper.vy\"\nshow bonus(100)\n").unwrap();
+    fs::write(&entry_path, "use \"helper.ve\"\nshow bonus(100)\n").unwrap();
     let (ir_ent, opts_ent) = load_and_opts(BuildProfile::Release, false);
     let a_ent = build_native(&ir_ent, &opts_ent).expect("rebuild after entry edit");
     assert!(!a_ent.cache_hit);
@@ -386,8 +386,8 @@ fn cache_corruption_failed_build_isolation_and_concurrency() {
     let dir = m74_dir("cache_safety");
     let build_root = dir.join(".veyxon-build");
     let exe_path = dir.join(format_exe_filename("app", target));
-    let prog = parse("safe.vy", "show 42\n").unwrap();
-    let ir = compile_to_ir("safe.vy", &prog).unwrap();
+    let prog = parse("safe.ve", "show 42\n").unwrap();
+    let ir = compile_to_ir("safe.ve", &prog).unwrap();
 
     let mut opts = BuildOptions::new(
         BuildProfile::Debug,
@@ -395,7 +395,7 @@ fn cache_corruption_failed_build_isolation_and_concurrency() {
         build_root.clone(),
         exe_path.clone(),
     );
-    opts.source_inputs = vec![("safe.vy".into(), "show 42\n".into())];
+    opts.source_inputs = vec![("safe.ve".into(), "show 42\n".into())];
 
     let ok1 = build_native(&ir, &opts).expect("initial build ok");
     assert!(!ok1.cache_hit);
@@ -424,7 +424,7 @@ fn cache_corruption_failed_build_isolation_and_concurrency() {
 
     // 3. Failed subsequent build must NOT corrupt previous valid cache manifest or output_exe
     let bad_ir = IrProgram {
-        entry_file: "safe.vy".into(),
+        entry_file: "safe.ve".into(),
         std_modules: vec![],
         entry_func: FuncId(0),
         func_files: HashMap::new(),
@@ -452,7 +452,7 @@ fn cache_corruption_failed_build_isolation_and_concurrency() {
         }],
     };
     let mut bad_opts = opts.clone();
-    bad_opts.source_inputs = vec![("safe.vy".into(), "broken source".into())];
+    bad_opts.source_inputs = vec![("safe.ve".into(), "broken source".into())];
     assert!(build_native(&bad_ir, &bad_opts).is_err());
     assert_eq!(
         fs::read_to_string(&ok3.manifest_path).unwrap(),
@@ -545,8 +545,8 @@ fn target_registry_validation_and_deterministic_ll_reproducibility() {
         TargetCheckStatus::Verified | TargetCheckStatus::MissingPrerequisites(_)
     ));
 
-    let prog = parse("repro.vy", "a = 20\nb = 22\nshow a + b\n").unwrap();
-    let ir = compile_to_ir("repro.vy", &prog).unwrap();
+    let prog = parse("repro.ve", "a = 20\nb = 22\nshow a + b\n").unwrap();
+    let ir = compile_to_ir("repro.ve", &prog).unwrap();
 
     // Verify unsupported cross-targets fail cleanly with actionable LLVM005 diagnostics
     if cfg!(not(target_os = "linux")) {
@@ -640,7 +640,7 @@ fn target_registry_validation_and_deterministic_ll_reproducibility() {
         "LLVM 23.1.7",
         "gcc 16.2",
         "deadbeef",
-        &[("app.vy".into(), "show 1".into())],
+        &[("app.ve".into(), "show 1".into())],
     );
     let lin_fp = veyxon_backend_llvm::cache::CacheFingerprint::compute(
         env!("CARGO_PKG_VERSION"),
@@ -652,7 +652,7 @@ fn target_registry_validation_and_deterministic_ll_reproducibility() {
         "LLVM 23.1.7",
         "gcc 16.2",
         "deadbeef",
-        &[("app.vy".into(), "show 1".into())],
+        &[("app.ve".into(), "show 1".into())],
     );
     assert_ne!(win_fp.cache_key, lin_fp.cache_key);
 
