@@ -303,6 +303,16 @@ try {
                         }
                     }
                 }
+                # x86_64-w64-mingw32\bin: gcc/collect2 also search the
+                # target-prefixed bin folder for ld/as, so keep those two
+                # there as well (with their DLL closure).
+                $targetBinSrc = Join-Path $mingwRoot 'x86_64-w64-mingw32\bin'
+                foreach ($tool in @('ld.exe', 'as.exe')) {
+                    $src = Join-Path $targetBinSrc $tool
+                    if (Test-Path $src) {
+                        Copy-ToolWithDllClosure $src (Join-Path $mingwStage 'x86_64-w64-mingw32\bin') @($mingwBinSrc)
+                    }
+                }
                 # x86_64-w64-mingw32\lib: CRT + import libraries (see
                 # Copy-MingwLibFiles). ldscripts stay: tiny text files
                 # ld may read for its default script on some distros.
@@ -335,10 +345,10 @@ try {
         # auto-staged and VEYXON_BUNDLE_TOOLS_DIR paths benefit. Docs
         # and examples are plain text (examples are ~150 KB total), so
         # they stay as-is; the size is in the bundled tools above.
-        $stripTargets = @((Join-Path $stage 'bin\veyxon.exe'), (Join-Path $stage 'bin\libveyxon_rt_native.a'))
+        $stripTargets = @((Join-Path $stage 'bin\veyxon.exe'))
         if (Test-Path $toolsStage) {
             $stripTargets += @(Get-ChildItem -Path $toolsStage -Recurse -File |
-                Where-Object { $_.Extension -in @('.exe', '.dll', '.a') } |
+                Where-Object { $_.Extension -in @('.exe', '.dll') } |
                 ForEach-Object { $_.FullName })
         }
         Invoke-StripDebug $stripTargets
