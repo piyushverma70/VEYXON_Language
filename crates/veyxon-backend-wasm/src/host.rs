@@ -1,5 +1,5 @@
 /// Host ABI version mixed into incremental build fingerprints.
-pub const HOST_ABI_VERSION: &str = "veyxon-wasm-web-host-v4";
+pub const HOST_ABI_VERSION: &str = "veyxon-wasm-web-host-v5";
 
 fn json_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -276,6 +276,25 @@ pub fn generate_host_js(wasm_filename: &str) -> String {
         }},
         str_lower(ptr, len) {{
           return allocWriteUtf8(memoryRef, readUtf8(memoryRef, ptr, len).toLowerCase());
+        }},
+        str_trim(ptr, len) {{
+          // Rust `str::trim` whitespace set (Unicode White_Space), which
+          // differs slightly from JS `String.prototype.trim` (e.g. U+FEFF).
+          const ws = "[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+          const re = new RegExp("^" + ws + "+|" + ws + "+$", "g");
+          return allocWriteUtf8(memoryRef, readUtf8(memoryRef, ptr, len).replace(re, ""));
+        }},
+        str_reverse(ptr, len) {{
+          // Reverse by Unicode code point, matching Rust `chars().rev()`.
+          const text = readUtf8(memoryRef, ptr, len);
+          return allocWriteUtf8(memoryRef, [...text].reverse().join(""));
+        }},
+        str_replace(ptr, len, fromPtr, fromLen, toPtr, toLen) {{
+          const text = readUtf8(memoryRef, ptr, len);
+          const from = readUtf8(memoryRef, fromPtr, fromLen);
+          if (from === "") return allocWriteUtf8(memoryRef, text);
+          const to = readUtf8(memoryRef, toPtr, toLen);
+          return allocWriteUtf8(memoryRef, text.split(from).join(to));
         }},
         trap(code, filePtr, fileLen, line, col, msgPtr, msgLen) {{
           const codeTag = "R" + String(code >>> 0).padStart(3, "0");

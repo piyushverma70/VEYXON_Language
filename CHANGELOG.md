@@ -1,6 +1,13 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.2.1 follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.2.2 follows v1.2.1, which follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+
+## [1.2.2]
+
+- **Installer Window Fix:** The Windows installer window no longer hangs or opens off-screen on smaller displays: it now uses a smaller window that fits a 1024×768 screen, opens visible and centered, and falls back to software rendering when GPU rendering is unavailable.
+- **"Did you mean ...?" Suggestions:** Mistyped names now get a helpful suggestion in plain English — for an undefined variable or function, an unknown standard-library module or function, and an unknown CLI command (for example, `veyxon chek` suggests `check`).
+- **New Project Command:** `veyxon new myapp` creates a `myapp/` folder with a starter `main.ve`, a `README.md`, and a `veyxon.toml` (project name and version). It refuses to overwrite an existing non-empty folder.
+- **New Standard Library Functions:** `string.trim`, `string.reverse`, `string.starts_with`, `string.ends_with`, and `string.replace` (an empty search text leaves the string unchanged), plus `list.reverse` (reverses in place) and `list.contains`. The online playground supports the same seven functions.
 
 ## [1.2.1] — Power Update
 

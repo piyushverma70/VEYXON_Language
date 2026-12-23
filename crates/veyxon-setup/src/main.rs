@@ -22,7 +22,7 @@ use std::process::{Command, ExitCode, Stdio};
 static EMBEDDED_MSI: &[u8] = include_bytes!(env!("VEYXON_EMBEDDED_MSI"));
 pub(crate) const IS_STUB: &str = env!("VEYXON_IS_STUB");
 pub(crate) const VERSION_STR: &str = env!("VEYXON_SETUP_VERSION");
-const VSIX_FILENAME: &str = "veyxon-extension-1.2.1.vsix";
+const VSIX_FILENAME: &str = "veyxon-extension-1.2.2.vsix";
 const LEGACY_ARP_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,7 +386,16 @@ fn run_setup() -> Result<i32, String> {
         && !opts.per_machine
         && opts.install_editors.is_none()
     {
-        return gui::run_gui(opts);
+        match gui::run_gui(opts.clone()) {
+            Ok(code) => return Ok(code),
+            Err(err) => {
+                // The graphical window could not open on this PC.
+                // Never leave a double-click doing nothing: fall back
+                // to the visible passive install instead.
+                eprintln!("installer window unavailable ({err}); continuing with passive install");
+                opts.passive = true;
+            }
+        }
     }
     if interactive
         && opts.action == SetupAction::Install

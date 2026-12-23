@@ -524,3 +524,26 @@ show tensor.to_f32(k)
     .expect_err("data must be List<i32> or List<f64>");
     assert!(bad_data.iter().any(|d| d.code == "S004"));
 }
+
+#[test]
+fn did_you_mean_suggestions_in_english() {
+    let errs = check_source("t.ve", "count = 1\nshow coutn").expect_err("typo var");
+    assert!(
+        errs[0].suggestion.contains("Did you mean 'count'?"),
+        "{:?}",
+        errs[0]
+    );
+    let errs =
+        check_source("t.ve", "use string\nshow string.uppre(\"a\")").expect_err("typo std fn");
+    assert!(
+        errs.iter()
+            .any(|d| d.suggestion.contains("Did you mean 'string.upper'?")),
+        "{errs:?}"
+    );
+    let errs = check_source("t.ve", "use strng\nshow 1").expect_err("typo module");
+    assert!(
+        errs.iter()
+            .any(|d| d.suggestion.contains("Did you mean 'string'?")),
+        "{errs:?}"
+    );
+}

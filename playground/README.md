@@ -24,7 +24,9 @@ arithmetic / comparison / `and` / `or` / `not`, `if` / `else if` / `else`,
 `break` / `continue`, `function` / `return`, lists with indexing and
 `length`, string interpolation `"{x}"`, `#` and `#= =#` comments,
 `use math` / `import math` (`abs`, `min`, `max`, `sqrt`, `pow`),
-`use list` (`length`, `push`, `pop`, `remove`), structs with fields and
+`use list` (`length`, `push`, `pop`, `remove`, `reverse`, `contains`),
+`use string` (`trim`, `reverse`, `starts_with`, `ends_with`, `replace`),
+structs with fields and
 methods, and error values (`return error "msg"`, `if r is error`,
 `r.message`). Errors report the line number. Whole-number division gives a
 whole number, like `i32` in VEYXON.

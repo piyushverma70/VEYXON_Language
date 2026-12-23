@@ -1695,6 +1695,48 @@ impl<'a> Codegen<'a> {
                 );
                 let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
             }
+            "string.trim" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_str_trim(ptr %v{})",
+                    dest.0, args[0].0
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "string.reverse" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_str_reverse(ptr %v{})",
+                    dest.0, args[0].0
+                );
+                block_temps.push((dest, IrType::String));
+            }
+            "string.starts_with" => {
+                let r8 = self.fresh_tmp("ssw8");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_str_starts_with(ptr %v{}, ptr %v{})",
+                    r8, args[0].0, args[1].0
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
+            }
+            "string.ends_with" => {
+                let r8 = self.fresh_tmp("sew8");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_str_ends_with(ptr %v{}, ptr %v{})",
+                    r8, args[0].0, args[1].0
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
+            }
+            "string.replace" => {
+                let _ = writeln!(
+                    out,
+                    "  %v{} = call ptr @veyxon_rt_str_replace(ptr %v{}, ptr %v{}, ptr %v{})",
+                    dest.0, args[0].0, args[1].0, args[2].0
+                );
+                block_temps.push((dest, IrType::String));
+            }
             "time.now" => {
                 let _ = writeln!(
                     out,
@@ -1756,6 +1798,29 @@ impl<'a> Codegen<'a> {
                 if ret_ty.is_heap_ref() {
                     block_temps.push((dest, ret_ty));
                 }
+            }
+            "list.reverse" => {
+                let Some(mv) = get_mut_slot(out, args, arg_types) else {
+                    self.unsupported_mut_target(span, &qualified);
+                    return;
+                };
+                let _ = writeln!(
+                    out,
+                    "  call void @veyxon_rt_list_reverse(ptr %var_{})",
+                    mv.0
+                );
+            }
+            "list.contains" => {
+                let val_ty = arg_types.get(1).copied().unwrap_or(IrType::Unit);
+                let v_reg = format!("%v{}", args[1].0);
+                let packed = self.pack_to_i64(out, &v_reg, val_ty);
+                let r8 = self.fresh_tmp("lhas");
+                let _ = writeln!(
+                    out,
+                    "  {} = call i8 @veyxon_rt_list_contains(ptr %v{}, i64 {})",
+                    r8, args[0].0, packed
+                );
+                let _ = writeln!(out, "  %v{} = icmp ne i8 {}, 0", dest.0, r8);
             }
             "map.set" => {
                 let Some(mv) = get_mut_slot(out, args, arg_types) else {
@@ -2795,6 +2860,11 @@ pub fn emit_llvm_ir_with_debug_and_policy(
     let _ = writeln!(ir, "declare ptr @veyxon_rt_str_upper(ptr)");
     let _ = writeln!(ir, "declare ptr @veyxon_rt_str_lower(ptr)");
     let _ = writeln!(ir, "declare i8 @veyxon_rt_str_contains(ptr, ptr)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_str_trim(ptr)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_str_reverse(ptr)");
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_str_starts_with(ptr, ptr)");
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_str_ends_with(ptr, ptr)");
+    let _ = writeln!(ir, "declare ptr @veyxon_rt_str_replace(ptr, ptr, ptr)");
     let _ = writeln!(ir, "declare ptr @veyxon_rt_sb_new()");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_lit(ptr, ptr, i64)");
     let _ = writeln!(ir, "declare void @veyxon_rt_sb_push_str(ptr, ptr)");
@@ -2831,6 +2901,8 @@ pub fn emit_llvm_ir_with_debug_and_policy(
         ir,
         "declare i64 @veyxon_rt_list_remove(ptr, i32, ptr, i64, i32, i32)"
     );
+    let _ = writeln!(ir, "declare void @veyxon_rt_list_reverse(ptr)");
+    let _ = writeln!(ir, "declare i8 @veyxon_rt_list_contains(ptr, i64)");
     let _ = writeln!(ir, "declare ptr @veyxon_rt_map_new(i8, i8)");
     let _ = writeln!(ir, "declare void @veyxon_rt_map_retain(ptr)");
     let _ = writeln!(ir, "declare void @veyxon_rt_map_release(ptr)");

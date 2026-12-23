@@ -6,7 +6,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=VEYXON_MSI_PATH");
     println!("cargo:rerun-if-env-changed=VEYXON_RELEASE_VERSION");
 
-    let rel_ver = env::var("VEYXON_RELEASE_VERSION").unwrap_or_else(|_| "1.2.1".to_string());
+    let rel_ver = env::var("VEYXON_RELEASE_VERSION").unwrap_or_else(|_| "1.2.2".to_string());
     println!("cargo:rustc-env=VEYXON_SETUP_VERSION={}", rel_ver);
 
     if let Ok(msi_path) = env::var("VEYXON_MSI_PATH") {

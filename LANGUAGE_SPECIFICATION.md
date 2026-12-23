@@ -1,6 +1,6 @@
 # VEYXON Language Specification
 
-**Status:** v1.2.1 Specification (v1.0.0 Stable published 21 December 2026; Easy Setup line adds ranges, nested lists, `i64`/`f32`, return annotations, block comments, `io`/`convert`/`json`, and sandboxed native `fs`/`env`)  
+**Status:** v1.2.2 Specification (v1.0.0 Stable published 21 December 2026; Easy Setup line adds ranges, nested lists, `i64`/`f32`, return annotations, block comments, `io`/`convert`/`json`, and sandboxed native `fs`/`env`)  
 **Labels:** `CONFIRMED` | `PROPOSED` | `OPEN` | `PENDING_FOUNDER_APPROVAL`
 
 > This specification documents the VEYXON programming language as actually implemented and verified across the workspace compiler, interpreter, bytecode VM, LLVM native backend, browser WebAssembly backend, WASI 0.2 backend, and test suite at Milestone 9.5. Unapproved proposals and open design questions are explicitly marked and are **not** frozen without founder approval.
@@ -104,9 +104,9 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 | Module | Functions | Target Availability |
 | --- | --- | --- |
 | `math` | `abs`, `min`, `max`, `sqrt`, `pow` | All backends |
-| `string` | `length`, `upper`, `lower`, `contains` | All backends |
+| `string` | `length`, `upper`, `lower`, `contains`, `trim`, `reverse`, `starts_with`, `ends_with`, `replace` (last five since v1.2.2) | All backends |
 | `time` | `now` | All backends |
-| `list` | `length`, `push`, `pop`, `remove` | All backends |
+| `list` | `length`, `push`, `pop`, `remove`, `reverse`, `contains` (last two since v1.2.2) | All backends |
 | `map` | `new`, `set`, `get`, `contains`, `remove`, `length`, `keys`, `values` | All backends |
 | `io` | `input` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
 | `convert` | `to_number`, `to_int`, `to_string` | Native (Win/Linux/Android), Interpreter, VM (`WASM001` on Web/WASI) |
@@ -129,11 +129,19 @@ Numeric promotion: int+int widens to the wider int, float+float to the wider flo
 - **Namespaced imports (`Q-017`):** `import math` (standard library) and `import helpers` (loads `helpers.ve`, calls via `helpers.fn(...)`). Internals stay private by convention: only functions are imported, top-level statements in imported files do not run. The legacy `use` forms remain supported.
 - **Playground:** `playground/index.html` is a static, no-login browser playground for the core language.
 
+## 7B. v1.2.2 Additions
+
+- **String helpers:** `string.trim(text)` removes leading/trailing whitespace; `string.reverse(text)` reverses the text; `string.starts_with(text, prefix)` and `string.ends_with(text, suffix)` return `Bool`; `string.replace(text, from, to)` replaces every occurrence of `from` with `to`, and an empty `from` returns `text` unchanged.
+- **List helpers:** `list.reverse(xs)` reverses the list **in place** (a mutation, so `xs` must be a `var` binding, like `list.push`); `list.contains(xs, value)` returns `Bool` and does not modify the list.
+- **Project scaffolding:** `veyxon new <name>` creates `<name>/` containing `main.ve`, `README.md`, and `veyxon.toml` (project name and version), and refuses to overwrite an existing non-empty folder.
+- **Playground parity:** the browser playground implements the same seven new functions (`use string` / `import string` included).
+
 ## 8. Diagnostics & Error Model (`CONFIRMED` format, v1.2 Result-style errors)
 
 All stages emit structured diagnostics (`veyxon-diag`) with code, file, line/column, message, and fix hint:
 - `L*`: Lexer errors | `P*`: Parser errors | `M*`: Module/import errors | `S*`: Semantic/type errors
 - `IR*`: Typed IR errors | `VM*`: Bytecode VM errors | `LLVM*`: Native backend errors | `WASM*`: WebAssembly/WASI errors
+- **"Did you mean ...?" suggestions (v1.2.2):** an undefined variable/function, an unknown standard-library module/function, or an unknown CLI command includes the closest known name as a suggestion in plain English, when one is close enough.
 - `R*`: Runtime traps (`R005` overflow, `R006` div/mod zero, `R013` list OOB, `R016` missing map key, `R021`–`R023` capability traps (fs/env sandbox and allowlist), `R036` input end-of-file, `R037` conversion, `R038` JSON, `R024`–`R026` net/http/crypto errors, `R030`–`R035` tensor errors)
 
 ---
