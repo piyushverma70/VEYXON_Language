@@ -23,8 +23,7 @@ All resolved packages from the workspace dependency graph:
 
 | Package | Version | License | Relationship |
 |---------|---------|--------|-------------|
-| ab_glyph | 0.2.33 | Apache-2.0 | transitive |
-| ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | transitive |
+| accesskit | 0.25.2 | MIT OR Apache-2.0 | transitive |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | transitive |
 | ahash | 0.8.17 | MIT OR Apache-2.0 | transitive |
 | android-activity | 0.6.2 | MIT OR Apache-2.0 | transitive |
@@ -51,12 +50,11 @@ All resolved packages from the workspace dependency graph:
 | aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) | transitive |
 | aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | transitive |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | transitive |
-| base64ct | 1.8.3 | Apache-2.0 OR MIT | transitive |
-| bit-set | 0.8.0 | Apache-2.0 OR MIT | transitive |
-| bit-vec | 0.8.0 | Apache-2.0 OR MIT | transitive |
+| bit-set | 0.10.0 | Apache-2.0 OR MIT | transitive |
+| bit-vec | 0.9.1 | Apache-2.0 OR MIT | transitive |
 | bitflags | 1.3.2 | MIT OR Apache-2.0 | transitive |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | transitive |
-| block-buffer | 0.10.4 | MIT OR Apache-2.0 | transitive |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 | transitive |
 | block2 | 0.5.1 | MIT | transitive |
 | block2 | 0.6.2 | MIT | transitive |
 | blocking | 1.7.0 | Apache-2.0 OR MIT | transitive |
@@ -65,35 +63,35 @@ All resolved packages from the workspace dependency graph:
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT | transitive |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | transitive |
 | calloop | 0.13.0 | MIT | transitive |
-| calloop | 0.14.5 | MIT | transitive |
 | calloop-wayland-source | 0.3.0 | MIT | transitive |
-| calloop-wayland-source | 0.4.2 | MIT | transitive |
 | cc | 1.14.0 | MIT OR Apache-2.0 | transitive |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | transitive |
 | cfg_aliases | 0.2.2 | MIT | transitive |
 | cgl | 0.3.2 | MIT / Apache-2.0 | transitive |
 | clipboard-win | 5.5.0 | BSL-1.0 | transitive |
 | cmake | 0.1.58 | MIT OR Apache-2.0 | transitive |
-| codespan-reporting | 0.12.0 | Apache-2.0 | transitive |
+| cmov | 0.5.4 | Apache-2.0 OR MIT | transitive |
+| codespan-reporting | 0.13.1 | Apache-2.0 | transitive |
+| color | 0.3.3 | Apache-2.0 OR MIT | transitive |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | transitive |
-| const-oid | 0.9.6 | Apache-2.0 OR MIT | transitive |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | transitive |
 | core-foundation | 0.9.4 | MIT OR Apache-2.0 | transitive |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | transitive |
 | core-graphics | 0.23.2 | MIT OR Apache-2.0 | transitive |
 | core-graphics-types | 0.1.3 | MIT OR Apache-2.0 | transitive |
-| cpufeatures | 0.2.17 | MIT OR Apache-2.0 | transitive |
+| cpufeatures | 0.3.2 | MIT OR Apache-2.0 | transitive |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 | transitive |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | transitive |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | transitive |
 | crunchy | 0.2.4 | MIT | transitive |
-| crypto-common | 0.1.7 | MIT OR Apache-2.0 | transitive |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | transitive |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT | transitive |
 | cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | transitive |
-| curve25519-dalek | 4.1.3 | BSD-3-Clause | transitive |
+| curve25519-dalek | 5.1.0 | BSD-3-Clause | transitive |
 | curve25519-dalek-derive | 0.1.1 | MIT OR Apache-2.0 | transitive |
 | data-url | 0.3.2 | MIT OR Apache-2.0 | transitive |
-| der | 0.7.10 | Apache-2.0 OR MIT | transitive |
 | deranged | 0.5.9 | MIT OR Apache-2.0 | transitive |
-| digest | 0.10.7 | MIT OR Apache-2.0 | transitive |
+| digest | 0.11.3 | MIT OR Apache-2.0 | transitive |
 | dispatch | 0.2.0 | MIT | transitive |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | transitive |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | transitive |
@@ -102,23 +100,24 @@ All resolved packages from the workspace dependency graph:
 | downcast-rs | 1.2.1 | MIT OR Apache-2.0 | transitive |
 | dpi | 0.1.2 | Apache-2.0 AND MIT | transitive |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | transitive |
-| ecolor | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| ed25519 | 2.2.3 | Apache-2.0 OR MIT | transitive |
-| ed25519-dalek | 2.2.0 | BSD-3-Clause | direct |
-| eframe | 0.32.3 | MIT OR Apache-2.0 | direct |
-| egui | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| egui-wgpu | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| egui-winit | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| egui_extras | 0.32.3 | MIT OR Apache-2.0 | direct |
-| egui_glow | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| emath | 0.32.3 | MIT OR Apache-2.0 | transitive |
+| ecolor | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| ed25519 | 3.0.0 | Apache-2.0 OR MIT | transitive |
+| ed25519-dalek | 3.0.0 | BSD-3-Clause | direct |
+| eframe | 0.38.1 | MIT OR Apache-2.0 | direct |
+| egui | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| egui-wgpu | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| egui-winit | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| egui_extras | 0.38.1 | MIT OR Apache-2.0 | direct |
+| egui_glow | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| either | 1.19.0 | MIT OR Apache-2.0 | transitive |
+| emath | 0.38.1 | MIT OR Apache-2.0 | transitive |
 | endi | 1.1.1 | MIT | transitive |
-| enum-map | 2.7.3 | MIT OR Apache-2.0 | transitive |
-| enum-map-derive | 0.17.0 | MIT OR Apache-2.0 | transitive |
+| enum-map | 3.1.0 | MIT OR Apache-2.0 | transitive |
+| enum-map-derive | 1.0.1 | MIT OR Apache-2.0 | transitive |
 | enumflags2 | 0.7.12 | MIT OR Apache-2.0 | transitive |
 | enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | transitive |
-| epaint | 0.32.3 | MIT OR Apache-2.0 | transitive |
-| epaint_default_fonts | 0.32.3 | (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0 | transitive |
+| epaint | 0.38.1 | MIT OR Apache-2.0 | transitive |
+| epaint_default_fonts | 0.38.1 | (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0 | transitive |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | transitive |
 | errno | 0.3.15 | MIT OR Apache-2.0 | transitive |
 | error-code | 3.4.0 | BSL-1.0 | transitive |
@@ -128,13 +127,18 @@ All resolved packages from the workspace dependency graph:
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | transitive |
 | fax | 0.2.7 | MIT | transitive |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | transitive |
-| fiat-crypto | 0.2.9 | MIT OR Apache-2.0 OR BSD-1-Clause | transitive |
+| fearless_simd | 1.4.0 | Apache-2.0 OR MIT | transitive |
+| fearless_simd_macros | 0.1.0 | Apache-2.0 OR MIT | transitive |
+| fiat-crypto | 0.3.0 | MIT OR Apache-2.0 OR BSD-1-Clause | transitive |
 | filetime | 0.2.30 | MIT OR Apache-2.0 | transitive |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | transitive |
+| fixedbitset | 0.5.9 | MIT OR Apache-2.0 | transitive |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | direct |
 | float-cmp | 0.9.0 | MIT | transitive |
 | fluent-uri | 0.1.4 | MIT | transitive |
 | foldhash | 0.1.5 | Zlib | transitive |
+| foldhash | 0.2.0 | Zlib | transitive |
+| font-types | 0.12.7 | MIT OR Apache-2.0 | transitive |
 | foreign-types | 0.5.0 | MIT OR Apache-2.0 | transitive |
 | foreign-types-macros | 0.2.4 | MIT OR Apache-2.0 | transitive |
 | foreign-types-shared | 0.3.1 | MIT OR Apache-2.0 | transitive |
@@ -146,26 +150,27 @@ All resolved packages from the workspace dependency graph:
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 | transitive |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | transitive |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | transitive |
-| generic-array | 0.14.7 | MIT | transitive |
 | gethostname | 1.1.0 | Apache-2.0 | transitive |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 | direct |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | transitive |
 | getrandom | 0.4.4 | MIT OR Apache-2.0 | transitive |
 | gl_generator | 0.14.0 | Apache-2.0 | transitive |
-| glow | 0.16.0 | MIT OR Apache-2.0 OR Zlib | transitive |
+| glifo | 0.5.0 | Apache-2.0 OR MIT | transitive |
+| glow | 0.17.0 | MIT OR Apache-2.0 OR Zlib | transitive |
 | glutin | 0.32.3 | Apache-2.0 | transitive |
 | glutin-winit | 0.5.0 | MIT | transitive |
 | glutin_egl_sys | 0.7.1 | Apache-2.0 | transitive |
 | glutin_glx_sys | 0.6.1 | Apache-2.0 | transitive |
 | glutin_wgl_sys | 0.6.1 | Apache-2.0 | transitive |
+| guillotiere | 0.7.0 | MIT OR Apache-2.0 | transitive |
 | half | 2.7.1 | MIT OR Apache-2.0 | transitive |
+| harfrust | 0.15.0 | MIT | transitive |
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | transitive |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 | transitive |
-| heck | 0.5.0 | MIT OR Apache-2.0 | transitive |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 | transitive |
 | hex | 0.4.3 | MIT OR Apache-2.0 | transitive |
-| hexf-parse | 0.2.1 | CC0-1.0 | transitive |
-| hmac | 0.12.1 | MIT OR Apache-2.0 | direct |
+| hmac | 0.13.0 | MIT OR Apache-2.0 | direct |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | transitive |
 | icu_collections | 2.4.0 | Unicode-3.0 | transitive |
 | icu_locale_core | 2.4.0 | Unicode-3.0 | transitive |
 | icu_normalizer | 2.4.0 | Unicode-3.0 | transitive |
@@ -176,8 +181,9 @@ All resolved packages from the workspace dependency graph:
 | idna | 1.1.0 | MIT OR Apache-2.0 | transitive |
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | transitive |
 | image | 0.25.10 | MIT OR Apache-2.0 | transitive |
-| imagesize | 0.13.0 | MIT | transitive |
+| imagesize | 0.15.0 | MIT | transitive |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | transitive |
+| itertools | 0.15.0 | MIT OR Apache-2.0 | transitive |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | transitive |
 | jni | 0.22.5 | MIT OR Apache-2.0 | transitive |
 | jni-macros | 0.22.5 | MIT OR Apache-2.0 | transitive |
@@ -187,11 +193,12 @@ All resolved packages from the workspace dependency graph:
 | jobserver | 0.1.36 | MIT OR Apache-2.0 | transitive |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 | transitive |
 | khronos_api | 3.1.0 | Apache-2.0 | transitive |
-| kurbo | 0.11.3 | Apache-2.0 OR MIT | transitive |
+| kurbo | 0.13.2 | Apache-2.0 OR MIT | transitive |
 | libc | 0.2.191 | MIT OR Apache-2.0 | transitive |
 | libloading | 0.8.9 | ISC | transitive |
 | libm | 0.2.16 | MIT | transitive |
 | libredox | 0.1.25 | MIT | transitive |
+| linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | transitive |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
 | linux-raw-sys | 0.4.15 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
 | litemap | 0.8.3 | Unicode-3.0 | transitive |
@@ -206,11 +213,13 @@ All resolved packages from the workspace dependency graph:
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | transitive |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | transitive |
 | moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 | transitive |
-| naga | 25.0.1 | MIT OR Apache-2.0 | transitive |
+| naga | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| naga-types | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | ndk | 0.9.0 | MIT OR Apache-2.0 | transitive |
 | ndk-context | 0.1.1 | MIT OR Apache-2.0 | transitive |
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 | transitive |
 | nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | transitive |
+| nom | 8.0.0 | MIT | transitive |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | transitive |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | transitive |
 | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | transitive |
@@ -236,30 +245,33 @@ All resolved packages from the workspace dependency graph:
 | objc2-quartz-core | 0.2.2 | MIT | transitive |
 | objc2-symbols | 0.2.2 | MIT | transitive |
 | objc2-ui-kit | 0.2.2 | MIT | transitive |
+| objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | transitive |
 | objc2-uniform-type-identifiers | 0.2.2 | MIT | transitive |
 | objc2-user-notifications | 0.2.2 | MIT | transitive |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | transitive |
 | orbclient | 0.3.55 | MIT | transitive |
 | ordered-stream | 0.2.1 | MIT OR Apache-2.0 | transitive |
-| owned_ttf_parser | 0.25.3 | Apache-2.0 | transitive |
+| os_pipe | 1.2.4 | MIT | transitive |
 | parking | 2.2.1 | Apache-2.0 OR MIT | transitive |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | transitive |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | transitive |
 | pem | 3.0.6 | MIT | transitive |
+| peniko | 0.6.1 | Apache-2.0 OR MIT | transitive |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | transitive |
+| petgraph | 0.8.3 | MIT OR Apache-2.0 | transitive |
 | pico-args | 0.5.0 | MIT | transitive |
 | pin-project | 1.2.0 | Apache-2.0 OR MIT | transitive |
 | pin-project-internal | 1.2.0 | Apache-2.0 OR MIT | transitive |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | transitive |
 | piper | 0.2.5 | MIT OR Apache-2.0 | transitive |
-| pkcs8 | 0.10.2 | Apache-2.0 OR MIT | transitive |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | transitive |
 | plain | 0.2.3 | MIT OR Apache-2.0 | transitive |
-| png | 0.17.16 | MIT OR Apache-2.0 | transitive |
 | png | 0.18.1 | MIT OR Apache-2.0 | transitive |
 | polling | 3.12.0 | Apache-2.0 OR MIT | transitive |
 | pollster | 0.4.0 | Apache-2.0/MIT | transitive |
+| polycool | 0.4.0 | MIT OR Apache-2.0 | transitive |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | transitive |
+| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | transitive |
 | potential_utf | 0.1.6 | Unicode-3.0 | transitive |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 | transitive |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | transitive |
@@ -274,19 +286,20 @@ All resolved packages from the workspace dependency graph:
 | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | transitive |
 | rand | 0.9.5 | MIT OR Apache-2.0 | transitive |
 | rand_chacha | 0.9.0 | MIT OR Apache-2.0 | transitive |
-| rand_core | 0.6.4 | MIT OR Apache-2.0 | transitive |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 | transitive |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 | transitive |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | transitive |
 | rcgen | 0.13.2 | MIT OR Apache-2.0 | direct |
+| read-fonts | 0.46.0 | MIT OR Apache-2.0 | transitive |
 | redox_syscall | 0.4.1 | MIT | transitive |
 | redox_syscall | 0.5.18 | MIT | transitive |
 | redox_syscall | 0.9.5 | MIT | transitive |
 | renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | transitive |
-| resvg | 0.45.1 | Apache-2.0 OR MIT | transitive |
+| resvg | 0.50.0 | Apache-2.0 OR MIT | transitive |
 | rfd | 0.15.4 | MIT | direct |
 | rgb | 0.8.53 | MIT | transitive |
 | ring | 0.17.14 | Apache-2.0 AND ISC | transitive |
-| roxmltree | 0.20.0 | MIT OR Apache-2.0 | transitive |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 | transitive |
 | rustc-hash | 1.1.0 | Apache-2.0/MIT | transitive |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT | transitive |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | transitive |
@@ -298,43 +311,40 @@ All resolved packages from the workspace dependency graph:
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | transitive |
 | scoped-tls | 1.0.1 | MIT OR Apache-2.0 | transitive |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | transitive |
+| self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | transitive |
 | semver | 1.0.28 | MIT OR Apache-2.0 | direct |
+| send_wrapper | 0.6.0 | MIT OR Apache-2.0 | transitive |
 | serde | 1.0.230 | MIT OR Apache-2.0 | direct |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 | transitive |
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 | transitive |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | direct |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 | transitive |
 | serde_spanned | 0.6.9 | MIT OR Apache-2.0 | transitive |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 | direct |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | direct |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | transitive |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | transitive |
-| signature | 2.2.0 | Apache-2.0 OR MIT | transitive |
+| signature | 3.0.0 | Apache-2.0 OR MIT | transitive |
 | simd-adler32 | 0.3.10 | MIT | transitive |
 | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT | transitive |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | transitive |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT | transitive |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | transitive |
+| skrifa | 0.49.0 | MIT OR Apache-2.0 | transitive |
 | slab | 0.4.12 | MIT | transitive |
 | slotmap | 1.1.1 | Zlib | transitive |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 | transitive |
 | smithay-client-toolkit | 0.19.2 | MIT | transitive |
-| smithay-client-toolkit | 0.20.0 | MIT | transitive |
-| smithay-clipboard | 0.7.3 | MIT | transitive |
 | smol_str | 0.2.2 | MIT OR Apache-2.0 | transitive |
-| spki | 0.7.3 | Apache-2.0 OR MIT | transitive |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | transitive |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | transitive |
 | strict-num | 0.1.1 | MIT | transitive |
-| strum | 0.26.3 | MIT | transitive |
-| strum_macros | 0.26.4 | MIT | transitive |
 | subtle | 2.6.1 | BSD-3-Clause | direct |
-| svgtypes | 0.15.3 | Apache-2.0 OR MIT | transitive |
+| svgtypes | 0.16.2 | Apache-2.0 OR MIT | transitive |
 | syn | 2.0.119 | MIT OR Apache-2.0 | transitive |
 | syn | 3.0.10 | MIT OR Apache-2.0 | transitive |
 | synstructure | 0.14.0 | MIT | transitive |
 | tar | 0.4.47 | MIT OR Apache-2.0 | direct |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | transitive |
-| termcolor | 1.4.1 | Unlicense OR MIT | transitive |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | transitive |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | transitive |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | transitive |
@@ -342,8 +352,8 @@ All resolved packages from the workspace dependency graph:
 | tiff | 0.11.3 | MIT | transitive |
 | time | 0.3.55 | MIT OR Apache-2.0 | transitive |
 | time-core | 0.1.9 | MIT OR Apache-2.0 | transitive |
-| tiny-skia | 0.11.4 | BSD-3-Clause | transitive |
-| tiny-skia-path | 0.11.4 | BSD-3-Clause | transitive |
+| tiny-skia | 0.12.0 | BSD-3-Clause | transitive |
+| tiny-skia-path | 0.12.0 | BSD-3-Clause | transitive |
 | tinystr | 0.8.5 | Unicode-3.0 | transitive |
 | tokio | 1.55.0 | MIT | transitive |
 | toml | 0.8.23 | MIT OR Apache-2.0 | direct |
@@ -356,21 +366,25 @@ All resolved packages from the workspace dependency graph:
 | tracing | 0.1.45 | MIT | transitive |
 | tracing-attributes | 0.1.32 | MIT | transitive |
 | tracing-core | 0.1.37 | MIT | transitive |
-| ttf-parser | 0.25.1 | MIT OR Apache-2.0 | transitive |
+| tree_magic_mini | 3.2.2 | MIT | transitive |
 | type-map | 0.5.1 | MIT OR Apache-2.0 | transitive |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | transitive |
 | uds_windows | 1.2.1 | MIT | transitive |
+| unicode-general-category | 1.1.0 | Apache-2.0 | transitive |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | transitive |
+| unicode-properties | 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | transitive |
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | transitive |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | transitive |
 | untrusted | 0.9.0 | ISC | transitive |
 | ureq | 2.12.1 | MIT OR Apache-2.0 | direct |
 | url | 2.5.9 | MIT OR Apache-2.0 | transitive |
 | urlencoding | 2.1.3 | MIT | transitive |
-| usvg | 0.45.1 | Apache-2.0 OR MIT | transitive |
+| usvg | 0.50.0 | Apache-2.0 OR MIT | transitive |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | transitive |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | transitive |
 | uuid | 1.29.3 | Apache-2.0 OR MIT | transitive |
+| vello_common | 0.4.0 | Apache-2.0 OR MIT | transitive |
+| vello_cpu | 0.4.0 | Apache-2.0 OR MIT | transitive |
 | version_check | 0.9.5 | MIT OR Apache-2.0 | transitive |
 | veyxon-backend-llvm | 1.1.1 | MIT OR Apache-2.0 | workspace |
 | veyxon-backend-wasm | 1.1.1 | MIT OR Apache-2.0 | workspace |
@@ -402,27 +416,21 @@ All resolved packages from the workspace dependency graph:
 | wayland-csd-frame | 0.3.0 | MIT | transitive |
 | wayland-cursor | 0.31.14 | MIT | transitive |
 | wayland-protocols | 0.32.13 | MIT | transitive |
-| wayland-protocols-experimental | 20250721.0.1 | MIT | transitive |
-| wayland-protocols-misc | 0.3.12 | MIT | transitive |
 | wayland-protocols-plasma | 0.3.12 | MIT | transitive |
 | wayland-protocols-wlr | 0.3.12 | MIT | transitive |
 | wayland-scanner | 0.31.11 | MIT | transitive |
 | wayland-sys | 0.31.11 | MIT | transitive |
 | web-sys | 0.3.107 | MIT OR Apache-2.0 | transitive |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | transitive |
-| webbrowser | 1.2.8 | MIT OR Apache-2.0 | transitive |
-| webpki-roots | 0.26.11 | CDLA-Permissive-2.0 | direct |
-| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | transitive |
+| webpki-roots | 0.26.11 | CDLA-Permissive-2.0 | transitive |
+| webpki-roots | 1.0.12 | CDLA-Permissive-2.0 | direct |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | transitive |
-| wgpu | 25.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-core | 25.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-core-deps-windows-linux-android | 25.0.0 | MIT OR Apache-2.0 | transitive |
-| wgpu-hal | 25.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-types | 25.0.0 | MIT OR Apache-2.0 | transitive |
-| winapi | 0.3.9 | MIT OR Apache-2.0 | transitive |
-| winapi-i686-pc-windows-gnu | 0.4.0 | MIT OR Apache-2.0 | transitive |
-| winapi-util | 0.1.11 | Unlicense OR MIT | transitive |
-| winapi-x86_64-pc-windows-gnu | 0.4.0 | MIT OR Apache-2.0 | transitive |
+| wgpu | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| wgpu-core | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| wgpu-core-deps-windows-linux-android | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | transitive |
+| wgpu-types | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.100.0 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.101.0 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | transitive |
@@ -443,6 +451,7 @@ All resolved packages from the workspace dependency graph:
 | winnow | 0.7.15 | MIT | transitive |
 | winnow | 1.0.5 | MIT | transitive |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
+| wl-clipboard-rs | 0.9.5 | MIT OR Apache-2.0 | transitive |
 | writeable | 0.6.4 | Unicode-3.0 | transitive |
 | x11-dl | 2.21.0 | MIT | transitive |
 | x11rb | 0.13.2 | MIT OR Apache-2.0 | transitive |
@@ -452,7 +461,6 @@ All resolved packages from the workspace dependency graph:
 | xkbcommon-dl | 0.4.2 | MIT | transitive |
 | xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | transitive |
 | xml-rs | 0.8.29 | MIT | transitive |
-| xmlwriter | 0.1.0 | MIT | transitive |
 | yasna | 0.5.2 | MIT OR Apache-2.0 | transitive |
 | yoke | 0.8.4 | Unicode-3.0 | transitive |
 | yoke-derive | 0.8.4 | Unicode-3.0 | transitive |
