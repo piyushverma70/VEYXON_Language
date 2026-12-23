@@ -1,6 +1,6 @@
 # VEYXON Language Specification
 
-**Status:** v1.1.2 Specification (v1.0.0 Stable published 21 December 2026; Easy Setup line adds ranges, nested lists, `i64`/`f32`, return annotations, block comments, `io`/`convert`/`json`, and sandboxed native `fs`/`env`)  
+**Status:** v1.2.0 Specification (v1.0.0 Stable published 21 December 2026; Easy Setup line adds ranges, nested lists, `i64`/`f32`, return annotations, block comments, `io`/`convert`/`json`, and sandboxed native `fs`/`env`)  
 **Labels:** `CONFIRMED` | `PROPOSED` | `OPEN` | `PENDING_FOUNDER_APPROVAL`
 
 > This specification documents the VEYXON programming language as actually implemented and verified across the workspace compiler, interpreter, bytecode VM, LLVM native backend, browser WebAssembly backend, WASI 0.2 backend, and test suite at Milestone 9.5. Unapproved proposals and open design questions are explicitly marked and are **not** frozen without founder approval.
