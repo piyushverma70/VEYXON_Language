@@ -1,8 +1,8 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.2.0 follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.2.1 follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
 
-## [1.2.0] — Power Update
+## [1.2.1] — Power Update
 
 - **New File Extension `.ve`:** VEYXON source files now use `.ve` instead of `.vy` — compiler, editor extension, examples, docs and playground all updated. Rename existing files from `name.vy` to `name.ve`.
 

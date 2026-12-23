@@ -226,7 +226,7 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{B6C
         assert!(is_upgrade(Some("0.9"), "1.0.0"));
         assert!(is_upgrade(None, "1.1.0"));
         assert!(!is_upgrade(Some("1.1.0"), "1.1.0"));
-        assert!(!is_upgrade(Some("1.2.0"), "1.1.0"));
+        assert!(!is_upgrade(Some("1.2.1"), "1.1.0"));
         assert!(!is_upgrade(Some("v1.1.0"), "1.1.0"));
     }
 
