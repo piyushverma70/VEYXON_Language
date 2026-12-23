@@ -21,8 +21,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ls -lh bundle
-          rm -f bundle/*sbom*.json
+          ls -lh bundle/release-1.2.1
+          rm -f bundle/release-1.2.1/*sbom*.json
           cat > notes.txt <<'NOTES'
           VEYXON 1.2.1 - Power Update
 
@@ -36,5 +36,5 @@ jobs:
 
           Binaries are currently unsigned; SHA-256 checksums verify download integrity. Code-signing is planned for a future release. The installer collects no personal data, sends no telemetry, and makes no network calls.
           NOTES
-          gh release create v1.2.1 bundle/* --repo piyushverma70/VEYXON_Language --latest --title "VEYXON 1.2.1 - Power Update" --notes-file notes.txt
+          gh release create v1.2.1 bundle/release-1.2.1/* --repo piyushverma70/VEYXON_Language --latest --title "VEYXON 1.2.1 - Power Update" --notes-file notes.txt
           gh release view v1.2.1 --repo piyushverma70/VEYXON_Language
