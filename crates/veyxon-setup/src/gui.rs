@@ -35,7 +35,7 @@ const WARN: egui::Color32 = egui::Color32::from_rgb(0xFB, 0xBF, 0x24);
 const SUCCESS: egui::Color32 = egui::Color32::from_rgb(0x34, 0xD3, 0x99);
 const SUCCESS_FILL: egui::Color32 = egui::Color32::from_rgb(0x16, 0xA3, 0x4A);
 
-const LOGO_PNG: &[u8] = include_bytes!("../../../editors/veyxon-language-support/icon.png");
+const MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/veyxon-mark.svg");
 const STEPS: [&str; 5] = ["Welcome", "Options", "Editors", "Install", "Finish"];
 const BTN: egui::Vec2 = egui::vec2(118.0, 36.0);
 
@@ -115,28 +115,6 @@ fn circular_loader(ui: &mut egui::Ui, fraction: f32) {
     ui.ctx().request_repaint();
 }
 
-/// The real VEYXON logo as a texture, decoded from the bundled PNG
-/// with eframe's built-in PNG support (no extra image dependency).
-fn logo_image(ui: &mut egui::Ui, size: f32) {
-    let ctx = ui.ctx().clone();
-    let id = egui::Id::unique("veyxon-logo");
-    let texture = ctx.data_mut(|data| {
-        if let Some(texture) = data.get_temp::<egui::TextureHandle>(id) {
-            return texture;
-        }
-        let icon = eframe::icon_data::from_png_bytes(LOGO_PNG)
-            .expect("bundled VEYXON logo is a valid PNG");
-        let image = egui::ColorImage::from_rgba_unmultiplied(
-            [icon.width as usize, icon.height as usize],
-            &icon.rgba,
-        );
-        let texture = ctx.load_texture("veyxon-logo", image, egui::TextureOptions::LINEAR);
-        data.insert_temp(id, texture.clone());
-        texture
-    });
-    ui.image((texture.id(), egui::vec2(size, size)));
-}
-
 enum Msg {
     Editors(Vec<DetectedEditor>),
     Progress(f32, String),
@@ -144,34 +122,18 @@ enum Msg {
 }
 
 pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
+    // Window creation exactly as in v1.1.2, the last release whose
+    // setup window was verified to open on the test PC: glow/OpenGL
+    // renderer (eframe default), no window icon, fixed 820x540
+    // non-resizable viewport. The v1.2.x changes here (window icon
+    // from the logo PNG, wgpu renderer, centered/persist flags) left
+    // the window created but never visible on that PC.
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("VEYXON Setup")
-            .with_icon(std::sync::Arc::new(
-                eframe::icon_data::from_png_bytes(LOGO_PNG)
-                    .expect("bundled VEYXON logo is a valid PNG"),
-            ))
-            // Fit small screens (e.g. 1024x768, also at 125% scaling):
-            // a minimum size larger than the work area can leave the
-            // window off-screen or never shown.
-            .with_inner_size([760.0, 500.0])
-            .with_min_inner_size([700.0, 460.0])
-            .with_resizable(true)
-            .with_visible(true),
-        // wgpu renderer (DirectX 12 on Windows), NOT OpenGL/glow:
-        // on the founder's AMD integrated graphics the OpenGL path
-        // hung before creating any window (v1.2.1), and forcing
-        // software rendering (HardwareAcceleration::Off) made glutin
-        // find no matching config and panic inside eframe (v1.2.2).
-        renderer: eframe::Renderer::Wgpu,
-        centered: true,
-        // Return control when the window closes so the caller can
-        // report errors / fall back instead of the process ending
-        // silently inside the event loop.
-        run_and_return: true,
-        // Never restore a saved window position: a stale off-screen
-        // position makes a double-click look like nothing happened.
-        persist_window: false,
+            .with_inner_size([820.0, 540.0])
+            .with_min_inner_size([820.0, 540.0])
+            .with_resizable(false),
         ..Default::default()
     };
     // eframe can panic while creating the graphics context (it did
@@ -519,7 +481,10 @@ impl eframe::App for App {
 impl App {
     fn rail(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            logo_image(ui, 40.0);
+            ui.add(
+                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
+                    .fit_to_exact_size(egui::vec2(40.0, 40.0)),
+            );
             ui.vertical(|ui| {
                 ui.label(
                     egui::RichText::new("VEYXON")
@@ -643,7 +608,10 @@ impl App {
     fn welcome(&mut self, ui: &mut egui::Ui) {
         ui.add_space(18.0);
         ui.horizontal(|ui| {
-            logo_image(ui, 72.0);
+            ui.add(
+                egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
+                    .fit_to_exact_size(egui::vec2(72.0, 72.0)),
+            );
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.label(
