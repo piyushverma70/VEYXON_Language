@@ -36,6 +36,9 @@ const SUCCESS: egui::Color32 = egui::Color32::from_rgb(0x34, 0xD3, 0x99);
 const SUCCESS_FILL: egui::Color32 = egui::Color32::from_rgb(0x16, 0xA3, 0x4A);
 
 const MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/veyxon-mark.svg");
+/// Real VEYXON logo as raw 64x64 RGBA for the window/titlebar icon,
+/// so Windows does not show its default hexagon placeholder.
+const ICON_RGBA: &[u8] = include!("icon_data.rs");
 const STEPS: [&str; 5] = ["Welcome", "Options", "Editors", "Install", "Finish"];
 const BTN: egui::Vec2 = egui::vec2(118.0, 36.0);
 
@@ -133,7 +136,12 @@ pub(crate) fn run_gui(opts: SetupOptions) -> Result<i32, String> {
             .with_title("VEYXON Setup")
             .with_inner_size([820.0, 540.0])
             .with_min_inner_size([820.0, 540.0])
-            .with_resizable(false),
+            .with_resizable(false)
+            .with_icon(egui::IconData {
+                rgba: ICON_RGBA.to_vec(),
+                width: 64,
+                height: 64,
+            }),
         ..Default::default()
     };
     // eframe can panic while creating the graphics context (it did
@@ -443,12 +451,19 @@ impl eframe::App for App {
                     .fill(BG)
                     .inner_margin(egui::Margin::symmetric(40, 34)),
             )
-            .show(ui, |ui| match self.step {
-                0 => self.welcome(ui),
-                1 => self.options(ui),
-                2 => self.editors_step(ui),
-                3 => self.installing(ui),
-                _ => self.finish(ui),
+            .show(ui, |ui| {
+                // Every step scrolls vertically: on the Welcome step
+                // with an existing install, the Uninstall card was cut
+                // off at the bottom with no way to reach it.
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.step {
+                        0 => self.welcome(ui),
+                        1 => self.options(ui),
+                        2 => self.editors_step(ui),
+                        3 => self.installing(ui),
+                        _ => self.finish(ui),
+                    });
             });
 
         if self.confirm_cancel {
@@ -606,11 +621,11 @@ impl App {
     }
 
     fn welcome(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(18.0);
+        ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add(
                 egui::Image::from_bytes("bytes://veyxon-mark.svg", MARK_SVG)
-                    .fit_to_exact_size(egui::vec2(72.0, 72.0)),
+                    .fit_to_exact_size(egui::vec2(60.0, 60.0)),
             );
             ui.add_space(8.0);
             ui.vertical(|ui| {
@@ -632,7 +647,7 @@ impl App {
                 );
             });
         });
-        ui.add_space(26.0);
+        ui.add_space(16.0);
         if let Some(existing) = self.existing.clone() {
             let version = existing.version.as_deref().unwrap_or("an earlier version");
             let where_ = existing
@@ -816,7 +831,7 @@ impl App {
             ui.add_space(6.0);
             ui.label(
                 egui::RichText::new(
-                    "⚠ This folder already contains other files. VEYXON will be \
+                    "Note: this folder already contains other files. VEYXON will be \
                      installed into it alongside them.",
                 )
                 .size(12.5)
@@ -1029,9 +1044,10 @@ impl App {
         });
         ui.add_space(24.0);
         if let Some(summary) = &self.summary {
-            let rows: Vec<(String, egui::Color32)> = {
+            let rows: Vec<(Option<bool>, String, egui::Color32)> = {
                 let mut v = vec![
                     (
+                        None,
                         match self.action_done {
                             SetupAction::Repair => {
                                 format!("Repaired at  {}", summary.target_dir.display())
@@ -1044,6 +1060,7 @@ impl App {
                         TEXT,
                     ),
                     (
+                        None,
                         if self.opts.per_machine {
                             "Scope  For everyone".into()
                         } else {
@@ -1052,6 +1069,7 @@ impl App {
                         TEXT,
                     ),
                     (
+                        None,
                         if self.opts.add_to_path {
                             "PATH  Added — `veyxon` works in any new terminal".into()
                         } else {
@@ -1063,13 +1081,15 @@ impl App {
                 for outcome in &summary.editor_outcomes {
                     if outcome.success {
                         v.push((
-                            format!("✓  Extension installed in {}", outcome.display_name),
+                            Some(true),
+                            format!("Extension installed in {}", outcome.display_name),
                             SUCCESS,
                         ));
                     } else {
                         v.push((
+                            Some(false),
                             format!(
-                                "⚠  Extension could not be installed in {} — install it later from the editors folder.",
+                                "Extension could not be installed in {} — install it later from the editors folder.",
                                 outcome.display_name
                             ),
                             WARN,
@@ -1085,8 +1105,30 @@ impl App {
                 .inner_margin(16.0)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    for (line, color) in rows {
-                        ui.label(egui::RichText::new(line).size(13.5).color(color));
+                    for (badge, line, color) in rows {
+                        ui.horizontal(|ui| {
+                            // Drawn circular tick / warning badge; the
+                            // ✓/⚠ glyphs rendered as tofu rectangles.
+                            match badge {
+                                Some(true) => step_badge(ui, StepState::Done, 18.0),
+                                Some(false) => {
+                                    let (rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(18.0, 18.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().circle_filled(rect.center(), 8.1, WARN);
+                                    ui.painter().text(
+                                        rect.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        "!",
+                                        egui::FontId::proportional(12.0),
+                                        egui::Color32::BLACK,
+                                    );
+                                }
+                                None => {}
+                            }
+                            ui.label(egui::RichText::new(line).size(13.5).color(color));
+                        });
                         ui.add_space(5.0);
                     }
                 });
@@ -1165,10 +1207,16 @@ fn option_card(ui: &mut egui::Ui, selected: bool, title: &str, badge: &str, desc
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new(if selected { "◉" } else { "○" })
-                        .size(16.0)
-                        .color(if selected { ACCENT } else { MUTED }),
+                // Drawn radio circle: the ◉/○ glyphs are missing from
+                // the bundled font and rendered as tofu rectangles.
+                step_badge(
+                    ui,
+                    if selected {
+                        StepState::Current
+                    } else {
+                        StepState::Upcoming
+                    },
+                    18.0,
                 );
                 ui.label(egui::RichText::new(title).size(16.0).strong().color(TEXT));
                 if !badge.is_empty() {
