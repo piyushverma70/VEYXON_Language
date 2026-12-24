@@ -362,5 +362,16 @@ jobs:
           COUNT="$(find bundle/release-1.2.3 -maxdepth 1 -type f | wc -l)"
           echo "Release assets to publish: ${COUNT}"
           test "${COUNT}" -eq 6
-          gh release create v1.2.3 bundle/release-1.2.3/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.2.3" --notes-file RELEASE_NOTES.md
+          if gh release view v1.2.3 --repo piyushverma70/VEYXON_Language >/dev/null 2>&1; then
+            gh release upload v1.2.3 bundle/release-1.2.3/* --repo piyushverma70/VEYXON_Language --clobber
+            gh release edit v1.2.3 --repo piyushverma70/VEYXON_Language --latest --title "VEYXON v1.2.3" --notes-file bundle/release-1.2.3/RELEASE_NOTES.md
+            for ASSET in $(gh release view v1.2.3 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets[].name'); do
+              if [ ! -f "bundle/release-1.2.3/${ASSET}" ]; then
+                gh release delete-asset v1.2.3 "${ASSET}" --repo piyushverma70/VEYXON_Language --yes
+              fi
+            done
+          else
+            gh release create v1.2.3 bundle/release-1.2.3/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.2.3" --notes-file RELEASE_NOTES.md
+          fi
           gh release view v1.2.3 --repo piyushverma70/VEYXON_Language --json url,tagName,assets
+          test "$(gh release view v1.2.3 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets | length')" -eq 6
