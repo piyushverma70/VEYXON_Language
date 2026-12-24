@@ -26,14 +26,12 @@ All resolved packages from the workspace dependency graph:
 | accesskit | 0.25.2 | MIT OR Apache-2.0 | transitive |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | transitive |
 | ahash | 0.8.17 | MIT OR Apache-2.0 | transitive |
-| allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | transitive |
 | android-activity | 0.6.2 | MIT OR Apache-2.0 | transitive |
 | android_system_properties | 0.1.7 | MIT OR Apache-2.0 | transitive |
 | arboard | 3.7.0 | MIT OR Apache-2.0 | transitive |
 | arrayref | 0.3.9 | BSD-2-Clause | transitive |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 | transitive |
 | as-raw-xcb-connection | 1.0.1 | MIT OR Apache-2.0 | transitive |
-| ash | 0.38.0+1.3.281 | MIT OR Apache-2.0 | transitive |
 | ashpd | 0.11.1 | MIT | transitive |
 | async-broadcast | 0.7.2 | MIT OR Apache-2.0 | transitive |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT | transitive |
@@ -164,12 +162,10 @@ All resolved packages from the workspace dependency graph:
 | glutin_egl_sys | 0.7.1 | Apache-2.0 | transitive |
 | glutin_glx_sys | 0.6.1 | Apache-2.0 | transitive |
 | glutin_wgl_sys | 0.6.1 | Apache-2.0 | transitive |
-| gpu-allocator | 0.28.0 | MIT OR Apache-2.0 | transitive |
 | guillotiere | 0.7.0 | MIT OR Apache-2.0 | transitive |
 | half | 2.7.1 | MIT OR Apache-2.0 | transitive |
 | harfrust | 0.15.0 | MIT | transitive |
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | transitive |
-| hashbrown | 0.16.1 | MIT OR Apache-2.0 | transitive |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 | transitive |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 | transitive |
 | hex | 0.4.3 | MIT OR Apache-2.0 | transitive |
@@ -196,7 +192,6 @@ All resolved packages from the workspace dependency graph:
 | jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 | transitive |
 | jobserver | 0.1.36 | MIT OR Apache-2.0 | transitive |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 | transitive |
-| khronos-egl | 6.0.0 | MIT OR Apache-2.0 | transitive |
 | khronos_api | 3.1.0 | Apache-2.0 | transitive |
 | kurbo | 0.13.2 | Apache-2.0 OR MIT | transitive |
 | libc | 0.2.191 | MIT OR Apache-2.0 | transitive |
@@ -247,9 +242,7 @@ All resolved packages from the workspace dependency graph:
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | transitive |
 | objc2-link-presentation | 0.2.2 | MIT | transitive |
 | objc2-metal | 0.2.2 | MIT | transitive |
-| objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | transitive |
 | objc2-quartz-core | 0.2.2 | MIT | transitive |
-| objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | transitive |
 | objc2-symbols | 0.2.2 | MIT | transitive |
 | objc2-ui-kit | 0.2.2 | MIT | transitive |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | transitive |
@@ -257,7 +250,6 @@ All resolved packages from the workspace dependency graph:
 | objc2-user-notifications | 0.2.2 | MIT | transitive |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | transitive |
 | orbclient | 0.3.55 | MIT | transitive |
-| ordered-float | 5.5.1 | MIT | transitive |
 | ordered-stream | 0.2.1 | MIT OR Apache-2.0 | transitive |
 | os_pipe | 1.2.4 | MIT | transitive |
 | parking | 2.2.1 | Apache-2.0 OR MIT | transitive |
@@ -277,14 +269,12 @@ All resolved packages from the workspace dependency graph:
 | png | 0.18.1 | MIT OR Apache-2.0 | transitive |
 | polling | 3.12.0 | Apache-2.0 OR MIT | transitive |
 | pollster | 0.4.0 | Apache-2.0/MIT | transitive |
-| pollster | 1.0.3 | MIT OR Apache-2.0 | transitive |
 | polycool | 0.4.0 | MIT OR Apache-2.0 | transitive |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | transitive |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | transitive |
 | potential_utf | 0.1.6 | Unicode-3.0 | transitive |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 | transitive |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | transitive |
-| presser | 0.3.1 | MIT OR Apache-2.0 | transitive |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | transitive |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | transitive |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | transitive |
@@ -298,9 +288,7 @@ All resolved packages from the workspace dependency graph:
 | rand_chacha | 0.9.0 | MIT OR Apache-2.0 | transitive |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 | transitive |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 | transitive |
-| range-alloc | 0.1.5 | MIT OR Apache-2.0 | transitive |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | transitive |
-| raw-window-metal | 1.1.0 | MIT OR Apache-2.0 | transitive |
 | rcgen | 0.13.2 | MIT OR Apache-2.0 | direct |
 | read-fonts | 0.46.0 | MIT OR Apache-2.0 | transitive |
 | redox_syscall | 0.4.1 | MIT | transitive |
@@ -347,7 +335,6 @@ All resolved packages from the workspace dependency graph:
 | smallvec | 1.16.6 | MIT OR Apache-2.0 | transitive |
 | smithay-client-toolkit | 0.19.2 | MIT | transitive |
 | smol_str | 0.2.2 | MIT OR Apache-2.0 | transitive |
-| spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 | transitive |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | transitive |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | transitive |
 | strict-num | 0.1.1 | MIT | transitive |
@@ -358,7 +345,6 @@ All resolved packages from the workspace dependency graph:
 | synstructure | 0.14.0 | MIT | transitive |
 | tar | 0.4.47 | MIT OR Apache-2.0 | direct |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | transitive |
-| termcolor | 1.4.1 | Unlicense OR MIT | transitive |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | transitive |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | transitive |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | transitive |
@@ -441,32 +427,18 @@ All resolved packages from the workspace dependency graph:
 | weezl | 0.1.12 | MIT OR Apache-2.0 | transitive |
 | wgpu | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | wgpu-core | 30.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-core-deps-apple | 30.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-core-deps-emscripten | 30.0.2 | MIT OR Apache-2.0 | transitive |
-| wgpu-core-deps-wasm | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | wgpu-core-deps-windows-linux-android | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | transitive |
 | wgpu-types | 30.0.2 | MIT OR Apache-2.0 | transitive |
-| winapi-util | 0.1.11 | Unlicense OR MIT | transitive |
-| windows | 0.62.2 | MIT OR Apache-2.0 | transitive |
-| windows-collections | 0.3.2 | MIT OR Apache-2.0 | transitive |
-| windows-core | 0.62.2 | MIT OR Apache-2.0 | transitive |
-| windows-future | 0.3.2 | MIT OR Apache-2.0 | transitive |
-| windows-implement | 0.60.2 | MIT OR Apache-2.0 | transitive |
-| windows-interface | 0.59.3 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.100.0 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.101.0 | MIT OR Apache-2.0 | transitive |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | transitive |
-| windows-numerics | 0.3.1 | MIT OR Apache-2.0 | transitive |
-| windows-result | 0.4.1 | MIT OR Apache-2.0 | transitive |
-| windows-strings | 0.5.1 | MIT OR Apache-2.0 | transitive |
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 | transitive |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 | transitive |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | transitive |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | transitive |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | transitive |
-| windows-threading | 0.2.1 | MIT OR Apache-2.0 | transitive |
 | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | transitive |
 | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | transitive |
 | windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 | transitive |
