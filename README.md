@@ -34,7 +34,7 @@ Created by **Piyush Verma** · Version **`1.2.3` Stable**
 - **Modular Standard Library & CPU Tensors:** `math`, `string`, `time`, `list`, `map`, `io` (keyboard input), `convert`, `json`, sandboxed `fs` & allowlisted `env`, sandboxed `net` / `http` / `crypto`, and dependency-free CPU `tensor` (`18` operations with live-byte budgets).
 - **Manifest Network Sandbox (`D-024` / `D-025`):** Standalone `.ve` scripts default to deny-all; projects declare `[permissions.network]` in `veyxon.toml` with private-IP blocking and hop-by-hop redirect validation.
 - **Developer Tooling:** Built-in test runner (`veyxon test`), package manager (`veyxon pkg`), and Language Server Protocol (`veyxon lsp`) with one combined VS Code / Antigravity extension (`veyxon-extension-1.2.3.vsix`).
-- **New in v1.2.2, installer fix in v1.2.3:** `veyxon new myapp` project scaffolding (`main.ve`, `README.md`, `veyxon.toml`; refuses to overwrite a non-empty folder), "Did you mean ...?" suggestions for mistyped variables, functions, standard-library modules/functions, and CLI commands, new `string.trim` / `reverse` / `starts_with` / `ends_with` / `replace` and `list.reverse` / `contains` helpers (also in the online playground), and a Windows installer window fix (fits 1024×768, opens centered; if the window cannot open, the error is shown on screen and a visible passive install continues). See [CHANGELOG.md](./CHANGELOG.md).
+- **New in v1.2.2, installer fix in v1.2.3:** `veyxon new myapp` project scaffolding (`main.ve`, `README.md`, `veyxon.toml`; refuses to overwrite a non-empty folder), "Did you mean ...?" suggestions for mistyped variables, functions, standard-library modules/functions, and CLI commands, new `string.trim` / `reverse` / `starts_with` / `ends_with` / `replace` and `list.reverse` / `contains` helpers (also in the online playground), and a Windows installer fix using the configured Glow/OpenGL renderer with a fixed 820×540 non-resizable viewport and a visible passive-install fallback if GUI initialization fails. See [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
@@ -77,7 +77,6 @@ Download the stable release from [GitHub Releases](https://github.com/piyushverm
 | Linux x86_64 Portable | `veyxon-1.2.3-linux-x86_64.tar.gz` | Portable archive with user-local `install.sh` / `uninstall.sh` |
 | Combined Editor Extension | `veyxon-extension-1.2.3.vsix` | One combined VS Code & Antigravity package (LSP + syntax + `.ve` icon + optional **VEYXON Icons** theme; also bundled inside installers) |
 | Consolidated Checksums | `veyxon-1.2.3-SHA256SUMS.txt` | Single SHA-256 manifest covering all primary deliverables |
-| Common Cargo SBOM | `veyxon-1.2.3-sbom-cargo.json` | Versioned dependency metadata (`159` workspace + `Cargo.lock` packages) |
 
 > [!NOTE]
 > `1.2.3` candidate binaries are **unsigned** (no Authenticode or GPG digital signatures; see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)). Always download `veyxon-1.2.3-SHA256SUMS.txt` directly from the official release page and verify checksums before running downloaded files. A matching SHA-256 checksum verifies **file integrity**, not publisher identity.
@@ -230,7 +229,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 ## Roadmap & Current Development Status
 
 - **Completed (M0–M9.6.1, merged on `main`):** Core syntax, static type checker, Interpreter, Typed IR, Bytecode VM, LLVM Native (Windows/Linux/Android ARM64), Browser WASM, WASI 0.2, `veyxon lsp` + VSIX, `veyxon pkg`, `net`/`http`/`crypto`, CPU `tensor`, and `[permissions.network]` sandbox.
-- **Current (v1.2.3):** Keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, Cargo SBOM and consolidated SHA-256 manifest.
+- **Current (v1.2.3):** Keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, and a consolidated SHA-256 manifest.
 - **Deferred Beyond V1.0 (`D-023`):** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`struct`/`class`/`trait`), `Result<T, E>` / exceptions, `Option<T>`, sized integers (`i8`–`u64`), and GPU/BLAS tensor acceleration.
 
 ---
