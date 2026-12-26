@@ -21,8 +21,7 @@
 
 ## 3. Integrity Verification & Honest Security Boundaries
 
-- Every release bundle provides:
-  - A consolidated `veyxon-<version>-SHA256SUMS.txt` checksum manifest.
-  - A Cargo dependency SBOM (`veyxon-<version>-sbom-cargo.json`).
+- Check the official GitHub Release asset list for the exact files published with each version. The v1.2.3 release includes a consolidated `veyxon-1.2.3-SHA256SUMS.txt` checksum manifest but does **not** include a separate Cargo SBOM asset.
+- The packaging workflow can generate Cargo SBOM metadata (`veyxon-<version>-sbom-cargo.json`), but generation does not mean the file is published as a release asset.
 - **User Responsibility:** Download `SHA256SUMS.txt` directly from the official GitHub Release page and verify file hashes (`Get-FileHash -Algorithm SHA256` on Windows or `sha256sum -c` on Linux) before executing any installer.
 - **No False Security Guarantee:** A matching SHA-256 hash verifies **file integrity** against the manifest; it does **not** provide cryptographic publisher identity or replace a code-signing certificate.
