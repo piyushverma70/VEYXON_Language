@@ -4,7 +4,7 @@ This file records user-facing changes. VEYXON v1.2.3 follows v1.2.2, which follo
 
 ## [1.2.3]
 
-- **Installer Window Fix:** The installer window now uses the wgpu renderer (DirectX 12 on Windows) instead of OpenGL, which hung before creating any window on some integrated graphics; a graphics failure can no longer kill setup silently — the error is shown on screen and the visible passive install continues. The window also no longer restores a saved off-screen position.
+- **Installer Window Fix:** The installer now uses the configured Glow/OpenGL renderer rather than the wgpu/DirectX 12 renderer used in an earlier v1.2.x attempt. The window uses a fixed 820×540, non-resizable viewport; if GUI initialization fails, the error is shown and setup continues with a visible passive install.
 
 ## [1.2.2]
 
