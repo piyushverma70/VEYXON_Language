@@ -10,7 +10,7 @@
 
 ## v1.2.3 Highlights
 
-- **Installer Window Fix:** The Windows installer window opens reliably again — it now uses the wgpu renderer (DirectX 12 on Windows) instead of OpenGL, which hung on some integrated graphics; any window error is shown on screen before the visible passive install continues, and no saved off-screen position is restored.
+- **Installer Window Fix:** The Windows installer uses the configured Glow/OpenGL renderer, not wgpu/DirectX 12. Its 820×540 viewport is non-resizable; if GUI initialization fails, setup displays the error and continues with a visible passive install.
 - **Assets:** `veyxon-1.2.3-windows-x64-setup.exe`, `veyxon-1.2.3-windows-x64.msi`, `veyxon_1.2.3_amd64.deb`, `veyxon-1.2.3-linux-x86_64.tar.gz`, `veyxon-extension-1.2.3.vsix`, and `veyxon-1.2.3-SHA256SUMS.txt`.
 
 ---
