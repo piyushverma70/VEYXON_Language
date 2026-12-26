@@ -4,19 +4,19 @@
 **Platforms Supported:** Windows x64, Linux x86_64 (`.deb` for Debian / Ubuntu / Kali Linux + portable `.tar.gz`), Android ARM64 (`android-arm64` ELF cross-compilation; mobile APK/JNI layer deferred), Browser WebAssembly (`wasm32-web`), and WASI 0.2 (`wasm32-wasip2`)<br>
 **Excluded Platforms:** macOS and iOS (`CONFIRMED` excluded)
 
-> **Trust Notice:** VEYXON **v1.2.3 Easy Setup**. Release packages are **not digitally code-signed** (no Authenticode or GPG signatures; see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)). Always download `veyxon-1.2.3-SHA256SUMS.txt` directly from the official release page (which also provides the common `veyxon-1.2.3-sbom-cargo.json` SBOM) and verify SHA-256 hashes before executing binaries. A matching SHA-256 checksum confirms file integrity against the manifest, **not** publisher identity.
+> **Trust Notice:** VEYXON **v1.2.3 Easy Setup**. Release packages are **not digitally code-signed** (no Authenticode or GPG signatures; see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)). Always download `veyxon-1.2.3-SHA256SUMS.txt` directly from the official release page and verify SHA-256 hashes before executing binaries. The v1.2.3 release does not publish a separate SBOM asset. A matching SHA-256 checksum confirms file integrity against the manifest, **not** publisher identity.
 
 ---
 
 ## 1. Windows x64 Installation
 
-Both Windows installers share a single canonical Windows Installer (`UpgradeCode`) database containing `veyxon.exe`, `vyron.exe`, `libveyxon_rt_native.a`, the combined `veyxon-extension-1.2.3.vsix`, examples, beginner documentation, `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, `third-party-notices/`, and clean uninstall support. Because both `.exe` and `.msi` share the same Windows Installer product registration, upgrades, transitions (`EXE <-> MSI`), and repairs never create duplicate installs.
+Both Windows installers share a single canonical Windows Installer (`UpgradeCode`) database containing `veyxon.exe`, `libveyxon_rt_native.a`, the combined `veyxon-extension-1.2.3.vsix`, examples, beginner documentation, `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, `third-party-notices/`, and clean uninstall support. Because both `.exe` and `.msi` share the same Windows Installer product registration, upgrades, transitions (`EXE <-> MSI`), and repairs never create duplicate installs.
 
 ### Option A: Recommended One-Click `.exe` Installer (`veyxon-1.2.3-windows-x64-setup.exe`)
 
 Recommended for everyday Windows users: bundles the MSI offline (no internet download required) and offers interactive optional editor integration after installation.
 
-> **Installer window (fixed in v1.2.3):** the installer window fits a 1024×768 screen, opens visible and centered using DirectX 12 rendering, and if the window cannot open it shows the error on screen and continues with a visible passive install instead of doing nothing.
+> **Installer window (v1.2.3):** the installer uses the configured Glow/OpenGL renderer (not wgpu/DirectX 12) and opens with a fixed 820×540, non-resizable viewport. If GUI initialization fails, setup displays the error and continues with a visible passive install.
 
 1. Download `veyxon-1.2.3-windows-x64-setup.exe` and `veyxon-1.2.3-SHA256SUMS.txt`.
 2. Verify the SHA-256 hash in PowerShell:
