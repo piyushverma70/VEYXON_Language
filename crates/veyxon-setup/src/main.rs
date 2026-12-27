@@ -300,7 +300,8 @@ pub(crate) fn execute_install(
     // Install and repair both (re-)extract to the same path; the cache is
     // removed only after a successful uninstall.
     let cache_dir = PathBuf::from(
-        env::var("LOCALAPPDATA").unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
+        env::var("LOCALAPPDATA")
+            .unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
     )
     .join("VEYXON")
     .join("installer-cache")
