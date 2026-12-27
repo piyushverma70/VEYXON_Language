@@ -233,40 +233,30 @@ fn handle_cache(args: &[String]) -> Result<(), String> {
 }
 
 fn print_pkg_usage() {
-    eprint!("{}", print_pkg_usage_text());
+    print_pkg_usage_to(&mut std::io::stderr());
 }
 
 fn print_pkg_usage_stdout() {
-    print!("{}", print_pkg_usage_text());
+    print_pkg_usage_to(&mut std::io::stdout());
 }
 
-fn print_pkg_usage_text() -> String {
-    let mut s = String::new();
-    macro_rules! eprintln {
-        () => {
-            s.push('\n');
-        };
-        ($($t:tt)*) => {{
-            s.push_str(&format!($($t)*));
-            s.push('\n');
-        }};
-    }
-    eprintln!("VEYXON Package Manager (`veyxon pkg`)");
-    eprintln!("Usage:");
-    eprintln!("  veyxon pkg init [--name <name>]                      Create veyxon.toml");
-    eprintln!("  veyxon pkg add <pkg> --path <dir>                    Add local path dependency");
-    eprintln!("  veyxon pkg add <pkg> --version <req> [--registry r]  Add registry dependency");
-    eprintln!("  veyxon pkg remove <pkg>                              Remove dependency");
-    eprintln!(
+fn print_pkg_usage_to(out: &mut dyn std::io::Write) {
+    use std::io::Write as _;
+    let _ = writeln!(out, "VEYXON Package Manager (`veyxon pkg`)");
+    let _ = writeln!(out, "Usage:");
+    let _ = writeln!(out, "  veyxon pkg init [--name <name>]                      Create veyxon.toml");
+    let _ = writeln!(out, "  veyxon pkg add <pkg> --path <dir>                    Add local path dependency");
+    let _ = writeln!(out, "  veyxon pkg add <pkg> --version <req> [--registry r]  Add registry dependency");
+    let _ = writeln!(out, "  veyxon pkg remove <pkg>                              Remove dependency");
+    let _ = writeln!(out, 
         "  veyxon pkg install                                   Resolve & install via veyxon.lock"
     );
-    eprintln!(
+    let _ = writeln!(out, 
         "  veyxon pkg update                                    Re-resolve & update veyxon.lock"
     );
-    eprintln!("  veyxon pkg tree                                      Display dependency tree");
-    eprintln!("  veyxon pkg verify                                    Verify SHA-256 & signatures");
-    eprintln!(
+    let _ = writeln!(out, "  veyxon pkg tree                                      Display dependency tree");
+    let _ = writeln!(out, "  veyxon pkg verify                                    Verify SHA-256 & signatures");
+    let _ = writeln!(out, 
         "  veyxon pkg cache [path|clean]                        Inspect or clean package cache"
     );
-    s
 }
