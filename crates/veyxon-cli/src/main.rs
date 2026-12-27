@@ -803,6 +803,9 @@ fn print_build_usage_stdout() {
 fn build_usage_text() -> String {
     let mut s = String::new();
     macro_rules! eprintln {
+        () => {
+            s.push('\n');
+        };
         ($($t:tt)*) => {{
             s.push_str(&format!($($t)*));
             s.push('\n');
@@ -1122,6 +1125,9 @@ fn print_usage_stdout() {
 fn usage_text() -> String {
     let mut s = String::new();
     macro_rules! eprintln {
+        () => {
+            s.push('\n');
+        };
         ($($t:tt)*) => {{
             s.push_str(&format!($($t)*));
             s.push('\n');

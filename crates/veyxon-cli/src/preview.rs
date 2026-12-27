@@ -37,6 +37,9 @@ pub fn print_preview_usage_stdout() {
 fn print_preview_usage_text() -> String {
     let mut s = String::new();
     macro_rules! eprintln {
+        () => {
+            s.push('\n');
+        };
         ($($t:tt)*) => {{
             s.push_str(&format!($($t)*));
             s.push('\n');
