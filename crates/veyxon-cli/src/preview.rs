@@ -42,7 +42,7 @@ fn print_preview_usage_to(out: &mut dyn std::io::Write) {
     let _ = writeln!(out, "Builds the browser WASM bundle (same as 'veyxon build --target wasm32-web'),");
     let _ = writeln!(out, "serves it at http://127.0.0.1:<port>/ and opens your browser. Ctrl+C stops.");
     let _ = writeln!(out, "Options:");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  --port <N>   Port to serve on (default: {}); if taken, the next free",
         DEFAULT_PORT
     );

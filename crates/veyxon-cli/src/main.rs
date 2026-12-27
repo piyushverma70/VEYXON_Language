@@ -805,12 +805,12 @@ fn print_build_usage_to(out: &mut dyn std::io::Write) {
     let _ = writeln!(out, "Usage:");
     let _ = writeln!(out, "  veyxon build <file.ve> [options]");
     let _ = writeln!(out, "Options:");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  --debug              Compile unoptimized (-O0) with DWARF debug symbols (default)"
     );
     let _ = writeln!(out, "  --release            Compile optimized (-O2) and strip symbols");
     let _ = writeln!(out, "  --android-api <N>    Minimum Android API level for android-arm64 (default: 21)");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  --target <id>        Target platform: {}; {}",
         veyxon_backend_llvm::target_registry_summary(),
         veyxon_backend_wasm::wasm_target_registry_summary()
@@ -1114,31 +1114,31 @@ fn print_usage_stdout() {
 
 fn print_usage_to(out: &mut dyn std::io::Write) {
     use std::io::Write as _;
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "VEYXON {} — Programming Language CLI",
         env!("CARGO_PKG_VERSION")
     );
     let _ = writeln!(out, "Usage:");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  veyxon <file.ve>         Run a VEYXON program (--allow-net[=HOSTS] for standalone)"
     );
     let _ = writeln!(out, "  veyxon check <file.ve>     Run static type and semantic checks");
     let _ = writeln!(out, "  veyxon build <file.ve>     Compile to native binary (--debug, --release, --target, --allow-net, --no-cache)");
     let _ = writeln!(out, "  veyxon ir <file.ve>        Lower, validate, and print typed IR");
     let _ = writeln!(out, "  veyxon bytecode <file.ve>  Compile and disassemble bytecode");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  veyxon vm <file.ve>        Execute a VEYXON program in the VM (--allow-net[=HOSTS])"
     );
     let _ = writeln!(out, "  veyxon test <path>       Run '*_test.ve' tests in a file or directory (--allow-net[=HOSTS])");
     let _ = writeln!(out, "  veyxon preview <file.ve> Build browser WASM, serve it locally and open the browser (--port, --no-open)");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  veyxon doctor            Check CLI version, PATH, compiler tools and target readiness"
     );
     let _ = writeln!(out, "  veyxon setup [target]    Guided optional toolchain setup (native, wasm, wasi, android; --yes, --dry-run)");
     let _ = writeln!(out, "  veyxon new <name>        Create a new VEYXON project folder");
     let _ = writeln!(out, "  veyxon repl              Start interactive REPL");
     let _ = writeln!(out, "  veyxon lsp               Start Language Server Protocol server over stdio");
-    let _ = writeln!(out, 
+    let _ = writeln!(out,
         "  veyxon pkg <cmd>         Manage VEYXON packages (init, add, install, verify, ...)"
     );
     let _ = writeln!(out, "  veyxon lex <file.ve>     Print tokens");
