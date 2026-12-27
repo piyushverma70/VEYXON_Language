@@ -27,6 +27,21 @@ pub struct PreviewOptions {
 }
 
 pub fn print_preview_usage() {
+    eprint!("{}", print_preview_usage_text());
+}
+
+pub fn print_preview_usage_stdout() {
+    print!("{}", print_preview_usage_text());
+}
+
+fn print_preview_usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!("Usage:");
     eprintln!("  veyxon preview <file.ve> [--port <N>] [--no-open] [--release]");
     eprintln!();
@@ -40,6 +55,7 @@ pub fn print_preview_usage() {
     eprintln!("               port is used and printed");
     eprintln!("  --no-open    Do not open the browser; just print the URL");
     eprintln!("  --release    Build optimized (-O2) instead of the debug default");
+    s
 }
 
 pub fn parse_preview_args(args: &[String]) -> Result<PreviewOptions, String> {
@@ -332,7 +348,7 @@ fn print_diagnostics(diags: &[veyxon_diag::Diagnostic], sources: &HashMap<String
 pub fn run_preview(args: &[String]) {
     for arg in args {
         if arg == "--help" || arg == "-h" {
-            print_preview_usage();
+            print_preview_usage_stdout();
             return;
         }
     }

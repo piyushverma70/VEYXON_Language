@@ -24,7 +24,7 @@ fn main() {
     let first = args[1].as_str();
     match first {
         "--help" | "-h" | "help" => {
-            print_usage();
+            print_usage_stdout();
             return;
         }
         "--version" | "-V" | "version" => {
@@ -605,7 +605,7 @@ fn run_build(args: &[String]) {
                 out_arg = Some(args[i].as_str());
             }
             "--help" | "-h" => {
-                print_build_usage();
+                print_build_usage_stdout();
                 return;
             }
             flag if flag.starts_with('-') => {
@@ -793,6 +793,21 @@ fn run_build(args: &[String]) {
 }
 
 fn print_build_usage() {
+    eprint!("{}", build_usage_text());
+}
+
+fn print_build_usage_stdout() {
+    print!("{}", build_usage_text());
+}
+
+fn build_usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!("Usage:");
     eprintln!("  veyxon build <file.ve> [options]");
     eprintln!("Options:");
@@ -809,6 +824,7 @@ fn print_build_usage() {
     eprintln!("  --no-cache           Bypass incremental cache and force a clean rebuild");
     eprintln!("  --allow-net[=HOSTS]  Opt in to public network access for standalone files (cannot widen veyxon.toml)");
     eprintln!("  -o, --out <path>     Write output binary (.exe/.elf/.wasm) to <path>");
+    s
 }
 
 fn run_tests(target: &str, cli_allow_net: Option<&CliAllowNet>) {
@@ -1096,6 +1112,21 @@ fn run_new(args: &[String]) {
 }
 
 fn print_usage() {
+    eprint!("{}", usage_text());
+}
+
+fn print_usage_stdout() {
+    print!("{}", usage_text());
+}
+
+fn usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!(
         "VEYXON {} — Programming Language CLI",
         env!("CARGO_PKG_VERSION")
@@ -1127,4 +1158,5 @@ fn print_usage() {
     eprintln!("  veyxon parse <file.ve>   Print AST");
     eprintln!("  veyxon --version         Print version");
     eprintln!("  veyxon --help            Print this help message");
+    s
 }

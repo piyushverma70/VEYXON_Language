@@ -433,6 +433,23 @@ where
         link_args.push("-Wl,--gc-sections".into());
         link_args.push("-s".into());
     }
+    if matches!(
+        opts.target,
+        BuildTarget::WindowsX64 | BuildTarget::WindowsArm64
+    ) {
+        // Built executables must run in a clean shell: statically link the
+        // MinGW runtimes so no libwinpthread-1.dll / libgcc / libstdc++
+        // DLL has to be found on PATH at run time.
+        for flag in [
+            "-static-libgcc",
+            "-static-libstdc++",
+            "-Wl,-Bstatic",
+            "-lwinpthread",
+            "-Wl,-Bdynamic",
+        ] {
+            link_args.push(flag.into());
+        }
+    }
     for sys_lib in opts.target.sys_libs() {
         link_args.push((*sys_lib).into());
     }

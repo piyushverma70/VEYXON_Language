@@ -77,6 +77,21 @@ pub struct SetupOptions {
 }
 
 pub fn print_setup_usage() {
+    eprint!("{}", print_setup_usage_text());
+}
+
+pub fn print_setup_usage_stdout() {
+    print!("{}", print_setup_usage_text());
+}
+
+fn print_setup_usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!("Usage:");
     eprintln!("  veyxon setup [native|wasm|wasi|android|all] [--yes] [--dry-run]");
     eprintln!();
@@ -87,6 +102,7 @@ pub fn print_setup_usage() {
     eprintln!("Options:");
     eprintln!("  --yes      Consent in advance (skip the interactive prompt)");
     eprintln!("  --dry-run  Print the plan only; download and run nothing");
+    s
 }
 
 pub fn parse_setup_args(args: &[String]) -> Result<SetupOptions, String> {
@@ -400,7 +416,7 @@ pub fn consent_from_answer(answer: &str) -> bool {
 pub fn run_setup(args: &[String]) {
     for arg in args {
         if arg == "--help" || arg == "-h" {
-            print_setup_usage();
+            print_setup_usage_stdout();
             return;
         }
     }

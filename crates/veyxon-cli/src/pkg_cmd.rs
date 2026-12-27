@@ -22,7 +22,7 @@ pub fn run_pkg(args: &[String]) {
 
     let res: Result<(), String> = match sub {
         "help" | "--help" | "-h" => {
-            print_pkg_usage();
+            print_pkg_usage_stdout();
             return;
         }
         "init" => handle_init(&cwd, rest),
@@ -233,6 +233,21 @@ fn handle_cache(args: &[String]) -> Result<(), String> {
 }
 
 fn print_pkg_usage() {
+    eprint!("{}", print_pkg_usage_text());
+}
+
+fn print_pkg_usage_stdout() {
+    print!("{}", print_pkg_usage_text());
+}
+
+fn print_pkg_usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!("VEYXON Package Manager (`veyxon pkg`)");
     eprintln!("Usage:");
     eprintln!("  veyxon pkg init [--name <name>]                      Create veyxon.toml");
@@ -250,4 +265,5 @@ fn print_pkg_usage() {
     eprintln!(
         "  veyxon pkg cache [path|clean]                        Inspect or clean package cache"
     );
+    s
 }

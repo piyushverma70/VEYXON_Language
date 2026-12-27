@@ -569,19 +569,35 @@ pub fn render(checks: &[Check]) -> String {
 }
 
 pub fn print_doctor_usage() {
+    eprint!("{}", print_doctor_usage_text());
+}
+
+pub fn print_doctor_usage_stdout() {
+    print!("{}", print_doctor_usage_text());
+}
+
+fn print_doctor_usage_text() -> String {
+    let mut s = String::new();
+    macro_rules! eprintln {
+        ($($t:tt)*) => {{
+            s.push_str(&format!($($t)*));
+            s.push('\n');
+        }};
+    }
     eprintln!("Usage:");
     eprintln!("  veyxon doctor    Check CLI version, PATH, compiler tools and target readiness");
     eprintln!(
         "                   Exit code 0 when healthy (optional warnings allowed), 1 otherwise."
     );
     eprintln!("                   Read-only: no downloads, no PATH changes, no telemetry.");
+    s
 }
 
 pub fn run_doctor(args: &[String]) {
     for arg in args {
         match arg.as_str() {
             "--help" | "-h" => {
-                print_doctor_usage();
+                print_doctor_usage_stdout();
                 return;
             }
             other => {
