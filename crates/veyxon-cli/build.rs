@@ -16,7 +16,10 @@ fn main() {
         return;
     }
     let version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.0.0".to_string());
-    let mut parts: Vec<u32> = version.split(['.', '-']).filter_map(|p| p.parse().ok()).collect();
+    let mut parts: Vec<u32> = version
+        .split(['.', '-'])
+        .filter_map(|p| p.parse().ok())
+        .collect();
     parts.resize(4, 0);
     let (a, b, c, d) = (parts[0], parts[1], parts[2], parts[3]);
 

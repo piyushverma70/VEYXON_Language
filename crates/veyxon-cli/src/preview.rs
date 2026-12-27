@@ -37,18 +37,34 @@ pub fn print_preview_usage_stdout() {
 fn print_preview_usage_to(out: &mut dyn std::io::Write) {
     use std::io::Write as _;
     let _ = writeln!(out, "Usage:");
-    let _ = writeln!(out, "  veyxon preview <file.ve> [--port <N>] [--no-open] [--release]");
+    let _ = writeln!(
+        out,
+        "  veyxon preview <file.ve> [--port <N>] [--no-open] [--release]"
+    );
     let _ = writeln!(out);
-    let _ = writeln!(out, "Builds the browser WASM bundle (same as 'veyxon build --target wasm32-web'),");
-    let _ = writeln!(out, "serves it at http://127.0.0.1:<port>/ and opens your browser. Ctrl+C stops.");
+    let _ = writeln!(
+        out,
+        "Builds the browser WASM bundle (same as 'veyxon build --target wasm32-web'),"
+    );
+    let _ = writeln!(
+        out,
+        "serves it at http://127.0.0.1:<port>/ and opens your browser. Ctrl+C stops."
+    );
     let _ = writeln!(out, "Options:");
-    let _ = writeln!(out,
+    let _ = writeln!(
+        out,
         "  --port <N>   Port to serve on (default: {}); if taken, the next free",
         DEFAULT_PORT
     );
     let _ = writeln!(out, "               port is used and printed");
-    let _ = writeln!(out, "  --no-open    Do not open the browser; just print the URL");
-    let _ = writeln!(out, "  --release    Build optimized (-O2) instead of the debug default");
+    let _ = writeln!(
+        out,
+        "  --no-open    Do not open the browser; just print the URL"
+    );
+    let _ = writeln!(
+        out,
+        "  --release    Build optimized (-O2) instead of the debug default"
+    );
 }
 
 pub fn parse_preview_args(args: &[String]) -> Result<PreviewOptions, String> {

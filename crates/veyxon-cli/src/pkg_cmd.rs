@@ -244,19 +244,40 @@ fn print_pkg_usage_to(out: &mut dyn std::io::Write) {
     use std::io::Write as _;
     let _ = writeln!(out, "VEYXON Package Manager (`veyxon pkg`)");
     let _ = writeln!(out, "Usage:");
-    let _ = writeln!(out, "  veyxon pkg init [--name <name>]                      Create veyxon.toml");
-    let _ = writeln!(out, "  veyxon pkg add <pkg> --path <dir>                    Add local path dependency");
-    let _ = writeln!(out, "  veyxon pkg add <pkg> --version <req> [--registry r]  Add registry dependency");
-    let _ = writeln!(out, "  veyxon pkg remove <pkg>                              Remove dependency");
-    let _ = writeln!(out,
+    let _ = writeln!(
+        out,
+        "  veyxon pkg init [--name <name>]                      Create veyxon.toml"
+    );
+    let _ = writeln!(
+        out,
+        "  veyxon pkg add <pkg> --path <dir>                    Add local path dependency"
+    );
+    let _ = writeln!(
+        out,
+        "  veyxon pkg add <pkg> --version <req> [--registry r]  Add registry dependency"
+    );
+    let _ = writeln!(
+        out,
+        "  veyxon pkg remove <pkg>                              Remove dependency"
+    );
+    let _ =
+        writeln!(out,
         "  veyxon pkg install                                   Resolve & install via veyxon.lock"
     );
-    let _ = writeln!(out,
+    let _ =
+        writeln!(out,
         "  veyxon pkg update                                    Re-resolve & update veyxon.lock"
     );
-    let _ = writeln!(out, "  veyxon pkg tree                                      Display dependency tree");
-    let _ = writeln!(out, "  veyxon pkg verify                                    Verify SHA-256 & signatures");
-    let _ = writeln!(out,
+    let _ = writeln!(
+        out,
+        "  veyxon pkg tree                                      Display dependency tree"
+    );
+    let _ = writeln!(
+        out,
+        "  veyxon pkg verify                                    Verify SHA-256 & signatures"
+    );
+    let _ = writeln!(
+        out,
         "  veyxon pkg cache [path|clean]                        Inspect or clean package cache"
     );
 }

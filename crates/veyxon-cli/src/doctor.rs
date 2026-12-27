@@ -579,11 +579,18 @@ pub fn print_doctor_usage_stdout() {
 fn print_doctor_usage_to(out: &mut dyn std::io::Write) {
     use std::io::Write as _;
     let _ = writeln!(out, "Usage:");
-    let _ = writeln!(out, "  veyxon doctor    Check CLI version, PATH, compiler tools and target readiness");
-    let _ = writeln!(out,
+    let _ = writeln!(
+        out,
+        "  veyxon doctor    Check CLI version, PATH, compiler tools and target readiness"
+    );
+    let _ = writeln!(
+        out,
         "                   Exit code 0 when healthy (optional warnings allowed), 1 otherwise."
     );
-    let _ = writeln!(out, "                   Read-only: no downloads, no PATH changes, no telemetry.");
+    let _ = writeln!(
+        out,
+        "                   Read-only: no downloads, no PATH changes, no telemetry."
+    );
 }
 
 pub fn run_doctor(args: &[String]) {
