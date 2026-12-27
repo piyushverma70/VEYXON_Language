@@ -109,7 +109,7 @@ fn setup_rejects_unknown_target() {
 fn preview_help_and_argument_errors() {
     let out = run(&["preview", "--help"]);
     assert!(out.status.success());
-    assert!(stderr(&out).contains("veyxon preview <file.ve>"));
+    assert!(stdout(&out).contains("veyxon preview <file.ve>"));
 
     let out = run(&["preview"]);
     assert_eq!(out.status.code(), Some(2));
@@ -125,7 +125,7 @@ fn preview_help_and_argument_errors() {
 #[test]
 fn top_level_help_lists_new_commands() {
     let out = run(&["--help"]);
-    let text = stderr(&out);
+    let text = stdout(&out);
     for needle in ["veyxon doctor", "veyxon setup", "veyxon preview"] {
         assert!(
             text.contains(needle),

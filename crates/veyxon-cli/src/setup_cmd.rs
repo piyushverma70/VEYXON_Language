@@ -77,16 +77,46 @@ pub struct SetupOptions {
 }
 
 pub fn print_setup_usage() {
-    eprintln!("Usage:");
-    eprintln!("  veyxon setup [native|wasm|wasi|android|all] [--yes] [--dry-run]");
-    eprintln!();
-    eprintln!("Guided, optional toolchain setup. Detects what is missing, explains");
-    eprintln!("what/why/approx. size, and asks before any download or command.");
-    eprintln!("No telemetry, no personal data, no silent PATH changes (the exact");
-    eprintln!("PATH step is printed for you to run). Default target: all.");
-    eprintln!("Options:");
-    eprintln!("  --yes      Consent in advance (skip the interactive prompt)");
-    eprintln!("  --dry-run  Print the plan only; download and run nothing");
+    print_setup_usage_to(&mut std::io::stderr());
+}
+
+pub fn print_setup_usage_stdout() {
+    print_setup_usage_to(&mut std::io::stdout());
+}
+
+fn print_setup_usage_to(out: &mut dyn std::io::Write) {
+    use std::io::Write as _;
+    let _ = writeln!(out, "Usage:");
+    let _ = writeln!(
+        out,
+        "  veyxon setup [native|wasm|wasi|android|all] [--yes] [--dry-run]"
+    );
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "Guided, optional toolchain setup. Detects what is missing, explains"
+    );
+    let _ = writeln!(
+        out,
+        "what/why/approx. size, and asks before any download or command."
+    );
+    let _ = writeln!(
+        out,
+        "No telemetry, no personal data, no silent PATH changes (the exact"
+    );
+    let _ = writeln!(
+        out,
+        "PATH step is printed for you to run). Default target: all."
+    );
+    let _ = writeln!(out, "Options:");
+    let _ = writeln!(
+        out,
+        "  --yes      Consent in advance (skip the interactive prompt)"
+    );
+    let _ = writeln!(
+        out,
+        "  --dry-run  Print the plan only; download and run nothing"
+    );
 }
 
 pub fn parse_setup_args(args: &[String]) -> Result<SetupOptions, String> {
@@ -400,7 +430,7 @@ pub fn consent_from_answer(answer: &str) -> bool {
 pub fn run_setup(args: &[String]) {
     for arg in args {
         if arg == "--help" || arg == "-h" {
-            print_setup_usage();
+            print_setup_usage_stdout();
             return;
         }
     }

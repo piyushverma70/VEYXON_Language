@@ -114,12 +114,20 @@ where
 fn build_msiexec_args(msi_path: &Path, opts: &SetupOptions) -> Vec<String> {
     let mut args = Vec::new();
     match opts.action {
-        SetupAction::Install => args.push("/i".to_string()),
+        SetupAction::Install | SetupAction::Repair => args.push("/i".to_string()),
         SetupAction::Uninstall => args.push("/x".to_string()),
-        SetupAction::Repair => args.push("/fa".to_string()),
         SetupAction::ProbeEditors | SetupAction::Help => {}
     }
     args.push(msi_path.to_string_lossy().to_string());
+    if opts.action == SetupAction::Repair {
+        // Repair through the cached package and recache it as the install
+        // source (REINSTALLMODE 'v'). Plain /fa against a fresh extraction
+        // still resolves files from the original InstallSource, which no
+        // longer exists for installs made from a deleted temp directory
+        // (Error 1706/1603).
+        args.push("REINSTALL=ALL".to_string());
+        args.push("REINSTALLMODE=vomus".to_string());
+    }
 
     if opts.silent {
         args.push("/qn".to_string());
@@ -286,19 +294,25 @@ pub(crate) fn execute_install(
         );
     }
     progress(0.05, "Preparing installer...");
-    let temp_dir = env::temp_dir().join(format!(
-        "veyxon-setup-{}-{}",
-        std::process::id(),
-        VERSION_STR.replace(['/', '\\', ' '], "_")
-    ));
-    fs::create_dir_all(&temp_dir).map_err(|e| {
+    // Extract the MSI to a stable per-user cache path, not a temp dir:
+    // Windows Installer records this path as InstallSource, and repair
+    // fails with Error 1706/1603 if the source package has been deleted.
+    // Install and repair both (re-)extract to the same path; the cache is
+    // removed only after a successful uninstall.
+    let cache_dir = PathBuf::from(
+        env::var("LOCALAPPDATA").unwrap_or_else(|_| env::temp_dir().to_string_lossy().to_string()),
+    )
+    .join("VEYXON")
+    .join("installer-cache")
+    .join(VERSION_STR.replace(['/', '\\', ' '], "_"));
+    fs::create_dir_all(&cache_dir).map_err(|e| {
         format!(
-            "failed to create temp directory '{}': {}",
-            temp_dir.display(),
+            "failed to create installer cache directory '{}': {}",
+            cache_dir.display(),
             e
         )
     })?;
-    let msi_file = temp_dir.join(format!("veyxon-{}-windows-x64.msi", VERSION_STR));
+    let msi_file = cache_dir.join(format!("veyxon-{}-windows-x64.msi", VERSION_STR));
     fs::write(&msi_file, EMBEDDED_MSI)
         .map_err(|e| format!("failed to extract embedded MSI: {}", e))?;
 
@@ -319,8 +333,10 @@ pub(crate) fn execute_install(
         .args(&msi_args)
         .status()
         .map_err(|e| format!("failed to invoke msiexec.exe: {}", e))?;
-    let _ = fs::remove_dir_all(&temp_dir);
     let code = status.code().unwrap_or(1);
+    if is_msi_success(code) && opts.action == SetupAction::Uninstall {
+        let _ = fs::remove_dir_all(&cache_dir);
+    }
     if !is_msi_success(code) {
         return Err(format!(
             "Windows Installer (msiexec.exe) failed with exit code {}",
@@ -610,6 +626,17 @@ mod tests {
             args,
             vec!["/x", r"C:\Temp\veyxon.msi", "/qn", "REBOOT=ReallySuppress"]
         );
+    }
+
+    #[test]
+    fn repair_recaches_source_package() {
+        let o = parse_args(["/repair", "/Q"]).expect("valid args");
+        assert_eq!(o.action, SetupAction::Repair);
+        let args = build_msiexec_args(Path::new(r"C:\Cache\veyxon.msi"), &o);
+        assert_eq!(args[0], "/i");
+        assert!(args.contains(&"REINSTALL=ALL".to_string()));
+        assert!(args.contains(&"REINSTALLMODE=vomus".to_string()));
+        assert!(!args.iter().any(|a| a == "/fa"));
     }
 
     #[test]

@@ -569,19 +569,35 @@ pub fn render(checks: &[Check]) -> String {
 }
 
 pub fn print_doctor_usage() {
-    eprintln!("Usage:");
-    eprintln!("  veyxon doctor    Check CLI version, PATH, compiler tools and target readiness");
-    eprintln!(
+    print_doctor_usage_to(&mut std::io::stderr());
+}
+
+pub fn print_doctor_usage_stdout() {
+    print_doctor_usage_to(&mut std::io::stdout());
+}
+
+fn print_doctor_usage_to(out: &mut dyn std::io::Write) {
+    use std::io::Write as _;
+    let _ = writeln!(out, "Usage:");
+    let _ = writeln!(
+        out,
+        "  veyxon doctor    Check CLI version, PATH, compiler tools and target readiness"
+    );
+    let _ = writeln!(
+        out,
         "                   Exit code 0 when healthy (optional warnings allowed), 1 otherwise."
     );
-    eprintln!("                   Read-only: no downloads, no PATH changes, no telemetry.");
+    let _ = writeln!(
+        out,
+        "                   Read-only: no downloads, no PATH changes, no telemetry."
+    );
 }
 
 pub fn run_doctor(args: &[String]) {
     for arg in args {
         match arg.as_str() {
             "--help" | "-h" => {
-                print_doctor_usage();
+                print_doctor_usage_stdout();
                 return;
             }
             other => {

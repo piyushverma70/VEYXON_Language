@@ -72,6 +72,10 @@ def main() -> None:
             continue
         if artifact.name.endswith(".sha256") or artifact.name.endswith("SHA256SUMS.txt"):
             continue
+        # The Cargo SBOM is internal metadata, removed before publishing;
+        # the manifest must list only shipped release assets.
+        if "-sbom-" in artifact.name and artifact.name.endswith(".json"):
+            continue
         digest = sha256_file(artifact)
         sums.append(f"{digest}  {artifact.name}")
         if not args.no_sidecars:
