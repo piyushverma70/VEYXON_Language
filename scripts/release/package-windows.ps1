@@ -6,6 +6,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+trap {
+    $msg = $_.Exception.Message -replace "[`r`n]+", ' '
+    Write-Host "::error::$msg"
+    exit 1
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $OutDir) {
     $OutDir = Join-Path $repoRoot "dist\release-$ReleaseVersion"
