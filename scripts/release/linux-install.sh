@@ -31,7 +31,7 @@ if [[ ! -x "${SRC_DIR}/bin/veyxon" ]] || [[ ! -f "${SRC_DIR}/bin/libveyxon_rt_na
   exit 1
 fi
 
-echo "Installing VEYXON 1.2.3 — Created by Piyush Verma"
+echo "Installing VEYXON 1.2.4 — Created by Piyush Verma"
 echo "Target directory: ${PREFIX}"
 
 mkdir -p "${PREFIX}"
@@ -41,7 +41,7 @@ for d in bin editors examples docs third-party-notices; do
     cp -a "${SRC_DIR}/${d}" "${PREFIX}/${d}"
   fi
 done
-for f in LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.md README.md INSTALL.md RELEASE_NOTES.md; do
+for f in LICENSE LICENSING_HISTORY.md THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.md README.md INSTALL.md RELEASE_NOTES.md; do
   if [[ -f "${SRC_DIR}/${f}" ]]; then
     cp -f "${SRC_DIR}/${f}" "${PREFIX}/${f}"
   fi

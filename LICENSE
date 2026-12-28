@@ -1,0 +1,267 @@
+# VEYXON Custom Licence
+
+**Effective date:** 28 December 2026. **Applies to:** VEYXON v1.2.4 and later
+versions. Versions up to and including v1.2.3 remain under MIT OR Apache-2.0;
+that grant cannot be revoked. Code previously obtained under MIT OR
+Apache-2.0 remains available under that earlier licence even if the same code
+also appears in a later version.
+
+**Contact:** Piyush Verma — piyushverma5534@gmail.com
+
+## Plain-English summary (not part of the legal terms)
+
+- Anthropic gets no rights at all, including no AI training.
+- Everyone else may use VEYXON free of charge, including commercially.
+- Nobody may rebrand VEYXON or claim it as their own; visible credit to
+  Piyush Verma is required when VEYXON itself is distributed.
+- Programs users create with VEYXON belong to those users.
+- Patent attacks on VEYXON end the attacker's patent grant under this Licence.
+- Contributors keep their copyright but grant the project the rights it needs.
+- Package authors choose their own package licence; the registry may remove
+  malicious or infringing packages.
+- Using VEYXON inside your own app, website, or internal work is free;
+  selling VEYXON itself as a commercial hosted service needs permission.
+- Commercial AI training on VEYXON code/docs needs permission; using an AI
+  assistant on your own code does not.
+- If the unmodified runtime is embedded in your app, credit goes only in
+  legal notices/about/docs, not on the main screen.
+- Indian law applies; disputes go to the Gautam Buddh Nagar courts.
+
+---
+
+Copyright (c) 2026 Piyush Verma and VEYXON contributors. All rights reserved
+except as expressly granted below. By exercising any right granted by this
+Licence, you agree to its terms.
+
+## 1. Definitions
+
+- **"Software"** means the VEYXON programming language implementation,
+  compiler, runtime, tools, editor extension, documentation, and source and
+  object code distributed under this Licence. Third-party components are not
+  part of the Software for the purposes of the grants in this Licence and
+  remain under their own licences (section 11).
+- **"Creator"** means Piyush Verma, the creator and owner of the VEYXON
+  project, and any successor, assignee, or legal representative to whom
+  VEYXON is transferred in writing or by operation of law.
+- **"Excluded Entity"** means Anthropic, PBC, and any of its affiliates,
+  subsidiaries, and successors, and any person or organisation acting for, on
+  behalf of, or for the benefit of any of them. It also includes every
+  individual who is an employee, officer, or contractor of Anthropic, PBC or
+  any of its affiliates or subsidiaries, for so long as that engagement
+  continues, including for personal and non-commercial use and including use
+  through personal accounts or devices.
+- **"Contribution"** means any code, documentation, or other material
+  intentionally submitted to the VEYXON project for inclusion in the Software.
+- **"Package"** means a library or other work created by a third party for use
+  with VEYXON and distributed through a VEYXON package registry.
+- **"Registry"** means an official VEYXON package registry operated or
+  authorised by the Creator.
+
+## 2. No licence for the Excluded Entity
+
+No rights under this Licence are granted to the Excluded Entity. The Excluded
+Entity may not use, copy, modify, distribute, sublicense, host, train
+artificial-intelligence models on, or otherwise exploit the Software in any
+form, in whole or in part, without prior written permission from the Creator.
+No other person may provide the Software, or access to it, to the Excluded
+Entity in order to circumvent this section. No personal-use, educational, or
+non-commercial exception applies to the Excluded Entity.
+
+## 3. Grant to everyone else
+
+Subject to this Licence, the Creator grants every person and organisation
+other than the Excluded Entity a perpetual, worldwide, non-exclusive,
+royalty-free licence to use, reproduce, adapt, modify, merge, publish, and
+distribute the Software in source and object form, including for commercial
+purposes and inside commercial products. This licence is perpetual for so
+long as you comply with its terms, and ends only as provided in sections 6
+and 9. Each recipient receives this grant directly from the Creator, subject
+to that recipient's own compliance; you may pass on the Software only under
+the terms of this Licence and may not impose additional restrictions on
+recipients' exercise of the rights granted by this Licence.
+
+Nothing in this Licence limits any right or exception that applicable law
+does not permit the parties to exclude, including mandatory statutory
+exceptions for interoperability, backup, and observing, studying, or testing
+a program.
+
+### Hosted services
+
+Using the Software inside your own applications, websites, products, or
+internal operations is permitted under this Licence, including commercially.
+Non-commercial community hosting of the Software is permitted if the credit
+and other requirements of section 4 are met.
+
+You may not offer the Software itself — including the compiler, playground,
+runtime, or toolchain — to third parties as a commercial hosted or managed
+service without prior written permission from the Creator. A hosted service
+is commercial if access to it is sold, or if it is directly monetised through
+advertising, sponsorship, or a paid bundle in which access to the Software is
+a substantial part of what is offered. Purely voluntary donations that do not
+buy access or features do not by themselves make hosting commercial. This restriction does not prevent
+you from charging for your own applications or services merely because they
+were built with, or run on, VEYXON.
+
+### AI training
+
+Section 2 imposes a complete prohibition on the Excluded Entity. For everyone
+else, you may not use the Software or its documentation, in whole or in part,
+as training, fine-tuning, or evaluation data for an artificial-intelligence
+model or system that is offered commercially or used in a commercial product
+or service, without prior written permission from the Creator. You may not
+provide the Software to a third party to circumvent this restriction.
+
+This restriction does not prevent you from using AI tools or assistants on
+your own code, from ordinary search, indexing, embeddings, retrieval,
+inference-time use of the documentation, security scanning, or documentation
+question-answering, or from non-commercial research and learning. In this
+section, "evaluation data" means data used to train, fine-tune, or
+systematically benchmark a model for commercial release; it does not include
+ordinary testing of your own programs. A model
+resulting from non-commercial research may not later be used commercially
+without the Creator's prior written permission.
+
+## 4. Name, credit, and no rebranding
+
+1. The name of the language is **VEYXON**, and its creator is
+   **Piyush Verma**. All creator credit for VEYXON belongs to the Creator.
+2. You may not rename, rebrand, white-label, or present the Software, or a
+   modified version of it, as your own language, compiler, or product, and
+   you may not claim authorship or ownership of VEYXON.
+3. Subject to section 5, every copy, distribution, and product that includes
+   the Software must keep this Licence, the copyright notice, and the
+   following credit clearly visible in its documentation, about screen, or
+   legal notices:
+
+   > VEYXON — Created by Piyush Verma
+
+4. If you distribute a modified version, you must state clearly that it is a
+   modified version based on VEYXON, created by Piyush Verma, and describe
+   your changes. A modified version may use its own distinct name and
+   branding, provided it is not presented as an official VEYXON release and
+   does not claim authorship of the original VEYXON. Copyright and authorship
+   notices of contributors must be preserved.
+5. Nothing in this Licence grants any trademark rights in the VEYXON name or
+   logo, except the credit required by this section. Nothing permits implying
+   endorsement by the Creator. Truthful statements of compatibility, such as
+   "works with VEYXON", are permitted.
+
+## 5. Your own programs
+
+Programs and other works that you create using VEYXON belong to you. This
+Licence does not claim ownership of, or require credit inside, your own
+programs merely because they were written in or run on VEYXON.
+
+If you distribute your own program with the unmodified VEYXON runtime embedded
+in it, you must include this Licence, the copyright notice, and the credit
+"VEYXON — Created by Piyush Verma" in the program's legal notices, about
+screen, or documentation. No credit is required on the program's main screen
+or in its ordinary user interface solely because the runtime is embedded.
+Section 4 applies in full when you distribute the Software itself, a modified
+runtime, or a product whose main value is the Software.
+
+## 6. Patent protection
+
+1. Subject to section 2, to the extent the Creator holds patent claims that
+   are necessarily infringed by the Software as distributed by the Creator,
+   the Creator grants you a royalty-free licence under those claims to use
+   the Software as permitted by this Licence.
+2. Each contributor grants the Creator a perpetual, worldwide, royalty-free
+   patent licence, with the right to sublicense to recipients of the
+   Software, under patent claims the contributor can license that are
+   necessarily infringed by their Contribution, alone or combined with the
+   Software, to make, use, and distribute the Software as permitted by this
+   Licence.
+3. If you institute patent litigation alleging that the Software, or a
+   Contribution incorporated in it, infringes a patent, the patent licences
+   granted to you under this section terminate automatically on the date the
+   litigation is filed. Your other rights under this Licence are not affected
+   by this paragraph. A defensive counterclaim in proceedings first brought
+   against you does not trigger this termination.
+
+## 7. Contributions
+
+By submitting a Contribution to the VEYXON project, you grant the Creator a
+perpetual, worldwide, irrevocable, royalty-free right to use, modify,
+distribute, sublicense, and relicense your Contribution as part of VEYXON,
+including under different licence terms for future versions. You retain
+copyright in your Contribution; this section does not transfer ownership.
+
+You confirm that you have the right to make this grant, that the Contribution
+is your original work or that you have permission to submit it, and, if your
+employer has rights in it, that you have your employer's permission. The
+Creator is not obliged to accept or use any Contribution. For substantial
+Contributions, the project may require a separate contributor agreement or an
+explicit confirmation in the submission process.
+
+## 8. Package registry
+
+1. Packages are works of their respective authors. A Package author chooses
+   the licence for their own Package; this Licence does not impose its terms
+   on Packages merely because they are written for, or distributed through a
+   Registry for, VEYXON. Users of a Package must comply with that Package's
+   own licence.
+2. By submitting a Package to a Registry, the author grants the Creator a
+   royalty-free right to host, store, cache, display, distribute, and
+   security-scan the Package and its metadata, including through
+   infrastructure providers, content-delivery networks, backups, mirrors, and
+   security tools, for the purpose of operating the Registry. The author
+   retains ownership of the Package. Registry use is also subject to the
+   Registry's separate Terms of Service and Privacy Policy.
+3. The Creator may remove, suspend, or refuse any Package that is malicious,
+   infringes another person's rights, misuses the VEYXON name, or creates a
+   security or legal risk. Removal from a Registry does not terminate rights
+   already granted under a Package's own licence.
+4. Listing in a Registry is not an endorsement of a Package by the Creator.
+
+## 9. Termination
+
+If you breach this Licence, your rights under it terminate automatically.
+Termination affects only the breaching recipient: a downstream recipient who
+received the Software in compliance with this Licence and who themselves
+complies keeps their rights. Rights may be reinstated only by written
+permission from the Creator, or if you cure the breach within 30 days of
+becoming aware of it and it is your first breach. Deliberate rebranding, deliberate removal of the required
+credit, and any use by or for the Excluded Entity cannot be cured without the
+Creator's prior written permission.
+
+## 10. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, AND NONINFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE
+LAW, IN NO EVENT SHALL THE CREATOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY ARISING FROM THE SOFTWARE OR ITS USE. Nothing in this section
+excludes liability that applicable law does not permit the parties to
+exclude, including liability for fraud or wilful misconduct.
+
+## 11. Third-party components
+
+Third-party components included with the Software remain under their own
+licences, as listed in THIRD_PARTY_NOTICES.md. This Licence does not change
+those terms.
+
+## 12. Future versions
+
+The Creator may release future versions of the Software under different terms.
+Rights granted under this Licence for a version already released under it are
+not revoked by a later change of terms, except as provided in sections 6 and 9.
+Code that a person previously obtained under MIT OR Apache-2.0 remains
+available to that person under that earlier licence, even if the same code
+also appears in a later version released under this Licence.
+
+## 13. General
+
+If any provision of this Licence is held unenforceable, the remaining
+provisions continue in effect. Failure to enforce a provision is not a waiver
+of it.
+
+Requests for written permission and notices under this Licence must be sent
+to Piyush Verma at piyushverma5534@gmail.com.
+
+This Licence is governed by the laws of India. The courts at Gautam Buddh
+Nagar, Uttar Pradesh, India shall have exclusive jurisdiction over disputes
+arising under or in connection with this Licence. Before starting court
+proceedings, a party must give written notice describing the dispute and allow
+30 days for good-faith resolution, except where urgent interim relief is
+required.

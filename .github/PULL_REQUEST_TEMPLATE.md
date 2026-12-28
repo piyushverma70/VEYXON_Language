@@ -31,3 +31,5 @@ Closes #
 ## Notes
 
 List test results, limitations, and any follow-up work.
+
+- [ ] I have read and agree to the [VEYXON Contributor Licence Agreement](./CLA.md). I confirm this contribution is mine to submit, or that I have permission to submit it, and I have identified any third-party material and its licence.

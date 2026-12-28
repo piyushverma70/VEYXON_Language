@@ -14,7 +14,7 @@
       Platform="x64"
       InstallPrivileges="limited"
       Description="VEYXON $(var.VeyxonDisplayVersion) Installer (CLI, Native Runtime, Combined VSIX, Examples and Documentation)"
-      Comments="VEYXON project materials are dual-licensed MIT OR Apache-2.0. Packaged with WiX Toolset 3.14.1 (build-time tool only)." />
+      Comments="VEYXON is source-available under the VEYXON Custom Licence (v1.2.4+; earlier versions MIT OR Apache-2.0). Packaged with WiX Toolset 3.14.1 (build-time tool only)." />
 
     <MajorUpgrade
       AllowSameVersionUpgrades="yes"

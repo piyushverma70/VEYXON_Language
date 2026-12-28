@@ -21,7 +21,7 @@ Public commits must contain only VEYXON project materials prepared for developer
 - **Preserve architecture and compatibility:** Keep existing crate boundaries, the `.ve` extension, CLI commands (`veyxon file.ve`, `run`, `vm`, `ir`, `bytecode`, `check`, `test`, `build`, `repl`), and backward compatibility.
 - **Keep documentation accurate:** Synchronize project docs with actual behavior. Mark unapproved designs as `PROPOSED` or `OPEN`.
 - **External contributions:** Public visibility does not open external code contributions. Follow [CONTRIBUTING.md](./CONTRIBUTING.md).
-- **Licensing:** VEYXON-authored project materials are dual-licensed under `MIT OR Apache-2.0`. Preserve third-party license and attribution boundaries.
+- **Licensing:** VEYXON is source-available under the VEYXON Custom Licence from v1.2.4 (versions up to v1.2.3 remain MIT OR Apache-2.0; see LICENSING_HISTORY.md). Preserve third-party license and attribution boundaries.
 
 ## Local Checks
 

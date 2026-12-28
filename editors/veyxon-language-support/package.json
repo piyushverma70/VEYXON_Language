@@ -2,13 +2,13 @@
   "name": "veyxon-extension",
   "displayName": "VEYXON",
   "description": "VEYXON programming language support (LSP diagnostics, autocomplete, hover, Go to Definition, document symbols, syntax highlighting, snippets) and optional VEYXON Icons theme. Created by Piyush Verma.",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "icon": "icon.png",
   "publisher": "veyxon-lang",
   "author": {
     "name": "Piyush Verma"
   },
-  "license": "MIT OR Apache-2.0",
+  "license": "LicenseRef-VEYXON-Custom",
   "repository": {
     "type": "git",
     "url": "https://github.com/piyushverma70/VEYXON_Language.git"

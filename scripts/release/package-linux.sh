@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-RELEASE_VERSION="${1:-1.2.3}"
+RELEASE_VERSION="${1:-1.2.4}"
 OUT_DIR="${2:-}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 
@@ -26,7 +26,7 @@ if [[ ! -x "${VEYXON_BIN}" ]] || [[ ! -f "${RT_LIB}" ]]; then
   exit 1
 fi
 
-VSIX_OUT="${OUT_DIR}/veyxon-extension-1.2.3.vsix"
+VSIX_OUT="${OUT_DIR}/veyxon-extension-1.2.4.vsix"
 python3 "${REPO_ROOT}/editors/veyxon-language-support/package-vsix.py" --out "${VSIX_OUT}"
 
 STAGE="$(mktemp -d)"
@@ -37,7 +37,7 @@ mkdir -p "${PKG_ROOT}/bin" "${PKG_ROOT}/editors" "${PKG_ROOT}/docs"
 cp "${VEYXON_BIN}" "${PKG_ROOT}/bin/veyxon"
 chmod +x "${PKG_ROOT}/bin/veyxon"
 cp "${RT_LIB}" "${PKG_ROOT}/bin/libveyxon_rt_native.a"
-cp "${VSIX_OUT}" "${PKG_ROOT}/editors/veyxon-extension-1.2.3.vsix"
+cp "${VSIX_OUT}" "${PKG_ROOT}/editors/veyxon-extension-1.2.4.vsix"
 cp "${SCRIPT_DIR}/linux-install.sh" "${PKG_ROOT}/install.sh"
 cp "${SCRIPT_DIR}/linux-uninstall.sh" "${PKG_ROOT}/uninstall.sh"
 chmod +x "${PKG_ROOT}/install.sh" "${PKG_ROOT}/uninstall.sh"
@@ -81,8 +81,8 @@ software under their own licenses:
 - LLVM tools (llvm-as, opt, llc): Apache License 2.0 WITH LLVM-exception.
 - MinGW-w64 (Windows packages): runtime libraries are public domain /
   MIT-style; GCC components are GPL with the GCC Runtime Library Exception.
-VEYXON itself is dual-licensed MIT OR Apache-2.0; see LICENSE-MIT and
-LICENSE-APACHE in the install folder.
+VEYXON itself is source-available under the VEYXON Custom Licence; see
+LICENSE and LICENSING_HISTORY.md in the install folder.
 EOF
 fi
 
@@ -91,7 +91,7 @@ for doc in README.md USER_GUIDE.md INSTALL.md RELEASE_NOTES.md CHANGELOG.md LANG
     cp "${REPO_ROOT}/${doc}" "${PKG_ROOT}/docs/${doc}"
   fi
 done
-for rootdoc in LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.md README.md INSTALL.md RELEASE_NOTES.md; do
+for rootdoc in LICENSE LICENSING_HISTORY.md THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.md README.md INSTALL.md RELEASE_NOTES.md; do
   if [[ -f "${REPO_ROOT}/${rootdoc}" ]]; then
     cp "${REPO_ROOT}/${rootdoc}" "${PKG_ROOT}/${rootdoc}"
   fi
@@ -121,9 +121,9 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   ln -s ../lib/veyxon/veyxon "${DEB_STAGE}/usr/bin/veyxon"
 
   cp -a "${PKG_ROOT}/examples/." "${DEB_STAGE}/usr/share/veyxon/examples/"
-  cp "${VSIX_OUT}" "${DEB_STAGE}/usr/share/veyxon/editors/veyxon-extension-1.2.3.vsix"
+  cp "${VSIX_OUT}" "${DEB_STAGE}/usr/share/veyxon/editors/veyxon-extension-1.2.4.vsix"
   cp -a "${PKG_ROOT}/docs/." "${DEB_STAGE}/usr/share/doc/veyxon/"
-  cp "${REPO_ROOT}/LICENSE-MIT" "${REPO_ROOT}/LICENSE-APACHE" "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" "${REPO_ROOT}/ASSET_PROVENANCE.md" "${DEB_STAGE}/usr/share/doc/veyxon/"
+  cp "${REPO_ROOT}/LICENSE" "${REPO_ROOT}/LICENSING_HISTORY.md" "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" "${REPO_ROOT}/ASSET_PROVENANCE.md" "${DEB_STAGE}/usr/share/doc/veyxon/"
   cp -a "${PKG_ROOT}/third-party-notices" "${DEB_STAGE}/usr/share/doc/veyxon/third-party-notices"
   if [[ -d "${PKG_ROOT}/tools" ]]; then
     mkdir -p "${DEB_STAGE}/usr/lib/veyxon/tools"
