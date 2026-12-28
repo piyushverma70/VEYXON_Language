@@ -42,6 +42,22 @@ const ICON_RGBA: &[u8] = include!("icon_data.rs");
 const STEPS: [&str; 5] = ["Welcome", "Options", "Editors", "Install", "Finish"];
 const BTN: egui::Vec2 = egui::vec2(118.0, 36.0);
 
+// ---- Layout budget (fixed 820x540 window) --------------------------------
+// The Options step must fit the central viewport without scrolling:
+// at the previous spacing the "Create Start Menu shortcut" checkbox
+// was clipped at the bottom edge (physical-PC audit, 2026-12-28).
+// These constants are the single source for that page's vertical
+// spacing; `options_page_fits_viewport` guards the budget.
+const WINDOW_H: f32 = 540.0;
+const NAV_MARGIN_Y: f32 = 14.0; // bottom nav panel inner margin
+const CENTRAL_MARGIN_Y: f32 = 24.0; // central panel inner margin
+const OPT_SPACE_AFTER_SUBTITLE: f32 = 12.0;
+const OPT_SPACE_BETWEEN_CARDS: f32 = 8.0;
+const OPT_SPACE_AFTER_CARDS: f32 = 14.0;
+const OPT_SPACE_BEFORE_CHECKBOXES: f32 = 12.0;
+const OPT_SPACE_AFTER_CHECKBOXES: f32 = 10.0; // bottom breathing room
+const OPT_CARD_MARGIN_Y: i8 = 11; // option_card inner margin (vertical)
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum StepState {
     Done,
@@ -441,7 +457,7 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(RAIL)
-                    .inner_margin(egui::Margin::symmetric(22, 14)),
+                    .inner_margin(egui::Margin::symmetric(22, NAV_MARGIN_Y as i8)),
             )
             .show(ui, |ui| self.nav_bar(ui, ctx));
 
@@ -449,7 +465,7 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(BG)
-                    .inner_margin(egui::Margin::symmetric(40, 34)),
+                    .inner_margin(egui::Margin::symmetric(40, CENTRAL_MARGIN_Y as i8)),
             )
             .show(ui, |ui| {
                 // Every step scrolls vertically: on the Welcome step
@@ -742,7 +758,7 @@ impl App {
                 .size(14.0)
                 .color(MUTED),
         );
-        ui.add_space(18.0);
+        ui.add_space(OPT_SPACE_AFTER_SUBTITLE);
         if option_card(
             ui,
             !self.opts.per_machine,
@@ -754,7 +770,7 @@ impl App {
             self.opts.per_machine = false;
             self.opts.install_dir = None;
         }
-        ui.add_space(10.0);
+        ui.add_space(OPT_SPACE_BETWEEN_CARDS);
         if option_card(
             ui,
             self.opts.per_machine,
@@ -766,7 +782,7 @@ impl App {
             self.opts.per_machine = true;
             self.opts.install_dir = None;
         }
-        ui.add_space(20.0);
+        ui.add_space(OPT_SPACE_AFTER_CARDS);
         ui.label(
             egui::RichText::new("Install location")
                 .size(13.0)
@@ -838,7 +854,7 @@ impl App {
                 .color(WARN),
             );
         }
-        ui.add_space(16.0);
+        ui.add_space(OPT_SPACE_BEFORE_CHECKBOXES);
         ui.checkbox(
             &mut self.opts.add_to_path,
             "Add VEYXON to PATH (so `veyxon` works in any terminal)",
@@ -847,6 +863,8 @@ impl App {
             &mut self.opts.create_shortcuts,
             "Create Start Menu shortcut",
         );
+        // Keep the last control clear of the viewport's bottom edge.
+        ui.add_space(OPT_SPACE_AFTER_CHECKBOXES);
     }
 
     fn editors_step(&mut self, ui: &mut egui::Ui) {
@@ -1202,7 +1220,7 @@ fn option_card(ui: &mut egui::Ui, selected: bool, title: &str, badge: &str, desc
             if selected { ACCENT } else { BORDER },
         ))
         .corner_radius(10.0)
-        .inner_margin(egui::Margin::symmetric(18, 14));
+        .inner_margin(egui::Margin::symmetric(18, OPT_CARD_MARGIN_Y));
     let resp = frame
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -1237,4 +1255,49 @@ fn option_card(ui: &mut egui::Ui, selected: bool, title: &str, badge: &str, desc
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     resp.clicked()
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    /// Regression (physical-PC audit 2026-12-28): the Options page's
+    /// last checkbox was clipped at the bottom of the fixed 820x540
+    /// window. Estimate the page height with conservative element
+    /// heights and assert it fits the central viewport, so spacing
+    /// changes cannot silently reintroduce the clipping. (The
+    /// non-empty-folder warning adds two lines and scrolls; that is
+    /// the ScrollArea's job, not this budget's.)
+    #[test]
+    fn options_page_fits_viewport() {
+        let viewport = WINDOW_H - (BTN.y + 2.0 * NAV_MARGIN_Y) - 2.0 * CENTRAL_MARGIN_Y;
+        // Conservative per-element heights (font size * ~1.35 line
+        // height, rounded up) + egui item spacing between widgets.
+        let title = 34.0 + 6.0; // 24pt label + title() space
+        let subtitle = 20.0;
+        let card = 2.0 * OPT_CARD_MARGIN_Y as f32 + 22.0 + 3.0 + 19.0;
+        let location_label = 19.0 + 4.0;
+        let location_row = 38.0;
+        let checkbox = 22.0;
+        let item_spacing = 12.0 * 4.0; // ~12 stacked widgets
+        let content = title
+            + subtitle
+            + OPT_SPACE_AFTER_SUBTITLE
+            + card
+            + OPT_SPACE_BETWEEN_CARDS
+            + card
+            + OPT_SPACE_AFTER_CARDS
+            + location_label
+            + location_row
+            + OPT_SPACE_BEFORE_CHECKBOXES
+            + checkbox
+            + checkbox
+            + OPT_SPACE_AFTER_CHECKBOXES
+            + item_spacing;
+        assert!(
+            content <= viewport,
+            "Options page estimated {content:.0}px > viewport {viewport:.0}px: \
+             last checkbox would clip at 820x540"
+        );
+    }
 }
