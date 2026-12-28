@@ -335,7 +335,7 @@ pub(crate) fn execute_install(
         .map_err(|e| format!("failed to invoke msiexec.exe: {}", e))?;
     let code = status.code().unwrap_or(1);
     if is_msi_success(code) && opts.action == SetupAction::Uninstall {
-        let _ = fs::remove_dir_all(&cache_dir);
+        remove_installer_cache(&cache_dir);
     }
     if !is_msi_success(code) {
         return Err(format!(
@@ -369,6 +369,20 @@ pub(crate) fn execute_install(
         target_dir,
         editor_outcomes,
     })
+}
+
+/// Removes the versioned installer cache after a successful uninstall,
+/// then the `installer-cache` and `VEYXON` parent directories only if
+/// they are empty. `remove_dir` fails on non-empty directories, so
+/// unrelated user data under those parents is never deleted.
+fn remove_installer_cache(cache_dir: &Path) {
+    let _ = fs::remove_dir_all(cache_dir);
+    if let Some(parent) = cache_dir.parent() {
+        let _ = fs::remove_dir(parent);
+        if let Some(grandparent) = parent.parent() {
+            let _ = fs::remove_dir(grandparent);
+        }
+    }
 }
 
 fn run_setup() -> Result<i32, String> {
@@ -655,5 +669,25 @@ mod tests {
         assert!(is_msi_success(3010));
         assert!(!is_msi_success(1602));
         assert!(!is_msi_success(1603));
+    }
+    #[test]
+    fn uninstall_cache_cleanup_removes_empty_parents_only() {
+        let base = env::temp_dir().join(format!("veyxon-cache-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let cache = base.join("VEYXON").join("installer-cache").join("1.2.3");
+        fs::create_dir_all(&cache).expect("create cache");
+        fs::write(cache.join("veyxon.msi"), b"msi").expect("write msi");
+        remove_installer_cache(&cache);
+        assert!(!base.join("VEYXON").exists(), "empty parents removed");
+
+        // Unrelated user data under VEYXON must survive cleanup.
+        let cache = base.join("VEYXON").join("installer-cache").join("1.2.3");
+        fs::create_dir_all(&cache).expect("recreate cache");
+        fs::write(base.join("VEYXON").join("keep.txt"), b"keep").expect("write sentinel");
+        remove_installer_cache(&cache);
+        assert!(!cache.exists());
+        assert!(!base.join("VEYXON").join("installer-cache").exists());
+        assert!(base.join("VEYXON").join("keep.txt").exists());
+        let _ = fs::remove_dir_all(&base);
     }
 }
