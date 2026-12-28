@@ -22,6 +22,8 @@ Created by **Piyush Verma** · Version **`1.2.4` Stable**
 
 > **Stable Release:** VEYXON **v1.2.4 Easy Setup**: [github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.4](https://github.com/piyushverma70/VEYXON_Language/releases/tag/v1.2.4). Windows binaries are currently unsigned (see [UNSIGNED_BINARY_POLICY.md](./UNSIGNED_BINARY_POLICY.md)); SHA-256 checksums verify file integrity against the manifest. Code-signing is planned for a future release.
 
+> **Windows 11 verified** — installer GUI, repair, per-machine MSI, unicode profile paths, and PATH persistence after reboot tested on physical hardware and VM. 284 workspace tests passing, CI green.
+
 > **Identity & Compatibility:** VEYXON is the official name of the language formerly developed as **VYRON**. The `.ve` source file extension is unchanged (`CONFIRMED`), Legacy names from the former name were removed in v1.1.0; only VEYXON names are supported.
 
 ---
