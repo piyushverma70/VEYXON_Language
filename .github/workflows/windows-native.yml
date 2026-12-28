@@ -179,6 +179,9 @@ jobs:
           test "$status" -ne 0
           test ! -f dist-windows/should_not_exist
 
+      - name: Regression-test MinGW DLL guard error handling
+        shell: pwsh
+        run: ./scripts/ci/test-check-no-mingw-dll-imports.ps1
       - name: Guard against MinGW runtime DLL imports (BUG-WIN-003)
         shell: pwsh
         run: |
