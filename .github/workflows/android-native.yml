@@ -116,7 +116,7 @@ jobs:
         run: |
           mkdir -p /tmp/veyxon-android-artifact
           cp /tmp/hello_android /tmp/veyxon-android-artifact/
-          cp THIRD_PARTY_NOTICES.md LICENSE-MIT LICENSE-APACHE /tmp/veyxon-android-artifact/
+          cp THIRD_PARTY_NOTICES.md LICENSE LICENSING_HISTORY.md /tmp/veyxon-android-artifact/
           python3 scripts/package-third-party-notices.py \
             --target aarch64-linux-android \
             --output /tmp/veyxon-android-artifact/THIRD_PARTY_LICENSES
@@ -125,8 +125,8 @@ jobs:
           mkdir -p /tmp/veyxon-android-artifact-check
           tar -xzf /tmp/veyxon-android-arm64.tar.gz -C /tmp/veyxon-android-artifact-check
           test -s /tmp/veyxon-android-artifact-check/hello_android
-          test -s /tmp/veyxon-android-artifact-check/LICENSE-MIT
-          test -s /tmp/veyxon-android-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-android-artifact-check/LICENSE
+          test -s /tmp/veyxon-android-artifact-check/LICENSING_HISTORY.md
           test -s /tmp/veyxon-android-artifact-check/THIRD_PARTY_NOTICES.md
           test -s /tmp/veyxon-android-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
 
