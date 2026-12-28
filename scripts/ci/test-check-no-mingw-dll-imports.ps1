@@ -113,3 +113,6 @@ if ($failures -gt 0) {
     exit 1
 }
 Write-Host "All DLL guard regression cases passed."
+# Explicit success exit: expected-failure cases leave $LASTEXITCODE non-zero,
+# which would otherwise make the pwsh step fail despite all cases passing.
+exit 0
