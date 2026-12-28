@@ -229,7 +229,7 @@ Under founder-approved **`D-024`** and **`D-025`**:
 ## Roadmap & Current Development Status
 
 - **Completed (M0–M9.6.1, merged on `main`):** Core syntax, static type checker, Interpreter, Typed IR, Bytecode VM, LLVM Native (Windows/Linux/Android ARM64), Browser WASM, WASI 0.2, `veyxon lsp` + VSIX, `veyxon pkg`, `net`/`http`/`crypto`, CPU `tensor`, and `[permissions.network]` sandbox.
-- **Current (v1.2.3):** Keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, and a consolidated SHA-256 manifest.
+- **Current (v1.2.4):** Custom source-available licence adoption (see `LICENSE`, `LICENSING_HISTORY.md`) on top of v1.2.3: keyboard input (`io.input`), type conversion, JSON module, sandboxed native file/environment access, bundled compiler tools in packages, and updated security/GUI dependencies on top of v1.1.1, with Windows EXE/MSI, Linux DEB/TAR.GZ, combined VSIX, and a consolidated SHA-256 manifest.
 - **Deferred Beyond V1.0 (`D-023`):** `async`/`await`, WASI 0.3 `stream<T>`, OOP (`struct`/`class`/`trait`), `Result<T, E>` / exceptions, `Option<T>`, sized integers (`i8`–`u64`), and GPU/BLAS tensor acceleration.
 
 ---
