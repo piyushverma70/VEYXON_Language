@@ -227,7 +227,7 @@ jobs:
         shell: bash
         run: |
           cp THIRD_PARTY_NOTICES.md dist-windows/
-          cp LICENSE-MIT LICENSE-APACHE dist-windows/
+          cp LICENSE LICENSING_HISTORY.md dist-windows/
           python scripts/package-third-party-notices.py \
             --target x86_64-pc-windows-gnu \
             --output dist-windows/THIRD_PARTY_LICENSES
@@ -237,8 +237,8 @@ jobs:
           tar -xzf veyxon-windows-x64.tar.gz -C /tmp/veyxon-windows-artifact-check
           test -s /tmp/veyxon-windows-artifact-check/hello_native.exe
           test -s /tmp/veyxon-windows-artifact-check/THIRD_PARTY_NOTICES.md
-          test -s /tmp/veyxon-windows-artifact-check/LICENSE-MIT
-          test -s /tmp/veyxon-windows-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-windows-artifact-check/LICENSE
+          test -s /tmp/veyxon-windows-artifact-check/LICENSING_HISTORY.md
           test -s /tmp/veyxon-windows-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
 
       - name: Upload verified Windows x64 GNU executables

@@ -10,7 +10,7 @@
 
 - **VEYXON** (*vey-xon*) is the name chosen by founder and intended sole owner **Piyush Verma** for the VEYXON Programming Language (first used for this project on **20 December 2026**, following predecessor working name `VYRON` from **16 December 2026**).
 - **VybronX** has permission from Piyush Verma to use and promote VEYXON, **not** ownership of the VEYXON name or project.
-- [LICENSE-MIT](./LICENSE-MIT) and [LICENSE-APACHE](./LICENSE-APACHE) govern source code and documentation rights. Public usage rights under `MIT` and `Apache-2.0` remain intact, while `Apache-2.0` §6 does not grant permission to use trade names, trademarks, or service marks except as required for reasonable and customary origin attribution.
+- The [VEYXON Custom Licence](./LICENSE) governs source code and documentation rights from v1.2.4 (versions up to v1.2.3 remain MIT OR Apache-2.0; see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md)). No trademark rights in the VEYXON name or logo are granted except the credit required by the licence.
 
 ---
 

@@ -1,10 +1,15 @@
 param(
-    [string]$ReleaseVersion = '1.2.3',
+    [string]$ReleaseVersion = '1.2.4',
     [string]$DistDir = '',
     [switch]$TestRealUserPath
 )
 
 $ErrorActionPreference = 'Stop'
+trap {
+    $msg = $_.Exception.Message -replace "[`r`n]+", ' '
+    Write-Host "::error::$msg"
+    exit 1
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $DistDir) {
     $DistDir = Join-Path $repoRoot "dist\release-$ReleaseVersion"
@@ -12,7 +17,7 @@ if (-not $DistDir) {
 
 $msiPath = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64.msi"
 $setupExe = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64-setup.exe"
-$vsixPath = Join-Path $DistDir 'veyxon-extension-1.2.3.vsix'
+$vsixPath = Join-Path $DistDir 'veyxon-extension-1.2.4.vsix'
 
 foreach ($req in @($msiPath, $setupExe, $vsixPath)) {
     if (-not (Test-Path $req)) {
@@ -128,16 +133,15 @@ try {
         'extension\icons\veyxon.svg',
         'extension\themes\veyxon-icon-theme.json',
         'extension\ASSET_PROVENANCE.md',
-        'extension\LICENSE-MIT',
-        'extension\LICENSE-APACHE'
+        'extension\LICENSE'
     )) {
         if (-not (Test-Path -LiteralPath (Join-Path $vsixInspect $entry))) {
             throw "Combined VSIX missing entry: $entry"
         }
     }
     $vsixPkg = Get-Content -Raw (Join-Path $vsixInspect 'extension\package.json') | ConvertFrom-Json
-    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.2.3') {
-        throw "Expected VSIX veyxon-extension@1.2.3, found $($vsixPkg.name)@$($vsixPkg.version)"
+    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.2.4') {
+        throw "Expected VSIX veyxon-extension@1.2.4, found $($vsixPkg.name)@$($vsixPkg.version)"
     }
     if ($vsixPkg.contributes.languages.Count -ne 1 -or $vsixPkg.contributes.iconThemes.Count -ne 1) {
         throw "Combined VSIX must contribute exactly 1 language and 1 iconTheme."
@@ -159,7 +163,7 @@ Write-Host ("Editor probe output:`n" + $probeRes.StdOut.Trim())
 function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipNativeBuild) {
     $veyxonExe = Join-Path $InstallRoot 'bin\veyxon.exe'
     $rtLib = Join-Path $InstallRoot 'bin\libveyxon_rt_native.a'
-    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.2.3.vsix'
+    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.2.4.vsix'
     $uninstallPs1 = Join-Path $InstallRoot 'uninstall.ps1'
     foreach ($reqFile in @($veyxonExe, $rtLib, $bundledVsix, $uninstallPs1)) {
         if (-not (Test-Path $reqFile)) {
@@ -168,7 +172,7 @@ function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipN
     }
 
     $ver = & $veyxonExe --version
-    if ($LASTEXITCODE -ne 0 -or $ver -notmatch 'veyxon 1\.2\.3') {
+    if ($LASTEXITCODE -ne 0 -or $ver -notmatch 'veyxon 1\.2\.4') {
         throw "[$Label] Unexpected --version output: '$ver'"
     }
 
@@ -293,7 +297,7 @@ if ($TestRealUserPath) {
 $userPath = (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $env:PATH = [Environment]::ExpandEnvironmentVariables($userPath) + ';' + $env:PATH
 $v = & veyxon --version
-if ($LASTEXITCODE -ne 0 -or $v -notmatch 'veyxon 1\.2\.3') { exit 11 }
+if ($LASTEXITCODE -ne 0 -or $v -notmatch 'veyxon 1\.2\.4') { exit 11 }
 Write-Output $v
 '@
         $encodedFresh = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($freshCmd))
@@ -320,10 +324,10 @@ Write-Output $v
         if (-not (Test-Path $sentinel)) { throw "Upgrade deleted pre-existing user file '$sentinel'" }
 
         # Repair via EXE
-        Remove-Item -Force (Join-Path $defDir 'LICENSE-MIT')
+        Remove-Item -Force (Join-Path $defDir 'LICENSE')
         $exeRep = Invoke-BoundedProcess -Phase 'setup-exe-repair' -FilePath $setupExe -ArgumentList @('/repair', '/Q') -TimeoutSeconds 180
-        if ($exeRep.ExitCode -ne 0 -or -not (Test-Path (Join-Path $defDir 'LICENSE-MIT'))) {
-            throw "EXE /repair failed to restore LICENSE-MIT"
+        if ($exeRep.ExitCode -ne 0 -or -not (Test-Path (Join-Path $defDir 'LICENSE'))) {
+            throw "EXE /repair failed to restore LICENSE"
         }
 
         # Uninstall via EXE and verify clean removal + sentinel preservation + User PATH restoration

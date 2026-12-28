@@ -4,7 +4,7 @@ Thank you for your interest in VEYXON.
 
 ## Current contribution status
 
-**The repository is public, but external code contributions are not being accepted yet.** VEYXON-authored project materials are dual-licensed under MIT or Apache-2.0; see [LICENSE-MIT](./LICENSE-MIT) and [LICENSE-APACHE](./LICENSE-APACHE). The maintainer has not opened the external contribution process. Do not submit code changes or assume pull requests will be accepted until that process is explicitly announced.
+**The repository is public, but external code contributions are not being accepted yet.** VEYXON is source-available under the [VEYXON Custom Licence](./LICENSE) from v1.2.4 (versions up to v1.2.3 remain MIT OR Apache-2.0; see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md)). Contributors must agree to the [Contributor Licence Agreement](./CLA.md) in their pull request. The maintainer has not opened the external contribution process. Do not submit code changes or assume pull requests will be accepted until that process is explicitly announced.
 
 The project license does not override the separate licenses or notices of third-party dependencies and bundled components.
 

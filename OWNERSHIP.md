@@ -47,10 +47,11 @@ Piyush Verma:
 
 ## 5. Licensing
 
-VEYXON is released under the dual license **MIT OR Apache-2.0**, as stated
-in `LICENSE-MIT`, `LICENSE-APACHE`, and the workspace `Cargo.toml`.
-Copyright in the work belongs to Piyush Verma; the license grants users
-the rights described in those license texts. Third-party components remain
+From v1.2.4, VEYXON is released under the **VEYXON Custom Licence** (see
+`LICENSE` and `LICENSING_HISTORY.md`). Versions up to and including v1.2.3
+remain under MIT OR Apache-2.0, with the legacy texts preserved in
+`docs/licenses/`. Copyright in the work belongs to Piyush Verma; the
+applicable licence grants users the rights described in its text. Third-party components remain
 under their own licenses, as documented in `THIRD_PARTY_NOTICES.md`.
 
 ## 6. Name and trademark status

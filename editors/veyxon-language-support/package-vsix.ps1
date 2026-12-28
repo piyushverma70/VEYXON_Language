@@ -46,7 +46,7 @@ try {
     }
     [System.IO.File]::WriteAllBytes((Join-Path $payload 'icon.png'), $iconBytes)
     $repoRoot = (Resolve-Path (Join-Path $extDir '..\..')).Path
-    foreach ($rootFile in @('ASSET_PROVENANCE.md', 'LICENSE-MIT', 'LICENSE-APACHE')) {
+    foreach ($rootFile in @('ASSET_PROVENANCE.md', 'LICENSE')) {
         $p = Join-Path $repoRoot $rootFile
         if (Test-Path $p) {
             Copy-Item -Path $p -Destination $payload
@@ -69,8 +69,7 @@ try {
   <Default Extension=".png" ContentType="image/png"/>
   <Default Extension=".md" ContentType="text/markdown"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
-  <Override PartName="/extension/LICENSE-MIT" ContentType="text/plain"/>
-  <Override PartName="/extension/LICENSE-APACHE" ContentType="text/plain"/>
+  <Override PartName="/extension/LICENSE" ContentType="text/plain"/>
 </Types>
 '@
     [System.IO.File]::WriteAllText((Join-Path $staging '[Content_Types].xml'), $contentTypes, [System.Text.UTF8Encoding]::new($false))

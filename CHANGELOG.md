@@ -1,6 +1,12 @@
 # Changelog
 
-This file records user-facing changes. VEYXON v1.2.3 follows v1.2.2, which follows v1.2.1, which follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+This file records user-facing changes. VEYXON v1.2.4 follows v1.2.3, which follows v1.2.2, which follows v1.2.1, which follows v1.2.0, which follows v1.1.2, which follows v1.1.1, which follows v1.1.0 Easy Setup, which follows v1.0.0 Stable (published 21 December 2026).
+
+## [1.2.4] — 2026-12-28
+
+- **Licence:** VEYXON Custom Licence (source-available) applies from v1.2.4;
+  versions up to and including v1.2.3 remain MIT OR Apache-2.0. See
+  [LICENSING_HISTORY.md](./LICENSING_HISTORY.md) and [CLA.md](./CLA.md).
 
 ## [1.2.3]
 

@@ -1,3 +1,30 @@
+# VEYXON Release Notes — v1.2.4
+
+**Release Type:** v1.2.4<br>
+**Release Date:** 28 December 2026<br>
+**License:** VEYXON Custom Licence (source-available), effective v1.2.4.
+Versions up to and including v1.2.3 remain under MIT OR Apache-2.0
+(irrevocable); see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md).
+Third-party dependencies remain under their respective licenses; see
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## v1.2.4 Highlights
+
+- **Licence change:** VEYXON moves from dual MIT OR Apache-2.0 to the
+  [VEYXON Custom Licence](./LICENSE). Everyone except Anthropic may use
+  VEYXON free of charge, including commercially, and programs created with
+  VEYXON belong to their creators. No rebranding; credit
+  "VEYXON — Created by Piyush Verma" is required when VEYXON itself is
+  distributed. Commercial hosted VEYXON services and commercial AI training
+  on VEYXON code/docs require written permission
+  (piyushverma5534@gmail.com).
+- **Contributor agreement:** [CLA.md](./CLA.md) added; contributors keep
+  their copyright and grant the project the rights it needs.
+- No language or runtime changes in this release; it is the licence-change
+  release on top of v1.2.3.
+
+---
+
 # VEYXON Release Notes — v1.2.3
 
 **Release Type:** v1.2.3<br>

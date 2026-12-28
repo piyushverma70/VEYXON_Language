@@ -41,7 +41,7 @@ def main() -> None:
             "product": "VEYXON",
             "releaseVersion": args.version,
             "author": "Piyush Verma",
-            "license": "MIT OR Apache-2.0",
+            "license": "LicenseRef-VEYXON-Custom",
             "scopeNote": (
                 "Generated from the locked Cargo workspace metadata (Cargo.lock). "
                 "Does not cover optional independently installed user toolchains "

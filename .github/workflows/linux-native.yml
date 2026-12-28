@@ -159,7 +159,7 @@ jobs:
       - name: Include third-party notices in the artifact
         run: |
           cp THIRD_PARTY_NOTICES.md dist-linux/
-          cp LICENSE-MIT LICENSE-APACHE dist-linux/
+          cp LICENSE LICENSING_HISTORY.md dist-linux/
           python3 scripts/package-third-party-notices.py \
             --target x86_64-unknown-linux-gnu \
             --output dist-linux/THIRD_PARTY_LICENSES
@@ -168,8 +168,8 @@ jobs:
           mkdir -p /tmp/veyxon-linux-artifact-check
           tar -xzf veyxon-linux-x64.tar.gz -C /tmp/veyxon-linux-artifact-check
           test -s /tmp/veyxon-linux-artifact-check/THIRD_PARTY_NOTICES.md
-          test -s /tmp/veyxon-linux-artifact-check/LICENSE-MIT
-          test -s /tmp/veyxon-linux-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-linux-artifact-check/LICENSE
+          test -s /tmp/veyxon-linux-artifact-check/LICENSING_HISTORY.md
           test -s /tmp/veyxon-linux-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
 
       - name: Upload verified Linux ELF executables

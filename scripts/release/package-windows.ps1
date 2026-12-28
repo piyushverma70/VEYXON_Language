@@ -1,11 +1,16 @@
 param(
-    [string]$ReleaseVersion = '1.2.3',
+    [string]$ReleaseVersion = '1.2.4',
     [string]$OutDir = '',
     [string]$WixBinDir = '',
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = 'Stop'
+trap {
+    $msg = $_.Exception.Message -replace "[`r`n]+", ' '
+    Write-Host "::error::$msg"
+    exit 1
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $OutDir) {
     $OutDir = Join-Path $repoRoot "dist\release-$ReleaseVersion"
@@ -198,7 +203,7 @@ try {
         throw "Missing release binary or runtime library under target\release."
     }
 
-    $vsixPath = Join-Path $OutDir 'veyxon-extension-1.2.3.vsix'
+    $vsixPath = Join-Path $OutDir 'veyxon-extension-1.2.4.vsix'
     & python (Join-Path $repoRoot 'editors\veyxon-language-support\package-vsix.py') --out $vsixPath
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $vsixPath)) { throw "Combined VSIX packaging failed." }
 
@@ -209,7 +214,7 @@ try {
         New-Item -ItemType Directory -Force -Path (Join-Path $stage 'bin'), (Join-Path $stage 'editors'), (Join-Path $stage 'docs') | Out-Null
         Copy-Item -Force $veyxonExe (Join-Path $stage 'bin\veyxon.exe')
         Copy-Item -Force $rtLib (Join-Path $stage 'bin\libveyxon_rt_native.a')
-        Copy-Item -Force $vsixPath (Join-Path $stage 'editors\veyxon-extension-1.2.3.vsix')
+        Copy-Item -Force $vsixPath (Join-Path $stage 'editors\veyxon-extension-1.2.4.vsix')
         Copy-Item -Force (Join-Path $PSScriptRoot 'windows-uninstall.ps1') (Join-Path $stage 'uninstall.ps1')
         Copy-Item -Recurse -Force (Join-Path $repoRoot 'examples') (Join-Path $stage 'examples')
 
@@ -335,8 +340,8 @@ try {
                 '- LLVM tools (llvm-as, opt, llc): Apache License 2.0 WITH LLVM-exception.'
                 '- MinGW-w64 (Windows packages): runtime libraries are public domain /'
                 '  MIT-style; GCC components are GPL with the GCC Runtime Library Exception.'
-                'VEYXON itself is dual-licensed MIT OR Apache-2.0; see LICENSE-MIT and'
-                'LICENSE-APACHE in the install folder.'
+                'VEYXON itself is source-available under the VEYXON Custom Licence; see'
+                'LICENSE and LICENSING_HISTORY.md in the install folder.'
             ) | Set-Content -Path (Join-Path $toolsStage 'TOOLS_LICENSE.txt') -Encoding ASCII
         }
 
@@ -359,7 +364,7 @@ try {
                 Copy-Item -Force $p (Join-Path $stage "docs\$doc")
             }
         }
-        foreach ($rootDoc in @('LICENSE-MIT', 'LICENSE-APACHE', 'THIRD_PARTY_NOTICES.md', 'ASSET_PROVENANCE.md', 'README.md', 'INSTALL.md', 'RELEASE_NOTES.md')) {
+        foreach ($rootDoc in @('LICENSE', 'LICENSING_HISTORY.md', 'THIRD_PARTY_NOTICES.md', 'ASSET_PROVENANCE.md', 'README.md', 'INSTALL.md', 'RELEASE_NOTES.md')) {
             $p = Join-Path $repoRoot $rootDoc
             if (Test-Path $p) {
                 Copy-Item -Force $p (Join-Path $stage $rootDoc)

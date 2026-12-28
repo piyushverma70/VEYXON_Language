@@ -19,8 +19,7 @@ try {
     Copy-Item -Path (Join-Path $extDir 'language-configuration.json') -Destination $payload
     Copy-Item -Path (Join-Path $extDir 'README.md') -Destination $payload
     Copy-Item -Path (Join-Path (Split-Path -Parent (Split-Path -Parent $extDir)) 'ASSET_PROVENANCE.md') -Destination $payload
-    Copy-Item -Path (Join-Path (Split-Path -Parent (Split-Path -Parent $extDir)) 'LICENSE-MIT') -Destination (Join-Path $payload 'LICENSE-MIT.txt')
-    Copy-Item -Path (Join-Path (Split-Path -Parent (Split-Path -Parent $extDir)) 'LICENSE-APACHE') -Destination (Join-Path $payload 'LICENSE-APACHE.txt')
+    Copy-Item -Path (Join-Path (Split-Path -Parent (Split-Path -Parent $extDir)) 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
     Copy-Item -Recurse -Path (Join-Path $extDir 'icons') -Destination $payload
     Copy-Item -Recurse -Path (Join-Path $extDir 'themes') -Destination $payload
 
