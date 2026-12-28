@@ -149,13 +149,13 @@ jobs:
       - name: Include project and asset notices in the bundle
         run: |
           python3 scripts/verify-third-party-notices.py
-          cp LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md .veyxon-build/wasm-web/release/
+          cp LICENSE LICENSING_HISTORY.md THIRD_PARTY_NOTICES.md .veyxon-build/wasm-web/release/
           tar -czf veyxon-wasm-web.tar.gz -C .veyxon-build/wasm-web/release .
           mkdir -p /tmp/veyxon-web-artifact-check
           tar -xzf veyxon-wasm-web.tar.gz -C /tmp/veyxon-web-artifact-check
           test -s /tmp/veyxon-web-artifact-check/THIRD_PARTY_NOTICES.md
-          test -s /tmp/veyxon-web-artifact-check/LICENSE-MIT
-          test -s /tmp/veyxon-web-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-web-artifact-check/LICENSE
+          test -s /tmp/veyxon-web-artifact-check/LICENSING_HISTORY.md
 
       - name: Upload WebAssembly web bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
