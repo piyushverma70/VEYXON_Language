@@ -12,10 +12,11 @@
 
 - **Installer Window Fix:** The Windows installer uses the configured Glow/OpenGL renderer, not wgpu/DirectX 12. Its 820×540 viewport is non-resizable; if GUI initialization fails, setup displays the error and continues with a visible passive install.
 
-- **Asset provenance:** The v1.2.3 tag points to commit `2dbe2ab`. The current
-  release assets were rebuilt and republished on 2026-12-27 from main commit
-  `ca3e774` (PR #38) to ship same-version Windows installer fixes without a
-  version bump; the tag was not moved. Rule for future same-version
+- **Asset provenance:** The v1.2.3 tag points to commit `2dbe2ab` and has not
+  been moved. The current release assets were rebuilt and republished on
+  2026-12-28 from main commit `37732af` (PR #39) via Release Candidate
+  Verification workflow run 52247246655, to ship same-version Windows
+  installer fixes without a version bump. Rule for future same-version
   republishes: the release notes must state the exact source commit the
   assets were built from, and the tag must never be silently rewritten.
 
