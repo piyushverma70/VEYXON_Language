@@ -5,8 +5,7 @@
 # that ever regresses.
 #
 # Usage: check-no-mingw-dll-imports.ps1 -ExePath <built.exe> [-Objdump <path>]
-# TODO: wire into .github/workflows/windows-native.yml (needs a web-UI
-# edit; the GitHub App cannot push workflow changes).
+# Wired into .github/workflows/windows-native.yml.
 param(
     [Parameter(Mandatory = $true)][string]$ExePath,
     [string]$Objdump = "objdump"

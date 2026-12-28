@@ -179,6 +179,14 @@ jobs:
           test "$status" -ne 0
           test ! -f dist-windows/should_not_exist
 
+      - name: Guard against MinGW runtime DLL imports (BUG-WIN-003)
+        shell: pwsh
+        run: |
+          ./scripts/ci/check-no-mingw-dll-imports.ps1 -ExePath dist-windows/hello_native.exe
+          ./scripts/ci/check-no-mingw-dll-imports.ps1 -ExePath dist-windows/bench_compute.exe
+          ./scripts/ci/check-no-mingw-dll-imports.ps1 -ExePath dist-windows/collections_native.exe
+          ./scripts/ci/check-no-mingw-dll-imports.ps1 -ExePath dist-windows/modules_main.exe
+
       - name: Verify Interpreter, Bytecode VM, and Windows execution parity
         shell: bash
         run: |
