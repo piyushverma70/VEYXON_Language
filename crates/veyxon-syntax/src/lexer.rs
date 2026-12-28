@@ -21,6 +21,12 @@ pub struct Lexer {
 
 impl Lexer {
     pub fn new(file: impl Into<String>, source: &str) -> Self {
+        // Accept a leading UTF-8 byte-order mark (U+FEFF): several
+        // Windows editors/tools (e.g. PowerShell 5.1 `Set-Content
+        // -Encoding utf8`) write one, and beginners should not hit a
+        // lexer error for it. Stripping here covers every entry point
+        // (check/run/vm/build/LSP), since all tokenize through Lexer.
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source);
         Self {
             file: file.into(),
             chars: source.chars().collect(),

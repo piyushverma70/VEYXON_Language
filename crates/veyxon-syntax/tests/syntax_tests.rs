@@ -267,3 +267,26 @@ fn lex_and_parse_bool_logic_and_elseif() {
         .expect_err("should fail on missing end");
     assert_eq!(errs[0].code, "P009");
 }
+
+#[test]
+fn utf8_bom_prefix_is_accepted() {
+    // Regression: a .ve file saved with a UTF-8 BOM (common from
+    // Windows editors / PowerShell 5.1) used to fail with lexer
+    // error L002. It must tokenize and parse exactly like no-BOM.
+    let plain = "show \"hi\"\nvar x = 42\nshow x";
+    let bom = format!("\u{feff}{plain}");
+    let plain_kinds: Vec<TokenKind> = tokenize("test.ve", plain)
+        .expect("plain source should tokenize")
+        .into_iter()
+        .map(|t| t.kind)
+        .collect();
+    let bom_kinds: Vec<TokenKind> = tokenize("test.ve", &bom)
+        .expect("BOM source should tokenize")
+        .into_iter()
+        .map(|t| t.kind)
+        .collect();
+    assert_eq!(bom_kinds, plain_kinds);
+    parse("test.ve", &bom).expect("BOM source should parse");
+    // BOM alone is an empty program, not an error.
+    parse("test.ve", "\u{feff}").expect("BOM-only source should parse");
+}
