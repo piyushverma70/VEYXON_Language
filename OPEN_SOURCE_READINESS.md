@@ -42,7 +42,7 @@ If a credential is exposed, revoke or rotate it immediately. Removing the curren
 ## Verified current state
 
 - [x] **Public visibility:** GitHub repository metadata reports `public`. The maintainer has chosen to keep it public.
-- [x] **Project license selection:** VEYXON-authored project materials are dual-licensed under `MIT OR Apache-2.0`; see `LICENSE-MIT`, `LICENSE-APACHE`, root Cargo workspace metadata, and D-022. Q-011 is resolved.
+- [x] **Project license selection:** From v1.2.4, VEYXON is source-available under the VEYXON Custom Licence (see `LICENSE`, `LICENSING_HISTORY.md`); versions up to v1.2.3 remain MIT OR Apache-2.0 (legacy texts in `docs/licenses/`). Q-011 is resolved.
 - [x] **Governance files:** `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and `SECURITY.md` are present. External code contributions remain closed until the maintainer explicitly opens them.
 - [x] **Repository templates:** Bug report, feature request, and pull-request templates are present.
 - [x] **Dependabot configuration:** Weekly Cargo and GitHub Actions update checks are configured in `.github/dependabot.yml`. Repository-level Dependabot alerts and security updates are enabled (verified through GitHub metadata).

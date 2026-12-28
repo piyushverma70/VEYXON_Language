@@ -22,7 +22,7 @@ Subject to the terms of applicable open-source licenses and third-party rights b
 1. **Piyush Verma** is the founder and intended sole owner of original VEYXON project materials in which he holds the applicable rights, including VEYXON-authored source code, compiler/runtime implementations, examples, clean-room SVG branding assets, and documentation (see [OWNERSHIP.md](./OWNERSHIP.md)).
 2. **Permission to VybronX:** VybronX has permission from Piyush Verma to use and promote VEYXON. **VybronX does not acquire ownership** of VEYXON or its original copyrights through that permission.
 3. **No Automatic Co-Ownership:** Future contributors do not automatically acquire ownership of the entire project. External contributions require founder-approved written rights and license terms ([CONTRIBUTOR_POLICY.md](./CONTRIBUTOR_POLICY.md)).
-4. **MIT / Apache-2.0 Public Usage Rights:** VEYXON-authored materials are dual-licensed under `MIT OR Apache-2.0` ([LICENSE-MIT](./LICENSE-MIT), [LICENSE-APACHE](./LICENSE-APACHE)). Public usage, modification, and redistribution rights under `MIT` and `Apache-2.0` remain intact and do not transfer Piyush Verma's underlying copyright ownership.
+4. **Licence:** From v1.2.4, VEYXON-authored materials are under the VEYXON Custom Licence ([LICENSE](./LICENSE), [LICENSING_HISTORY.md](./LICENSING_HISTORY.md)). Versions up to and including v1.2.3 remain dual-licensed under `MIT OR Apache-2.0` (legacy texts in [docs/licenses/](./docs/licenses/)); rights already granted under those licences remain intact. No licence transfers Piyush Verma's underlying copyright ownership.
 
 ---
 

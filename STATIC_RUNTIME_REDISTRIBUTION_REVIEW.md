@@ -35,7 +35,7 @@ When a user compiles a `.ve` program with `veyxon build`, `veyxon-backend-llvm` 
 
 ## 3. Redistribution Requirements Identified
 
-1. **Binary Redistribution of VEYXON Installers:** `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, and `third-party-notices/` (containing full license, copyright, and `NOTICE` files collected by `scripts/package-third-party-notices.py`) are bundled into Windows EXE/MSI and Linux `.tar.gz`/`.deb` packages.
+1. **Binary Redistribution of VEYXON Installers:** `LICENSE`, `LICENSING_HISTORY.md`, `THIRD_PARTY_NOTICES.md`, and `third-party-notices/` (containing full license, copyright, and `NOTICE` files collected by `scripts/package-third-party-notices.py`) are bundled into Windows EXE/MSI and Linux `.tar.gz`/`.deb` packages.
 2. **End-User Compiled Executables (`veyxon build`):** End-user binaries statically link `libveyxon_rt_native.a` (which includes `MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`, `Unicode-3.0`, and `CDLA-Permissive-2.0` components). Redistributors of compiled VEYXON binaries must satisfy notice/attribution obligations of those permissive licenses (e.g., retaining copyright notices and `Apache-2.0` `NOTICE` files where applicable).
 
 ---

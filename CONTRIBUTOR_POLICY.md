@@ -26,6 +26,6 @@
 
 ## 3. Third-Party Components, Forks & Open-Source Rights
 
-- Public usage, modification, and distribution rights granted under [LICENSE-MIT](./LICENSE-MIT) and [LICENSE-APACHE](./LICENSE-APACHE) remain intact.
-- Downstream forks retain rights to their own independently authored modifications as governed by `MIT` and `Apache-2.0`, without acquiring ownership of the upstream VEYXON project or trademarks.
+- Public usage, modification, and distribution rights already granted for versions up to v1.2.3 under [MIT](./docs/licenses/LICENSE-MIT) and [Apache-2.0](./docs/licenses/LICENSE-APACHE) remain intact; from v1.2.4 the [VEYXON Custom Licence](./LICENSE) applies (see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md)).
+- Downstream forks retain rights to their own independently authored modifications as governed by the applicable licence, without acquiring ownership of the upstream VEYXON project or trademarks.
 - Third-party components retain their respective owners and licenses ([THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)); all contributions must preserve third-party notices and attribution requirements.
