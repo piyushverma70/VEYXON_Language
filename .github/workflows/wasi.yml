@@ -168,7 +168,7 @@ jobs:
           cp .veyxon-build/wasm-wasip2/collections-release/*.wasm dist-wasi/
           cp .veyxon-build/wasm-wasip2/fs-release/*.wasm dist-wasi/
           cp .veyxon-build/wasm-wasip2/env-release/*.wasm dist-wasi/
-          cp THIRD_PARTY_NOTICES.md LICENSE-MIT LICENSE-APACHE dist-wasi/
+          cp THIRD_PARTY_NOTICES.md LICENSE LICENSING_HISTORY.md dist-wasi/
           python3 scripts/package-third-party-notices.py \
             --target wasm32-wasip2 \
             --output dist-wasi/THIRD_PARTY_LICENSES \
@@ -180,8 +180,8 @@ jobs:
           tar -xzf veyxon-wasi-wasm32-wasip2.tar.gz -C /tmp/veyxon-wasi-artifact-check
           test "$(find /tmp/veyxon-wasi-artifact-check -maxdepth 1 -name '*.wasm' | wc -l)" -eq 4
           test -s /tmp/veyxon-wasi-artifact-check/THIRD_PARTY_NOTICES.md
-          test -s /tmp/veyxon-wasi-artifact-check/LICENSE-MIT
-          test -s /tmp/veyxon-wasi-artifact-check/LICENSE-APACHE
+          test -s /tmp/veyxon-wasi-artifact-check/LICENSE
+          test -s /tmp/veyxon-wasi-artifact-check/LICENSING_HISTORY.md
           test -s /tmp/veyxon-wasi-artifact-check/THIRD_PARTY_LICENSES/MANIFEST.tsv
 
       - name: Upload validated WASI distribution
