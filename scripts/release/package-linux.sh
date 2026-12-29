@@ -102,7 +102,7 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
     while read -r lib_path; do
       [[ -n "${lib_path}" && -f "${lib_path}" ]] || continue
       copy_llvm_lib "${lib_path}"
-    done < <(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $3}')
+    done < <(ldd "${tool_path}" 2>/dev/null | awk '$1 ~ /^(libc|libm|libdl|libpthread|librt|libstdc\+\+|libgcc_s)\.so/ {next} $2 == "=>" && $3 ~ /^\// {print $3}')
   done
   # Belt and braces: ldd parsing alone proved fragile in CI (libLLVM not
   # copied, guard failed). Also copy from the standard LLVM library
@@ -113,7 +113,7 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
   for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
     [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
     head -c 2 "${tool_path}" | grep -q '#!' && continue
-    NEEDED_SONAMES="${NEEDED_SONAMES} $(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $1}')"
+    NEEDED_SONAMES="${NEEDED_SONAMES} $(ldd "${tool_path}" 2>/dev/null | awk '$1 ~ /^(libc|libm|libdl|libpthread|librt|libstdc\+\+|libgcc_s)\.so/ {next} $2 == "=>" {print $1}')"
   done
   # Fallback soname pattern source: any libLLVM beside the system tools.
   for tool in llvm-as opt llc; do
@@ -160,6 +160,22 @@ WRAP
     done
     echo "Bundled LLVM shared libraries into tools/llvm/lib"
   fi
+  # Closure guard: every non-base library the tools need must be IN the
+  # bundle. ldd alone is not proof — the build machine may resolve a lib
+  # from its own system (Kali re-test 2026-12-29: libxml2.so.2 resolved
+  # in CI but absent on Kali, which ships libxml2.so.16).
+  for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
+    [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
+    head -c 2 "${tool_path}" | grep -q '#!' && continue
+    while read -r soname; do
+      [[ -n "${soname}" ]] || continue
+      if [[ ! -e "${LLVM_LIB_DIR}/${soname}" ]]; then
+        echo "error: bundled tool $(basename "${tool_path}") needs ${soname} but it is not in ${LLVM_LIB_DIR}" >&2
+        ls -la "${LLVM_LIB_DIR}" >&2 || true
+        exit 1
+      fi
+    done < <(ldd "${tool_path}" 2>/dev/null | awk '$1 ~ /^(libc|libm|libdl|libpthread|librt|libstdc\+\+|libgcc_s)\.so/ {next} $2 == "=>" {print $1}')
+  done
   # Regression guard: bundled tools must actually load and run.
   for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
     [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
