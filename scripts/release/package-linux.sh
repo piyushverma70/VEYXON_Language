@@ -130,7 +130,7 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
       # If ldd yielded nothing (fragile parsing), take libLLVM from the
       # tool's own ../lib only — that is the matching version by layout.
       if [[ -z "${NEEDED_SONAMES// /}" && -n "${TOOL_REAL}" && "${lib_dir}" == "$(dirname "${TOOL_REAL}")/../lib" ]]; then
-        for lib_path in "${lib_dir}"/libLLVM.so.* "${lib_dir}"/libclang*.so.*; do
+        for lib_path in "${lib_dir}"/libLLVM*.so* "${lib_dir}"/libclang*.so*; do
           [[ -f "${lib_path}" ]] || continue
           copy_llvm_lib "${lib_path}"
         done
@@ -139,8 +139,10 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
   done
   # Guard checks the real bundle location: tools without libLLVM beside
   # them are broken on a clean user system, so fail packaging here.
-  if ! ls "${LLVM_LIB_DIR}"/libLLVM.so.* >/dev/null 2>&1; then
-    echo "error: missing bundled LLVM library in ${LLVM_LIB_DIR} (expected libLLVM.so.*)" >&2
+  # Soname differs by packaging: Ubuntu libLLVM.so.18.1, Debian/apt.llvm
+  # libLLVM-18.so.1 (22.04 baseline build) — accept both.
+  if ! ls "${LLVM_LIB_DIR}"/libLLVM*.so* >/dev/null 2>&1; then
+    echo "error: missing bundled LLVM library in ${LLVM_LIB_DIR} (expected libLLVM*.so*)" >&2
     ls -la "${PKG_ROOT}/tools/llvm/bin" "${LLVM_LIB_DIR}" >&2 || true
     exit 1
   fi
@@ -193,6 +195,26 @@ WRAP
       exit 1
     fi
   done
+fi
+# glibc ceiling guard: Debian 12 ships glibc 2.36, so every shipped ELF
+# (veyxon binary, bundled LLVM tools and their libraries) must require at
+# most GLIBC_2.35 (Ubuntu 22.04 build baseline). Building on Ubuntu 24.04
+# silently produced GLIBC_2.38 binaries that cannot start on Debian 12
+# (distro matrix 2026-12-29); fail packaging instead of shipping that.
+MAX_GLIBC="${VEYXON_MAX_GLIBC:-2.35}"
+if command -v objdump >/dev/null 2>&1; then
+  for elf in "${PKG_ROOT}/bin/veyxon" "${PKG_ROOT}/tools/llvm/bin/"*.real "${PKG_ROOT}/tools/llvm/lib/"*.so*; do
+    [[ -f "${elf}" ]] || continue
+    highest="$(objdump -T "${elf}" 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1 || true)"
+    [[ -n "${highest}" ]] || continue
+    if [[ "$(printf '%s\n%s\n' "${MAX_GLIBC}" "${highest}" | sort -V | tail -1)" != "${MAX_GLIBC}" ]]; then
+      echo "error: ${elf} requires GLIBC_${highest} > ${MAX_GLIBC} ceiling (Debian 12 has 2.36); build on Ubuntu 22.04 baseline" >&2
+      exit 1
+    fi
+  done
+  echo "glibc ceiling ok: all shipped ELFs require <= GLIBC_${MAX_GLIBC}"
+else
+  echo "warning: objdump not found; glibc ceiling guard skipped" >&2
 fi
 if [[ -d "${PKG_ROOT}/tools" ]]; then
   cat > "${PKG_ROOT}/tools/TOOLS_LICENSE.txt" <<'EOF'
