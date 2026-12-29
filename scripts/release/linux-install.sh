@@ -35,7 +35,7 @@ echo "Installing VEYXON 1.2.4 — Created by Piyush Verma"
 echo "Target directory: ${PREFIX}"
 
 mkdir -p "${PREFIX}"
-for d in bin editors examples docs third-party-notices; do
+for d in bin editors examples docs third-party-notices tools; do
   if [[ -d "${SRC_DIR}/${d}" ]]; then
     rm -rf "${PREFIX:?}/${d}"
     cp -a "${SRC_DIR}/${d}" "${PREFIX}/${d}"

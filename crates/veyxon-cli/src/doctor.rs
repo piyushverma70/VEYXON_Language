@@ -68,7 +68,11 @@ pub struct ToolProbe {
 
 impl ToolProbe {
     pub fn is_present(&self) -> bool {
-        self.found.is_some()
+        // A tool that exists but cannot run (e.g. bundled llvm-as whose
+        // libLLVM.so is missing) is NOT present: its --version probe
+        // fails and leaves an empty version. Doctor must not report
+        // native readiness for a toolchain that cannot load.
+        matches!(&self.found, Some((_, version)) if !version.is_empty())
     }
 }
 
@@ -108,7 +112,14 @@ impl Components {
 fn probe(names: &[&str], env_dir: Option<&OsStr>) -> ToolProbe {
     let fallbacks = [Path::new("/usr/bin"), Path::new("/usr/local/bin")];
     let found = find_tool(names, env_dir, &fallbacks).map(|path| {
-        let version = first_line(&probe_tool_version(&path, "--version"));
+        let raw = probe_tool_version(&path, "--version");
+        // probe_tool_version returns the exe path itself when the tool
+        // fails to run; that means broken, not present.
+        let version = if raw == path.display().to_string() {
+            String::new()
+        } else {
+            first_line(&raw)
+        };
         (path, version)
     });
     ToolProbe { found }
@@ -116,7 +127,12 @@ fn probe(names: &[&str], env_dir: Option<&OsStr>) -> ToolProbe {
 
 fn probe_path(path: Option<PathBuf>) -> ToolProbe {
     let found = path.map(|p| {
-        let version = first_line(&probe_tool_version(&p, "--version"));
+        let raw = probe_tool_version(&p, "--version");
+        let version = if raw == p.display().to_string() {
+            String::new()
+        } else {
+            first_line(&raw)
+        };
         (p, version)
     });
     ToolProbe { found }
@@ -278,13 +294,14 @@ pub fn path_setup_hint(dir: &Path) -> String {
 
 fn tool_check(name: &str, probe: &ToolProbe, missing_status: Status, hint: &str) -> Check {
     match &probe.found {
+        Some((path, version)) if version.is_empty() => Check::new(
+            name,
+            missing_status,
+            format!("found at {} but failed to run (--version probe failed; shared libraries may be missing)", path.display()),
+        )
+        .with_hint(hint.to_string()),
         Some((path, version)) => {
-            let detail = if version.is_empty() {
-                path.display().to_string()
-            } else {
-                format!("{} ({})", version, path.display())
-            };
-            Check::new(name, Status::Pass, detail)
+            Check::new(name, Status::Pass, format!("{} ({})", version, path.display()))
         }
         None => {
             Check::new(name, missing_status, "not found".to_string()).with_hint(hint.to_string())
@@ -620,6 +637,22 @@ mod tests {
 
     fn check(status: Status) -> Check {
         Check::new("x", status, "d".to_string())
+    }
+
+    #[test]
+    fn broken_tool_is_not_present() {
+        // Bundled llvm-as that cannot load libLLVM.so: file exists,
+        // --version probe fails, version empty -> not present.
+        let broken = ToolProbe {
+            found: Some((PathBuf::from("/x/tools/llvm/bin/llvm-as"), String::new())),
+        };
+        assert!(!broken.is_present());
+        let ok = ToolProbe {
+            found: Some((PathBuf::from("/x/llvm-as"), "LLVM version 18".to_string())),
+        };
+        assert!(ok.is_present());
+        let check = tool_check("llvm-as", &broken, Status::Warn, "hint");
+        assert_eq!(check.status, Status::Warn);
     }
 
     #[test]
