@@ -203,6 +203,68 @@ jobs:
             dist/release-*/veyxon-extension-1.2.5.vsix
           retention-days: 14
 
+  package-linux-arm64:
+    name: Linux ARM64 RC Packages (.deb & .tar.gz)
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Checkout VEYXON repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show architecture
+        run: uname -m && ldd --version | head -1
+      - name: Install Rust 1.100.1, LLVM, GCC, and dpkg-deb
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y llvm-18 clang-18 lld-18 binutils dpkg gcc
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+      - name: Package Linux ARM64 tar.gz and deb
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.2.5}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          bash scripts/release/package-linux.sh "${VER}" "dist/release-${VER}"
+      - name: Smoke ARM64 .deb (install, doctor, native build, uninstall)
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.2.5}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          sudo bash scripts/ci/distro-smoke.sh deb "dist/release-${VER}/veyxon_${VER}_arm64.deb"
+      - name: Smoke ARM64 portable .tar.gz (install, doctor, native build)
+        env:
+          INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${INPUT_RELEASE_VERSION:-1.2.5}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            VER="${REF_NAME#v}"
+          fi
+          sudo bash scripts/ci/distro-smoke.sh tarball "dist/release-${VER}/veyxon-${VER}-linux-aarch64.tar.gz"
+      - name: Upload Linux ARM64 RC artifacts (.deb, .tar.gz)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: veyxon-rc-linux-arm64
+          path: |
+            dist/release-*/veyxon_*_arm64.deb
+            dist/release-*/veyxon-*-linux-aarch64.tar.gz
+          retention-days: 14
+
   verify-kali-linux:
     name: Kali Linux Rolling (.deb & .tar.gz Clean-User Validation)
     runs-on: ubuntu-24.04
@@ -288,9 +350,9 @@ jobs:
           rm -rf "${EXT}" /tmp/kali_test.ve
 
   assemble-release-bundle:
-    name: Common SBOM, Unified Checksums & Final 7-Asset Bundle
+    name: Common SBOM, Unified Checksums & Final 9-Asset Bundle
     runs-on: ubuntu-24.04
-    needs: [ package-windows-x64, package-linux-x86_64, verify-kali-linux ]
+    needs: [ package-windows-x64, package-linux-x86_64, package-linux-arm64, verify-kali-linux ]
     timeout-minutes: 10
 
     steps:
@@ -327,9 +389,9 @@ jobs:
           (cd "${OUT_DIR}" && sha256sum -c "veyxon-${VER}-SHA256SUMS.txt")
           COUNT="$(find "${OUT_DIR}" -maxdepth 1 -type f | wc -l)"
           echo "Total release assets: ${COUNT}"
-          test "${COUNT}" -eq 7
+          test "${COUNT}" -eq 9
 
-      - name: Upload unified RC release bundle (7 verified assets)
+      - name: Upload unified RC release bundle (9 verified assets)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veyxon-rc-release-bundle
@@ -355,7 +417,7 @@ jobs:
         with:
           name: veyxon-rc-release-bundle
           path: bundle
-      - name: Publish v1.2.5 as Latest with exactly 6 assets
+      - name: Publish v1.2.5 as Latest with exactly 8 assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -364,7 +426,7 @@ jobs:
           rm -f bundle/release-1.2.5/*sbom*.json
           COUNT="$(find bundle/release-1.2.5 -maxdepth 1 -type f | wc -l)"
           echo "Release assets to publish: ${COUNT}"
-          test "${COUNT}" -eq 6
+          test "${COUNT}" -eq 8
           if gh release view v1.2.5 --repo piyushverma70/VEYXON_Language >/dev/null 2>&1; then
             gh release upload v1.2.5 bundle/release-1.2.5/* --repo piyushverma70/VEYXON_Language --clobber
             gh release edit v1.2.5 --repo piyushverma70/VEYXON_Language --latest --title "VEYXON v1.2.5" --notes-file RELEASE_NOTES.md
@@ -377,4 +439,4 @@ jobs:
             gh release create v1.2.5 bundle/release-1.2.5/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.2.5" --notes-file RELEASE_NOTES.md
           fi
           gh release view v1.2.5 --repo piyushverma70/VEYXON_Language --json url,tagName,assets
-          test "$(gh release view v1.2.5 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets | length')" -eq 6
+          test "$(gh release view v1.2.5 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets | length')" -eq 8

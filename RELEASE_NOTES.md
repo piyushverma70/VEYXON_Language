@@ -14,6 +14,9 @@ Versions up to and including v1.2.3 remain under MIT OR Apache-2.0
 - **`veyxon doctor` honesty:** tools that fail to run are no longer
   reported as ready.
 - Tarball `install.sh` now installs the bundled `tools/` directory.
+- **Linux ARM64 packages:** `veyxon_1.2.5_arm64.deb` and
+  `veyxon-1.2.5-linux-aarch64.tar.gz` are now part of the release
+  (verified in CI on a native ARM runner: install, doctor, native build).
 
 ---
 
