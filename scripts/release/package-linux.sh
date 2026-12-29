@@ -194,6 +194,26 @@ WRAP
     fi
   done
 fi
+# glibc ceiling guard: Debian 12 ships glibc 2.36, so every shipped ELF
+# (veyxon binary, bundled LLVM tools and their libraries) must require at
+# most GLIBC_2.35 (Ubuntu 22.04 build baseline). Building on Ubuntu 24.04
+# silently produced GLIBC_2.38 binaries that cannot start on Debian 12
+# (distro matrix 2026-12-29); fail packaging instead of shipping that.
+MAX_GLIBC="${VEYXON_MAX_GLIBC:-2.35}"
+if command -v objdump >/dev/null 2>&1; then
+  for elf in "${PKG_ROOT}/bin/veyxon" "${PKG_ROOT}/tools/llvm/bin/"*.real "${PKG_ROOT}/tools/llvm/lib/"*.so*; do
+    [[ -f "${elf}" ]] || continue
+    highest="$(objdump -T "${elf}" 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1 || true)"
+    [[ -n "${highest}" ]] || continue
+    if [[ "$(printf '%s\n%s\n' "${MAX_GLIBC}" "${highest}" | sort -V | tail -1)" != "${MAX_GLIBC}" ]]; then
+      echo "error: ${elf} requires GLIBC_${highest} > ${MAX_GLIBC} ceiling (Debian 12 has 2.36); build on Ubuntu 22.04 baseline" >&2
+      exit 1
+    fi
+  done
+  echo "glibc ceiling ok: all shipped ELFs require <= GLIBC_${MAX_GLIBC}"
+else
+  echo "warning: objdump not found; glibc ceiling guard skipped" >&2
+fi
 if [[ -d "${PKG_ROOT}/tools" ]]; then
   cat > "${PKG_ROOT}/tools/TOOLS_LICENSE.txt" <<'EOF'
 Bundled compiler tools (when present in this folder) are third-party
