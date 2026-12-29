@@ -27,7 +27,9 @@ case "$KIND" in
   tarball)
     WORK="$(mktemp -d)"
     tar -xzf "$PKG" -C "$WORK"
-    SRC="$(find "$WORK" -maxdepth 2 -name install.sh -printf '%h\n' | head -1)"
+    SRC=""
+    for d in "$WORK"/*/; do [[ -f "${d}install.sh" ]] && SRC="${d%/}" && break; done
+    [[ -n "$SRC" ]] || { echo "FAIL: install.sh not found in tarball" >&2; exit 1; }
     "$SRC/install.sh" --prefix /opt/veyxon-test --no-modify-path
     export PATH="/opt/veyxon-test/bin:$PATH"
     ;;
