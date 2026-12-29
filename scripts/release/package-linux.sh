@@ -74,6 +74,56 @@ else
     echo "Bundled LLVM tools into tools/llvm/bin"
   fi
 fi
+# Bundled LLVM binaries link against libLLVM.so.* which is NOT part of a
+# clean user system (Kali audit 2026-12-29: llvm-as failed to load
+# libLLVM.so.18.1, breaking `veyxon build` out of the box). Copy the LLVM
+# shared libraries next to the tools and wrap each tool so it finds them
+# via LD_LIBRARY_PATH, then prove the bundle is self-contained: every
+# bundled tool must run --version and show no unresolved libraries.
+if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
+  LLVM_LIB_DIR="${PKG_ROOT}/tools/llvm/lib"
+  for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
+    [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
+    # Skip wrappers from a pre-bundled tools dir.
+    head -c 2 "${tool_path}" | grep -q '#!' && continue
+    while read -r lib_path; do
+      [[ -n "${lib_path}" && -f "${lib_path}" ]] || continue
+      mkdir -p "${LLVM_LIB_DIR}"
+      cp -L "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")"
+    done < <(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $3}')
+  done
+  if [[ -d "${LLVM_LIB_DIR}" ]]; then
+    for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
+      [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
+      head -c 2 "${tool_path}" | grep -q '#!' && continue
+      tool_name="$(basename "${tool_path}")"
+      mv "${tool_path}" "${tool_path}.real"
+      cat > "${tool_path}" <<WRAP
+#!/bin/sh
+# VEYXON bundled LLVM tool wrapper: use bundled libLLVM, not system LLVM.
+DIR="\$(CDPATH= cd -- "\$(dirname -- "\$0")" && pwd)"
+LD_LIBRARY_PATH="\$DIR/../lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" exec "\$DIR/${tool_name}.real" "\$@"
+WRAP
+      chmod +x "${tool_path}" "${tool_path}.real"
+    done
+    echo "Bundled LLVM shared libraries into tools/llvm/lib"
+  fi
+  # Regression guard: bundled tools must actually load and run.
+  for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
+    [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
+    [[ "${tool_path}" == *.real ]] && continue
+    if ! "${tool_path}" --version >/dev/null 2>&1; then
+      echo "error: bundled tool fails to run: ${tool_path}" >&2
+      exit 1
+    fi
+    real_path="${tool_path}"; [[ -f "${tool_path}.real" ]] && real_path="${tool_path}.real"
+    if LD_LIBRARY_PATH="${LLVM_LIB_DIR}" ldd "${real_path}" 2>/dev/null | grep -q 'not found'; then
+      echo "error: bundled tool has unresolved shared libraries: ${real_path}" >&2
+      LD_LIBRARY_PATH="${LLVM_LIB_DIR}" ldd "${real_path}" >&2 || true
+      exit 1
+    fi
+  done
+fi
 if [[ -d "${PKG_ROOT}/tools" ]]; then
   cat > "${PKG_ROOT}/tools/TOOLS_LICENSE.txt" <<'EOF'
 Bundled compiler tools (when present in this folder) are third-party
@@ -142,7 +192,7 @@ Architecture: amd64
 Installed-Size: ${INSTALLED_KB}
 Maintainer: Piyush Verma <piyushverma5534@gmail.com>
 Homepage: https://github.com/piyushverma70/VEYXON_Language
-Depends: libc6
+Depends: libc6, libstdc++6
 Description: VEYXON Programming Language CLI, VM, Compiler, LSP & Package Manager
  VEYXON - Created by Piyush Verma.
  Includes the interpreter, register bytecode VM, typed IR, LLVM native
