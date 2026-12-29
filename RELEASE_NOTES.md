@@ -1,3 +1,22 @@
+# VEYXON Release Notes — v1.2.5
+
+**Release Type:** v1.2.5<br>
+**Release Date:** 29 December 2026<br>
+**License:** VEYXON Custom Licence (source-available), effective v1.2.4.
+Versions up to and including v1.2.3 remain under MIT OR Apache-2.0
+(irrevocable); see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md).
+
+## v1.2.5 Highlights
+
+- **Linux native build fix:** Linux packages now bundle `libLLVM` with the
+  bundled LLVM tools, so `veyxon build --release` works out of the box
+  without a system LLVM install (found by the Kali Linux audit).
+- **`veyxon doctor` honesty:** tools that fail to run are no longer
+  reported as ready.
+- Tarball `install.sh` now installs the bundled `tools/` directory.
+
+---
+
 # VEYXON Release Notes — v1.2.4
 
 **Release Type:** v1.2.4<br>
