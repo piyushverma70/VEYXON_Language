@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-package:
     name: Build Linux package
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,8 +22,11 @@ jobs:
           persist-credentials: false
       - name: Install Rust, LLVM, GCC, Node.js, dpkg
         run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update
-          sudo apt-get install -y llvm clang lld binutils dpkg nodejs
+          sudo apt-get install -y llvm-18 clang-18 lld-18 binutils dpkg
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt
           rustup default 1.100.1
       - name: Package Linux DEB and tarball
