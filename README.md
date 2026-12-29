@@ -24,7 +24,7 @@ Created by **Piyush Verma** · Version **`1.2.5` Stable**
 
 > **Windows 11 verified** — installer GUI, repair, per-machine MSI, unicode profile paths, and PATH persistence after reboot tested on physical hardware and VM. 284 workspace tests passing, CI green.
 
-> **Linux (Debian family) verified** — v1.2.5 tested on Kali Rolling 2026.3 (physical dual-boot, x86_64): clean DEB install, `veyxon doctor`, native `veyxon build --release`, fresh-shell PATH, and uninstall with zero leftovers. Ubuntu, Fedora, Arch, and ARM64 are not yet tested.
+> **Linux verified** — v1.2.5 (x86_64, glibc 2.35+) tested on Kali Rolling 2026.3 (physical dual-boot: clean DEB install, `veyxon doctor`, native `veyxon build --release`, fresh-shell PATH, uninstall with zero leftovers) and in clean CI containers on Ubuntu 24.04, Debian 12, Fedora 41, and Arch Linux (install, doctor, native build). ARM64 is not yet tested.
 
 > **Identity & Compatibility:** VEYXON is the official name of the language formerly developed as **VYRON**. The `.ve` source file extension is unchanged (`CONFIRMED`), Legacy names from the former name were removed in v1.1.0; only VEYXON names are supported.
 
