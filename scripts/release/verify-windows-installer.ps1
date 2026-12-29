@@ -172,7 +172,7 @@ function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipN
     }
 
     $ver = & $veyxonExe --version
-    if ($LASTEXITCODE -ne 0 -or $ver -notmatch 'veyxon 1\.2\.5') {
+    if ($LASTEXITCODE -ne 0 -or $ver -notmatch '^\s*veyxon 1\.2\.5\s*$') {
         throw "[$Label] Unexpected --version output: '$ver'"
     }
 
@@ -297,7 +297,7 @@ if ($TestRealUserPath) {
 $userPath = (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $env:PATH = [Environment]::ExpandEnvironmentVariables($userPath) + ';' + $env:PATH
 $v = & veyxon --version
-if ($LASTEXITCODE -ne 0 -or $v -notmatch 'veyxon 1\.2\.5') { exit 11 }
+if ($LASTEXITCODE -ne 0 -or $v -notmatch '^\s*veyxon 1\.2\.5\s*$') { exit 11 }
 Write-Output $v
 '@
         $encodedFresh = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($freshCmd))

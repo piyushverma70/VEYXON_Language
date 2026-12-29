@@ -81,7 +81,7 @@ try {
 
     $InstallDir = [System.IO.Path]::GetFullPath($InstallDir)
     if (-not $Silent) {
-        Write-Host "Installing VEYXON 1.2.5 - Created by Piyush Verma"
+        Write-Host "Installing VEYXON 1.2.5"
         Write-Host "Target directory: $InstallDir"
     }
 
@@ -153,7 +153,7 @@ try {
     if (-not $NoRegistry) {
         $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VEYXON'
         New-Item -Path $regPath -Force | Out-Null
-        Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'VEYXON 1.2.5 - Created by Piyush Verma'
+        Set-ItemProperty -Path $regPath -Name 'DisplayName' -Value 'VEYXON'
         Set-ItemProperty -Path $regPath -Name 'DisplayVersion' -Value '1.2.5'
         Set-ItemProperty -Path $regPath -Name 'Publisher' -Value 'Piyush Verma'
         Set-ItemProperty -Path $regPath -Name 'URLInfoAbout' -Value 'https://github.com/piyushverma70/VEYXON_Language'

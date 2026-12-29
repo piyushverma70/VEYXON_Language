@@ -29,7 +29,7 @@ fn main() {
         }
         "--version" | "-V" | "version" => {
             println!(
-                "veyxon {} — Created by Piyush Verma",
+                "veyxon {}",
                 env!("CARGO_PKG_VERSION")
             );
             return;
