@@ -82,14 +82,26 @@ fi
 # bundled tool must run --version and show no unresolved libraries.
 if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
   LLVM_LIB_DIR="${PKG_ROOT}/tools/llvm/lib"
+  # A pre-bundled tools dir may contain symlinks into the system LLVM
+  # install (cp -a preserves them); copying through such a link makes
+  # cp fail with "are the same file" and would ship a dangling symlink.
+  # Replace a symlinked lib dir with a real one, and copy each library
+  # as a real file, skipping only true same-file (hardlink) copies.
+  if [[ -L "${LLVM_LIB_DIR}" ]]; then rm "${LLVM_LIB_DIR}"; fi
+  mkdir -p "${LLVM_LIB_DIR}"
+  copy_llvm_lib() {
+    local src="$1" dst="${LLVM_LIB_DIR}/$(basename "$1")"
+    if [[ -L "${dst}" ]]; then rm "${dst}";
+    elif [[ -e "${dst}" && "${src}" -ef "${dst}" ]]; then return 0; fi
+    cp -Lf "${src}" "${dst}"
+  }
   for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
     [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
     # Skip wrappers from a pre-bundled tools dir.
     head -c 2 "${tool_path}" | grep -q '#!' && continue
     while read -r lib_path; do
       [[ -n "${lib_path}" && -f "${lib_path}" ]] || continue
-      mkdir -p "${LLVM_LIB_DIR}"
-      cp -L "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")"
+      copy_llvm_lib "${lib_path}"
     done < <(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $3}')
   done
   # Belt and braces: ldd parsing alone proved fragile in CI (libLLVM not
@@ -113,18 +125,14 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
       for soname in ${NEEDED_SONAMES}; do
         lib_path="${lib_dir}/${soname}"
         [[ -f "${lib_path}" ]] || continue
-        mkdir -p "${LLVM_LIB_DIR}"
-        cp -Ln "${lib_path}" "${LLVM_LIB_DIR}/${soname}" 2>/dev/null || \
-          cp -L "${lib_path}" "${LLVM_LIB_DIR}/${soname}"
+        copy_llvm_lib "${lib_path}"
       done
       # If ldd yielded nothing (fragile parsing), take libLLVM from the
       # tool's own ../lib only — that is the matching version by layout.
       if [[ -z "${NEEDED_SONAMES// /}" && -n "${TOOL_REAL}" && "${lib_dir}" == "$(dirname "${TOOL_REAL}")/../lib" ]]; then
         for lib_path in "${lib_dir}"/libLLVM.so.* "${lib_dir}"/libclang*.so.*; do
           [[ -f "${lib_path}" ]] || continue
-          mkdir -p "${LLVM_LIB_DIR}"
-          cp -Ln "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")" 2>/dev/null || \
-            cp -L "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")"
+          copy_llvm_lib "${lib_path}"
         done
       fi
     done
