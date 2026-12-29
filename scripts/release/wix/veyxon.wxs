@@ -2,7 +2,7 @@
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product
     Id="*"
-    Name="VEYXON $(var.VeyxonDisplayVersion) - Created by Piyush Verma"
+    Name="VEYXON"
     Language="1033"
     Version="$(var.VeyxonMsiVersion)"
     Manufacturer="Piyush Verma"

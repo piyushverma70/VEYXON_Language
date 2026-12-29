@@ -28,10 +28,7 @@ fn main() {
             return;
         }
         "--version" | "-V" | "version" => {
-            println!(
-                "veyxon {} — Created by Piyush Verma",
-                env!("CARGO_PKG_VERSION")
-            );
+            println!("veyxon {}", env!("CARGO_PKG_VERSION"));
             return;
         }
         "new" => {
