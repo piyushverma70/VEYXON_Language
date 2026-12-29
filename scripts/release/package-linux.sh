@@ -92,6 +92,50 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
       cp -L "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")"
     done < <(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $3}')
   done
+  # Belt and braces: ldd parsing alone proved fragile in CI (libLLVM not
+  # copied, guard failed). Also copy from the standard LLVM library
+  # locations, including ../lib relative to each resolved system tool.
+  # Exact sonames the bundled tools need (from ldd), so we never copy
+  # unrelated LLVM versions that happen to exist on the build machine.
+  NEEDED_SONAMES=""
+  for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
+    [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
+    head -c 2 "${tool_path}" | grep -q '#!' && continue
+    NEEDED_SONAMES="${NEEDED_SONAMES} $(ldd "${tool_path}" 2>/dev/null | awk '/lib(LLVM|clang)[^ ]*\.so/ {print $1}')"
+  done
+  # Fallback soname pattern source: any libLLVM beside the system tools.
+  for tool in llvm-as opt llc; do
+    TOOL_REAL="$(readlink -f "$(command -v "${tool}" 2>/dev/null)" 2>/dev/null || true)"
+    for lib_dir in \
+      ${TOOL_REAL:+"$(dirname "${TOOL_REAL}")/../lib"} \
+      /usr/lib/llvm-*/lib /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu; do
+      [[ -d "${lib_dir}" ]] || continue
+      for soname in ${NEEDED_SONAMES}; do
+        lib_path="${lib_dir}/${soname}"
+        [[ -f "${lib_path}" ]] || continue
+        mkdir -p "${LLVM_LIB_DIR}"
+        cp -Ln "${lib_path}" "${LLVM_LIB_DIR}/${soname}" 2>/dev/null || \
+          cp -L "${lib_path}" "${LLVM_LIB_DIR}/${soname}"
+      done
+      # If ldd yielded nothing (fragile parsing), take libLLVM from the
+      # tool's own ../lib only — that is the matching version by layout.
+      if [[ -z "${NEEDED_SONAMES// /}" && -n "${TOOL_REAL}" && "${lib_dir}" == "$(dirname "${TOOL_REAL}")/../lib" ]]; then
+        for lib_path in "${lib_dir}"/libLLVM.so.* "${lib_dir}"/libclang*.so.*; do
+          [[ -f "${lib_path}" ]] || continue
+          mkdir -p "${LLVM_LIB_DIR}"
+          cp -Ln "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")" 2>/dev/null || \
+            cp -L "${lib_path}" "${LLVM_LIB_DIR}/$(basename "${lib_path}")"
+        done
+      fi
+    done
+  done
+  # Guard checks the real bundle location: tools without libLLVM beside
+  # them are broken on a clean user system, so fail packaging here.
+  if ! ls "${LLVM_LIB_DIR}"/libLLVM.so.* >/dev/null 2>&1; then
+    echo "error: missing bundled LLVM library in ${LLVM_LIB_DIR} (expected libLLVM.so.*)" >&2
+    ls -la "${PKG_ROOT}/tools/llvm/bin" "${LLVM_LIB_DIR}" >&2 || true
+    exit 1
+  fi
   if [[ -d "${LLVM_LIB_DIR}" ]]; then
     for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
       [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
