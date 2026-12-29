@@ -536,10 +536,17 @@ fn target_registry_validation_and_deterministic_ll_reproducibility() {
         BuildTarget::WindowsArm64.check_host_support(),
         TargetCheckStatus::Unsupported(_)
     ));
-    assert!(matches!(
-        BuildTarget::LinuxArm64.check_host_support(),
-        TargetCheckStatus::Unsupported(_)
-    ));
+    if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        assert!(matches!(
+            BuildTarget::LinuxArm64.check_host_support(),
+            TargetCheckStatus::Verified | TargetCheckStatus::MissingPrerequisites(_)
+        ));
+    } else {
+        assert!(matches!(
+            BuildTarget::LinuxArm64.check_host_support(),
+            TargetCheckStatus::Unsupported(_)
+        ));
+    }
     assert!(matches!(
         BuildTarget::AndroidArm64.check_host_support(),
         TargetCheckStatus::Verified | TargetCheckStatus::MissingPrerequisites(_)
@@ -577,7 +584,11 @@ fn target_registry_validation_and_deterministic_ll_reproducibility() {
         assert!(win_err[0].message.contains("windows-x64"));
     }
 
-    for unsupported in [BuildTarget::WindowsArm64, BuildTarget::LinuxArm64] {
+    let mut unsupported_targets = vec![BuildTarget::WindowsArm64];
+    if !cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        unsupported_targets.push(BuildTarget::LinuxArm64);
+    }
+    for unsupported in unsupported_targets {
         let err = build_native(
             &ir,
             &BuildOptions::new(
