@@ -112,10 +112,12 @@ WRAP
   for tool_path in "${PKG_ROOT}/tools/llvm/bin/"*; do
     [[ -f "${tool_path}" && -x "${tool_path}" ]] || continue
     [[ "${tool_path}" == *.real ]] && continue
-    if ! "${tool_path}" --version >/dev/null 2>&1; then
-      echo "error: bundled tool fails to run: ${tool_path}" >&2
+    if ! tool_out="$("${tool_path}" --version 2>&1)"; then
+      echo "error: bundled tool fails to run: ${tool_path}: ${tool_out}" >&2
+      ls -la "${PKG_ROOT}/tools/llvm/bin" "${LLVM_LIB_DIR}" >&2 || true
       exit 1
     fi
+    echo "bundled tool ok: $(basename "${tool_path}")"
     real_path="${tool_path}"; [[ -f "${tool_path}.real" ]] && real_path="${tool_path}.real"
     if LD_LIBRARY_PATH="${LLVM_LIB_DIR}" ldd "${real_path}" 2>/dev/null | grep -q 'not found'; then
       echo "error: bundled tool has unresolved shared libraries: ${real_path}" >&2
