@@ -15,6 +15,15 @@ OUT_DIR="$(cd "${OUT_DIR}" && pwd)"
 
 cd "${REPO_ROOT}"
 
+# Host architecture: package names, DEB Architecture and the third-party
+# notices target must match the machine that built the binaries, so the
+# same script produces amd64 packages on x86_64 and arm64 on aarch64.
+case "$(uname -m)" in
+  x86_64) PKG_ARCH="x86_64"; DEB_ARCH="amd64"; RUST_TARGET="x86_64-unknown-linux-gnu" ;;
+  aarch64|arm64) PKG_ARCH="aarch64"; DEB_ARCH="arm64"; RUST_TARGET="aarch64-unknown-linux-gnu" ;;
+  *) echo "error: unsupported Linux architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
 if [[ "${SKIP_BUILD}" != "1" ]]; then
   cargo build --release --locked -p veyxon-rt-native -p veyxon-cli
 fi
@@ -32,7 +41,7 @@ python3 "${REPO_ROOT}/editors/veyxon-language-support/package-vsix.py" --out "${
 STAGE="$(mktemp -d)"
 trap 'rm -rf "${STAGE}"' EXIT
 
-PKG_ROOT="${STAGE}/veyxon-${RELEASE_VERSION}-linux-x86_64"
+PKG_ROOT="${STAGE}/veyxon-${RELEASE_VERSION}-linux-${PKG_ARCH}"
 mkdir -p "${PKG_ROOT}/bin" "${PKG_ROOT}/editors" "${PKG_ROOT}/docs"
 cp "${VEYXON_BIN}" "${PKG_ROOT}/bin/veyxon"
 chmod +x "${PKG_ROOT}/bin/veyxon"
@@ -120,7 +129,7 @@ if [[ -d "${PKG_ROOT}/tools/llvm/bin" ]]; then
     TOOL_REAL="$(readlink -f "$(command -v "${tool}" 2>/dev/null)" 2>/dev/null || true)"
     for lib_dir in \
       ${TOOL_REAL:+"$(dirname "${TOOL_REAL}")/../lib"} \
-      /usr/lib/llvm-*/lib /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu; do
+      /usr/lib/llvm-*/lib "/lib/${PKG_ARCH}-linux-gnu" "/usr/lib/${PKG_ARCH}-linux-gnu"; do
       [[ -d "${lib_dir}" ]] || continue
       for soname in ${NEEDED_SONAMES}; do
         lib_path="${lib_dir}/${soname}"
@@ -240,11 +249,11 @@ for rootdoc in LICENSE LICENSING_HISTORY.md THIRD_PARTY_NOTICES.md ASSET_PROVENA
 done
 
 python3 "${REPO_ROOT}/scripts/package-third-party-notices.py" \
-  --target x86_64-unknown-linux-gnu \
+  --target "${RUST_TARGET}" \
   --output "${PKG_ROOT}/third-party-notices"
 
-TAR_PATH="${OUT_DIR}/veyxon-${RELEASE_VERSION}-linux-x86_64.tar.gz"
-tar -C "${STAGE}" -czf "${TAR_PATH}" "veyxon-${RELEASE_VERSION}-linux-x86_64"
+TAR_PATH="${OUT_DIR}/veyxon-${RELEASE_VERSION}-linux-${PKG_ARCH}.tar.gz"
+tar -C "${STAGE}" -czf "${TAR_PATH}" "veyxon-${RELEASE_VERSION}-linux-${PKG_ARCH}"
 echo "Created: ${TAR_PATH} ($(stat -c%s "${TAR_PATH}") bytes)"
 
 if command -v dpkg-deb >/dev/null 2>&1; then
@@ -280,7 +289,7 @@ Package: veyxon
 Version: ${DEB_VER}
 Section: devel
 Priority: optional
-Architecture: amd64
+Architecture: ${DEB_ARCH}
 Installed-Size: ${INSTALLED_KB}
 Maintainer: Piyush Verma <piyushverma5534@gmail.com>
 Homepage: https://github.com/piyushverma70/VEYXON_Language
@@ -294,7 +303,7 @@ Description: VEYXON Programming Language CLI, VM, Compiler, LSP & Package Manage
  Native compilation ('veyxon build') additionally requires llvm and gcc/clang.
 EOF
 
-  DEB_PATH="${OUT_DIR}/veyxon_${RELEASE_VERSION}_amd64.deb"
+  DEB_PATH="${OUT_DIR}/veyxon_${RELEASE_VERSION}_${DEB_ARCH}.deb"
   dpkg-deb --build --root-owner-group "${DEB_STAGE}" "${DEB_PATH}"
   echo "Created: ${DEB_PATH} ($(stat -c%s "${DEB_PATH}") bytes)"
 fi

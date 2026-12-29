@@ -239,10 +239,21 @@ impl BuildTarget {
                 "Target 'windows-arm64' (aarch64-pc-windows-gnullvm) is an experimental/planned target and is not yet enabled (no verified ARM64 Windows runtime/linker on host)."
                     .to_string(),
             ),
-            BuildTarget::LinuxArm64 => TargetCheckStatus::Unsupported(
-                "Target 'linux-arm64' (aarch64-unknown-linux-gnu) is an experimental/planned target and is not yet enabled (no verified ARM64 Linux sysroot/runtime on host)."
-                    .to_string(),
-            ),
+            BuildTarget::LinuxArm64 => {
+                if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+                    let missing = detect_linux_arm64_missing_prerequisites();
+                    if missing.is_empty() {
+                        TargetCheckStatus::Verified
+                    } else {
+                        TargetCheckStatus::MissingPrerequisites(missing)
+                    }
+                } else {
+                    TargetCheckStatus::Unsupported(
+                        "Target 'linux-arm64' (aarch64-unknown-linux-gnu) is only enabled on a native ARM64 Linux host; cross-building it from this host is not yet supported."
+                            .to_string(),
+                    )
+                }
+            }
             BuildTarget::AndroidArm64 => {
                 let missing = detect_android_arm64_missing_prerequisites(default_android_api_level());
                 if missing.is_empty() {
@@ -265,7 +276,7 @@ pub fn format_exe_filename(stem: &str, target: BuildTarget) -> PathBuf {
 }
 
 pub fn target_registry_summary() -> &'static str {
-    "windows-x64 (verified on Windows), linux-x64 (verified on Linux x64), android-arm64 (aarch64-linux-android, Android NDK), windows-arm64 (experimental/planned), linux-arm64 (experimental/planned)"
+    "windows-x64 (verified on Windows), linux-x64 (verified on Linux x64), android-arm64 (aarch64-linux-android, Android NDK), windows-arm64 (experimental/planned), linux-arm64 (native ARM64 Linux host)"
 }
 
 pub const DEFAULT_ANDROID_API_LEVEL: u32 = 21;
@@ -521,6 +532,26 @@ pub fn detect_linux_x64_missing_prerequisites() -> Vec<String> {
         );
     }
 
+    missing
+}
+
+/// Probe host tooling for native `linux-arm64` linking (ARM64 Linux host).
+pub fn detect_linux_arm64_missing_prerequisites() -> Vec<String> {
+    let mut missing = Vec::new();
+    let has_linker = tool_exists_in_path_or_dir("gcc", "/usr/bin")
+        || tool_exists_in_path_or_dir("cc", "/usr/bin")
+        || tool_exists_in_path_or_dir("clang", "/usr/bin");
+    if !has_linker {
+        missing.push("Linux C linker driver ('gcc', 'cc', or 'clang') was not found".to_string());
+    }
+    let has_sysroot = Path::new("/usr/include").is_dir()
+        && (Path::new("/usr/lib/aarch64-linux-gnu").is_dir()
+            || Path::new("/lib/aarch64-linux-gnu").is_dir()
+            || Path::new("/usr/lib64").is_dir());
+    if !has_sysroot {
+        missing
+            .push("Linux C development headers/libraries (`libc6-dev`) were not found".to_string());
+    }
     missing
 }
 
