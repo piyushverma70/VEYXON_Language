@@ -180,6 +180,39 @@ show fs.exists("notes.txt")
 
 ---
 
+### Your first website (v1.3)
+
+```veyxon
+use web
+use map
+
+web.listen(8080)
+
+while true
+    req = web.next()
+    if map.get(req, "path") == "/"
+        web.html("<h1>Hello from VEYXON</h1>")
+    else
+        web.not_found()
+    end
+end
+```
+
+Run it with `veyxon run website.ve`, then open `http://127.0.0.1:8080/`.
+`web.next()` waits for one browser request and gives a map with `method`,
+`path`, `query`, and `body` — route with normal `if` / `else if` on the path.
+Answer each request exactly once: `web.html(text)`, `web.text(text)`,
+`web.json(map)`, `web.file("public/style.css")` for static files (inside the
+program folder only), `web.respond(status, content_type, body)` for full
+control, or `web.not_found()`. `web.port()` returns the listening port and
+`web.close()` stops the server. Full example: `examples/web/website.ve`.
+
+Honest limits: one request at a time, localhost only, no HTTPS yet, and it
+runs with `veyxon run` / `veyxon vm` (native `veyxon build` does not support
+`web` yet and says so clearly).
+
+---
+
 ## 8. Modules, Packages & Testing
 
 Import functions from a local file:

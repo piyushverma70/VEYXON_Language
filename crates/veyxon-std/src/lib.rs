@@ -8,6 +8,8 @@ use veyxon_runtime::{promote_numeric_pair, MapKey, Value};
 pub use veyxon_tensor::Dtype as TensorDtypeExport;
 use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
 
+pub mod web;
+
 /// Static type tag used to expose standard library signatures to `veyxon-sema` / `veyxon-ir` / `veyxon-vm`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StdType {
@@ -51,7 +53,7 @@ pub struct StdFnSig {
 
 pub const STD_MODULES: &[&str] = &[
     "math", "string", "time", "list", "map", "io", "convert", "json", "fs", "env", "net", "http",
-    "crypto", "tensor",
+    "crypto", "tensor", "web",
 ];
 
 pub fn is_std_module(name: &str) -> bool {
@@ -129,6 +131,16 @@ pub const STD_FUNCTIONS: &[&str] = &[
     "tensor.sum",
     "tensor.zeros",
     "time.now",
+    "web.close",
+    "web.file",
+    "web.html",
+    "web.json",
+    "web.listen",
+    "web.next",
+    "web.not_found",
+    "web.port",
+    "web.respond",
+    "web.text",
 ];
 
 pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
@@ -732,6 +744,86 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             matching_args: false,
             mutates_first_arg: false,
             ret: Some(StdType::I32),
+        }),
+        "web.listen" => Some(StdFnSig {
+            module: "web",
+            name: "listen",
+            params: &[StdType::I32],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.port" => Some(StdFnSig {
+            module: "web",
+            name: "port",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::I32),
+        }),
+        "web.next" => Some(StdFnSig {
+            module: "web",
+            name: "next",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::StringMap),
+        }),
+        "web.respond" => Some(StdFnSig {
+            module: "web",
+            name: "respond",
+            params: &[StdType::I32, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.html" => Some(StdFnSig {
+            module: "web",
+            name: "html",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.text" => Some(StdFnSig {
+            module: "web",
+            name: "text",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.json" => Some(StdFnSig {
+            module: "web",
+            name: "json",
+            params: &[StdType::AnyMap],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.file" => Some(StdFnSig {
+            module: "web",
+            name: "file",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.not_found" => Some(StdFnSig {
+            module: "web",
+            name: "not_found",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "web.close" => Some(StdFnSig {
+            module: "web",
+            name: "close",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
         }),
         _ => None,
     }
@@ -1338,6 +1430,48 @@ pub fn call_std_with_policy(
                     .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
             }
             _ => err_args(file, span, callee, "3 Strings (url, body, content_type)"),
+        },
+        "web.listen" => match &args {
+            [Value::Int(port)] => web::listen(file, span, *port),
+            _ => err_args(file, span, callee, "1 i32 (port)"),
+        },
+        "web.port" => match &args {
+            [] => web::port(file, span),
+            _ => err_args(file, span, callee, "no arguments"),
+        },
+        "web.next" => match &args {
+            [] => web::next(file, span),
+            _ => err_args(file, span, callee, "no arguments"),
+        },
+        "web.respond" => match &args {
+            [Value::Int(status), Value::String(ct), Value::String(body)] => {
+                web::respond(file, span, *status, ct, body.as_bytes())
+            }
+            _ => err_args(file, span, callee, "i32 status, String content_type, String body"),
+        },
+        "web.html" => match &args {
+            [Value::String(body)] => web::respond(file, span, 200, "text/html; charset=utf-8", body.as_bytes()),
+            _ => err_args(file, span, callee, "1 String (html)"),
+        },
+        "web.text" => match &args {
+            [Value::String(body)] => web::respond(file, span, 200, "text/plain; charset=utf-8", body.as_bytes()),
+            _ => err_args(file, span, callee, "1 String (text)"),
+        },
+        "web.json" => match &args {
+            [map] => web::respond_json(file, span, map),
+            _ => err_args(file, span, callee, "1 Map<String, String>"),
+        },
+        "web.file" => match &args {
+            [Value::String(path)] => web::respond_file(file, span, path),
+            _ => err_args(file, span, callee, "1 String (path)"),
+        },
+        "web.not_found" => match &args {
+            [] => web::respond(file, span, 404, "text/plain; charset=utf-8", b"404 Not Found"),
+            _ => err_args(file, span, callee, "no arguments"),
+        },
+        "web.close" => match &args {
+            [] => Ok(web::close()),
+            _ => err_args(file, span, callee, "no arguments"),
         },
         "http.post_status" => match &args {
             [Value::String(url), Value::String(body), Value::String(ct)] => {
