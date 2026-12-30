@@ -16,3 +16,5 @@ checksum from `index/<name>.json` before extracting.
 Honest limits: no hosted server, no accounts, unsigned entries
 (`require_signatures = false`) until signing keys are set up. Public launch
 needs registry Terms of Service and Privacy Policy first.
+
+First publish: `cd examples/packages/hello_lib && veyxon pkg publish --registry-dir ../../../registry`, then commit `registry/` (index + tarball) with git.
