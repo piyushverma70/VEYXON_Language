@@ -217,12 +217,17 @@ fn handle_verify(cwd: &PathBuf) -> Result<(), String> {
 
 fn handle_publish(cwd: &PathBuf, args: &[String]) -> Result<(), String> {
     let mut registry_dir = PathBuf::from("registry");
+    let mut repository: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--registry-dir" => {
                 i += 1;
                 registry_dir = PathBuf::from(args.get(i).ok_or("--registry-dir needs a path")?);
+            }
+            "--repository" => {
+                i += 1;
+                repository = Some(args.get(i).ok_or("--repository needs a git URL")?.clone());
             }
             other => return Err(format!("unknown publish option '{}'", other)),
         }
@@ -233,7 +238,8 @@ fn handle_publish(cwd: &PathBuf, args: &[String]) -> Result<(), String> {
     } else {
         cwd.join(registry_dir)
     };
-    let entry = publish_package(cwd, &reg).map_err(|e| e.to_string())?;
+    let entry =
+        publish_package_from(cwd, &reg, repository.as_deref()).map_err(|e| e.to_string())?;
     println!("Published {} (sha256 {})", entry.tarball, entry.sha256);
     println!(
         "Index updated in {}. Commit the registry directory to publish.",

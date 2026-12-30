@@ -9,6 +9,12 @@ url = "https://raw.githubusercontent.com/piyushverma70/VEYXON_Language/main/regi
 require_signatures = false
 ```
 
+Layout: official packages live in this repo's `registry/` folder. User
+packages live in their own git repo: publish into a `registry/` folder there,
+commit it, and users point `[registries.<name>] url` at that repo's raw
+registry URL. Index entries carry a `repository` field pointing back to the
+package's own git repo (`veyxon pkg publish --repository <git-url>`).
+
 Publish: run `veyxon pkg publish --registry-dir registry` inside a package
 directory, then commit the registry directory. Install verifies the SHA-256
 checksum from `index/<name>.json` before extracting.

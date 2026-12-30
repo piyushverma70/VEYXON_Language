@@ -22,7 +22,7 @@ pub use manifest::{
     find_manifest_dir, init_manifest, resolve_package_entry, validate_package_name, DependencySpec,
     DetailedDependency, Manifest, RegistryConfig, MANIFEST_FILE,
 };
-pub use registry::publish_package;
+pub use registry::{publish_package, publish_package_from};
 pub use resolver::{resolve_dependencies, ResolvedGraph, ResolvedPackage, ResolvedSource};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -45,6 +45,11 @@ pub struct PackageSignature {
 #[serde(deny_unknown_fields)]
 pub struct RegistryVersionEntry {
     pub version: String,
+    /// Source git repository of the package. Official packages live in this
+    /// repo's registry/ folder; user packages live in their own git repo and
+    /// their index entry points back to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
     pub tarball: String,
     pub sha256: String,
     #[serde(default)]
@@ -526,6 +531,14 @@ pub fn validate_tarball_rel_path(rel_tarball: &str) -> PkgResult<()> {
 /// Creates `packages/<name>-<version>.tar.gz` and upserts `index/<name>.json`.
 /// Returns the index entry written. Duplicate versions are rejected.
 pub fn publish_package(package_dir: &Path, registry_dir: &Path) -> PkgResult<RegistryVersionEntry> {
+    publish_package_from(package_dir, registry_dir, None)
+}
+
+pub fn publish_package_from(
+    package_dir: &Path,
+    registry_dir: &Path,
+    repository: Option<&str>,
+) -> PkgResult<RegistryVersionEntry> {
     let manifest = crate::manifest::Manifest::load_from_dir(package_dir)?;
     let name = manifest.package.name.clone();
     let version = manifest.package.version.clone();

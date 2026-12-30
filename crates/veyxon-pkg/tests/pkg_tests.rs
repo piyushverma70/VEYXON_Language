@@ -124,6 +124,7 @@ fn build_signed_registry(
             .or_default()
             .push(RegistryVersionEntry {
                 version: (*ver).to_string(),
+                repository: None,
                 tarball: rel_tb,
                 sha256: sha,
                 yanked: false,
