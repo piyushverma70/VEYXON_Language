@@ -585,6 +585,7 @@ pub fn publish_package_from(
     let sha256 = crate::crypto::sha256_file(&tarball_path)?;
     let entry = RegistryVersionEntry {
         version,
+        repository: repository.map(|r| r.to_string()),
         tarball: rel_tarball,
         sha256,
         yanked: false,
