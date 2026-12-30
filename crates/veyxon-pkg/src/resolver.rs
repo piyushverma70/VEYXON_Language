@@ -57,7 +57,20 @@ pub fn resolve_dependencies(
 ) -> PkgResult<ResolvedGraph> {
     let mut registries = BTreeMap::new();
     let mut keyrings = BTreeMap::new();
-    for (reg_name, reg_cfg) in &root_manifest.registries {
+    // Default: official veyxon-registry repo index (no config needed).
+    let mut configured = root_manifest.registries.clone();
+    if configured.is_empty() {
+        let url = std::env::var("VEYXON_REGISTRY_URL")
+            .unwrap_or_else(|_| crate::registry::DEFAULT_REGISTRY_URL.to_string());
+        configured.insert(
+            "default".to_string(),
+            crate::manifest::RegistryConfig {
+                url,
+                require_signatures: false,
+            },
+        );
+    }
+    for (reg_name, reg_cfg) in &configured {
         let reg = LocalRegistry::from_config(reg_name, reg_cfg, project_root)?;
         let kr = reg.load_keyring()?;
         registries.insert(reg_name.clone(), reg);

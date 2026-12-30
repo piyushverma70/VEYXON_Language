@@ -3721,6 +3721,7 @@ dependencies = [
  "sha2",
  "tar",
  "toml",
+ "ureq",
 ]
 
 [[package]]
@@ -4684,4 +4685,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-

@@ -124,6 +124,7 @@ fn build_signed_registry(
             .or_default()
             .push(RegistryVersionEntry {
                 version: (*ver).to_string(),
+                repository: None,
                 tarball: rel_tb,
                 sha256: sha,
                 yanked: false,
@@ -809,6 +810,7 @@ checksum = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         name: "dev".to_string(),
         root: reg.root.clone(),
         require_signatures: false,
+        base_url: None,
     };
     assert!(matches!(
         dev_reg
@@ -976,4 +978,31 @@ fn rejects_malicious_archives_traversal_absolute_drive_symlink_duplicate_and_zip
     // Staging directory must have no leftover staging folders after failures.
     let leftover = fs::read_dir(&staging).map(|it| it.count()).unwrap_or(0);
     assert_eq!(leftover, 0);
+}
+
+#[test]
+fn publish_then_install_roundtrip() {
+    let tmp = TempDir::new("publish-roundtrip");
+    let pkg = tmp.path.join("hello_lib");
+    fs::create_dir_all(&pkg).unwrap();
+    fs::write(pkg.join("veyxon.toml"),
+        "[package]\nname = \"hello_lib\"\nversion = \"0.1.0\"\nedition = \"1\"\nentry = \"lib.ve\"\n").unwrap();
+    fs::write(pkg.join("lib.ve"), "fn greet(name)\n    return name\nend\n").unwrap();
+    let reg_dir = tmp.path.join("registry");
+    let entry = veyxon_pkg::publish_package(&pkg, &reg_dir).unwrap();
+    assert_eq!(entry.tarball, "packages/hello_lib-0.1.0.tar.gz");
+    assert_eq!(entry.sha256.len(), 64);
+    // Duplicate version is immutable.
+    assert!(veyxon_pkg::publish_package(&pkg, &reg_dir).is_err());
+
+    let app = tmp.path.join("app");
+    fs::create_dir_all(&app).unwrap();
+    fs::write(app.join("veyxon.toml"), format!(
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"1\"\nentry = \"main.ve\"\n\n[dependencies]\nhello_lib = \"0.1.0\"\n\n[registries.local]\nurl = \"{}\"\nrequire_signatures = false\n",
+        reg_dir.display().to_string().replace('\\', "/"))).unwrap();
+    fs::write(app.join("main.ve"), "print(1)\n").unwrap();
+    let cache = PackageCache::new(tmp.path.join("cache"));
+    install_project(&app, &cache).unwrap();
+    let extracted = cache.extracted_dir("hello_lib", "0.1.0", &entry.sha256);
+    assert!(extracted.join("lib.ve").is_file());
 }

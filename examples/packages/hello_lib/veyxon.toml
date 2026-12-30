@@ -1,0 +1,6 @@
+[package]
+name = "hello_lib"
+version = "0.1.0"
+edition = "1"
+entry = "lib.ve"
+description = "Example VEYXON package from the registry."

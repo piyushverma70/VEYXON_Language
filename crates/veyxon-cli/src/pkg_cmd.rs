@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use std::process;
 
 use veyxon_pkg::{
-    add_dependency, format_dependency_tree, init_manifest, install_project, remove_dependency,
-    resolve_dependencies, update_project, verify_project, Manifest, PackageCache,
+    add_dependency, format_dependency_tree, init_manifest, install_project, publish_package_from,
+    remove_dependency, resolve_dependencies, update_project, verify_project, Manifest,
+    PackageCache,
 };
 
 pub fn run_pkg(args: &[String]) {
@@ -33,6 +34,7 @@ pub fn run_pkg(args: &[String]) {
         "tree" => handle_tree(&cwd),
         "verify" => handle_verify(&cwd),
         "cache" => handle_cache(rest),
+        "publish" => handle_publish(&cwd, rest),
         other => Err(format!(
             "unknown 'veyxon pkg' subcommand '{}'. Run 'veyxon pkg --help' for usage.",
             other
@@ -209,6 +211,39 @@ fn handle_verify(cwd: &PathBuf) -> Result<(), String> {
         "Verified {} locked package(s) in veyxon.lock (SHA-256; {})",
         report.lockfile.packages.len(),
         signature_status
+    );
+    Ok(())
+}
+
+fn handle_publish(cwd: &PathBuf, args: &[String]) -> Result<(), String> {
+    let mut registry_dir = PathBuf::from("registry");
+    let mut repository: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--registry-dir" => {
+                i += 1;
+                registry_dir = PathBuf::from(args.get(i).ok_or("--registry-dir needs a path")?);
+            }
+            "--repository" => {
+                i += 1;
+                repository = Some(args.get(i).ok_or("--repository needs a git URL")?.clone());
+            }
+            other => return Err(format!("unknown publish option '{}'", other)),
+        }
+        i += 1;
+    }
+    let reg = if registry_dir.is_absolute() {
+        registry_dir
+    } else {
+        cwd.join(registry_dir)
+    };
+    let entry =
+        publish_package_from(cwd, &reg, repository.as_deref()).map_err(|e| e.to_string())?;
+    println!("Published {} (sha256 {})", entry.tarball, entry.sha256);
+    println!(
+        "Index updated in {}. Commit the registry directory to publish.",
+        reg.display()
     );
     Ok(())
 }
