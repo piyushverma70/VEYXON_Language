@@ -54,6 +54,10 @@ fn main() {
             run_build(&args[2..]);
             return;
         }
+        "fmt" => {
+            run_fmt(&args[2..]);
+            return;
+        }
         "doctor" => {
             doctor::run_doctor(&args[2..]);
             return;
@@ -119,7 +123,8 @@ fn main() {
                 other,
                 [
                     "new", "run", "vm", "check", "build", "test", "preview", "doctor", "setup",
-                    "repl", "lsp", "pkg", "lex", "parse", "ir", "bytecode", "help", "version",
+                    "repl", "lsp", "pkg", "fmt", "lex", "parse", "ir", "bytecode", "help",
+                    "version",
                 ],
             ) {
                 eprintln!("Did you mean '{}'?", close);
@@ -127,6 +132,55 @@ fn main() {
             print_usage();
             process::exit(2);
         }
+    }
+}
+
+fn run_fmt(args: &[String]) {
+    let mut check = false;
+    let mut files: Vec<&String> = Vec::new();
+    for a in args {
+        match a.as_str() {
+            "--check" => check = true,
+            "--help" | "-h" => {
+                println!("Usage: veyxon fmt [--check] <file.ve>...");
+                return;
+            }
+            _ => files.push(a),
+        }
+    }
+    if files.is_empty() {
+        eprintln!("error: 'veyxon fmt' needs at least one .ve file.");
+        process::exit(2);
+    }
+    let mut failed = false;
+    for path in files {
+        ensure_vy_extension(path);
+        let source = read_file_or_exit(path);
+        match veyxon_syntax::format_source(path, &source) {
+            Ok(formatted) => {
+                if check {
+                    if formatted != source {
+                        eprintln!("{}: not formatted", path);
+                        failed = true;
+                    }
+                } else if formatted != source {
+                    if let Err(e) = fs::write(path, &formatted) {
+                        eprintln!("error: could not write '{}': {}", path, e);
+                        process::exit(1);
+                    }
+                    println!("formatted {}", path);
+                }
+            }
+            Err(diags) => {
+                for d in &diags {
+                    eprint!("{}", d.format_with_source(&source));
+                }
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        process::exit(1);
     }
 }
 
@@ -800,6 +854,10 @@ fn print_build_usage_stdout() {
 fn print_build_usage_to(out: &mut dyn std::io::Write) {
     use std::io::Write as _;
     let _ = writeln!(out, "Usage:");
+    let _ = writeln!(
+        out,
+        "  veyxon fmt <file.ve>...  Format .ve files in place (--check to verify only)"
+    );
     let _ = writeln!(out, "  veyxon build <file.ve> [options]");
     let _ = writeln!(out, "Options:");
     let _ = writeln!(
@@ -1138,6 +1196,10 @@ fn print_usage_to(out: &mut dyn std::io::Write) {
     let _ = writeln!(
         out,
         "  veyxon check <file.ve>     Run static type and semantic checks"
+    );
+    let _ = writeln!(
+        out,
+        "  veyxon fmt <file.ve>...  Format .ve files in place (--check to verify only)"
     );
     let _ = writeln!(out, "  veyxon build <file.ve>     Compile to native binary (--debug, --release, --target, --allow-net, --no-cache)");
     let _ = writeln!(

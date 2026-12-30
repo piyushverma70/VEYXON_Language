@@ -22,7 +22,14 @@ impl Parser {
         }
     }
 
-    pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {
+    pub fn parse(self) -> Result<Program, Vec<Diagnostic>> {
+        let file = self.file.clone();
+        let program = self.parse_raw()?;
+        crate::desugar::desugar(&file, program)
+    }
+
+    /// Parse without the desugar pass (formatter needs the surface AST).
+    pub fn parse_raw(mut self) -> Result<Program, Vec<Diagnostic>> {
         let mut statements = Vec::new();
         self.skip_newlines();
 
@@ -36,7 +43,7 @@ impl Parser {
         }
 
         if self.diagnostics.is_empty() {
-            crate::desugar::desugar(&self.file.clone(), Program { statements })
+            Ok(Program { statements })
         } else {
             Err(self.diagnostics)
         }
