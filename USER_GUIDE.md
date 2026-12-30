@@ -231,9 +231,9 @@ veyxon pkg install
 veyxon pkg verify
 ```
 
-Publish a package into the Git-based registry index (no server; commit the
-`registry/` directory afterwards), and install from it over HTTPS with
-SHA-256 verification:
+Install reads the official index from the public `veyxon-registry` repo by
+default (SHA-256 verified). Publish into a clone of that registry repo
+(official packages) or your own git repo (user packages), then commit:
 
 ```powershell
 veyxon pkg publish --registry-dir registry
@@ -241,7 +241,7 @@ veyxon pkg publish --registry-dir registry
 
 ```toml
 [registries.veyxon]
-url = "https://raw.githubusercontent.com/piyushverma70/VEYXON_Language/main/registry"
+url = "https://raw.githubusercontent.com/piyushverma70/veyxon-registry/main"
 require_signatures = false
 ```
 

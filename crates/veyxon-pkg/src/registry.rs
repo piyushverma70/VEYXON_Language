@@ -86,6 +86,10 @@ pub struct LocalRegistry {
     pub base_url: Option<String>,
 }
 
+/// Official registry: separate public repo holding index + official packages.
+pub const DEFAULT_REGISTRY_URL: &str =
+    "https://raw.githubusercontent.com/piyushverma70/veyxon-registry/main";
+
 fn https_get(url: &str) -> PkgResult<Vec<u8>> {
     use std::io::Read as _;
     let resp = ureq::get(url).call().map_err(|e| {
