@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process;
 
 use veyxon_pkg::{
-    add_dependency, format_dependency_tree, init_manifest, install_project, publish_package,
+    add_dependency, format_dependency_tree, init_manifest, install_project, publish_package_from,
     remove_dependency, resolve_dependencies, update_project, verify_project, Manifest,
     PackageCache,
 };
