@@ -50,6 +50,8 @@ veyxon hello.ve
 veyxon vm hello.ve
 ```
 
+Format your code with the built-in formatter (v1.3): `veyxon fmt hello.ve` rewrites the file with standard 4-space indentation, and `veyxon fmt --check hello.ve` only reports whether it is already formatted (useful in CI). Comments are preserved.
+
 Expected output:
 
 ```text

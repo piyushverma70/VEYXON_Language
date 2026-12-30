@@ -1,5 +1,6 @@
 pub mod ast;
 pub mod desugar;
+pub mod fmt;
 pub mod lexer;
 pub mod loader;
 pub mod parser;
@@ -22,4 +23,9 @@ pub fn tokenize(file: &str, source: &str) -> Result<Vec<Token>, Vec<Diagnostic>>
 pub fn parse(file: &str, source: &str) -> Result<Program, Vec<Diagnostic>> {
     let tokens = tokenize(file, source)?;
     Parser::new(file, tokens).parse()
+}
+
+/// Format `.ve` source (v1.3 formatter).
+pub fn format_source(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
+    fmt::format_source(file, source)
 }
