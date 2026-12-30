@@ -998,7 +998,7 @@ fn publish_then_install_roundtrip() {
     fs::create_dir_all(&app).unwrap();
     fs::write(app.join("veyxon.toml"), format!(
         "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"1\"\nentry = \"main.ve\"\n\n[dependencies]\nhello_lib = \"0.1.0\"\n\n[registries.local]\nurl = \"{}\"\nrequire_signatures = false\n",
-        reg_dir.display())).unwrap();
+        reg_dir.display().to_string().replace('\\', "/"))).unwrap();
     fs::write(app.join("main.ve"), "print(1)\n").unwrap();
     let cache = PackageCache::new(tmp.path.join("cache"));
     install_project(&app, &cache).unwrap();
