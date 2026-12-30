@@ -204,7 +204,8 @@ Run it with `veyxon run website.ve`, then open `http://127.0.0.1:8080/`.
 Answer each request exactly once: `web.html(text)`, `web.text(text)`,
 `web.json(map)`, `web.file("public/style.css")` for static files (inside the
 program folder only), `web.respond(status, content_type, body)` for full
-control, or `web.not_found()`. Full example: `examples/web/website.ve`.
+control, or `web.not_found()`. `web.port()` returns the listening port and
+`web.close()` stops the server. Full example: `examples/web/website.ve`.
 
 Honest limits: one request at a time, localhost only, no HTTPS yet, and it
 runs with `veyxon run` / `veyxon vm` (native `veyxon build` does not support
