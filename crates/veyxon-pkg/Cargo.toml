@@ -13,3 +13,4 @@ sha2 = "0.11"
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
 flate2 = "1.0"
 tar = "0.4"
+ureq = { version = "2.12", default-features = false, features = ["tls"] }

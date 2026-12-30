@@ -77,6 +77,31 @@ pub struct LocalRegistry {
     pub name: String,
     pub root: PathBuf,
     pub require_signatures: bool,
+    /// Set for HTTPS registries (e.g. a GitHub raw-content index).
+    pub base_url: Option<String>,
+}
+
+fn https_get(url: &str) -> PkgResult<Vec<u8>> {
+    use std::io::Read as _;
+    let resp = ureq::get(url).call().map_err(|e| {
+        PkgError::new(
+            "PKG012",
+            format!("Registry download failed for '{}': {}", url, e),
+            "Check the registry URL and your network connection.",
+        )
+    })?;
+    let mut buf = Vec::new();
+    resp.into_reader()
+        .take(64 * 1024 * 1024)
+        .read_to_end(&mut buf)
+        .map_err(|e| {
+            PkgError::new(
+                "PKG012",
+                format!("Registry download failed for '{}': {}", url, e),
+                "Check the registry URL and your network connection.",
+            )
+        })?;
+    Ok(buf)
 }
 
 impl LocalRegistry {
@@ -93,14 +118,12 @@ impl LocalRegistry {
             ));
         }
         if url.starts_with("https://") {
-            return Err(PkgError::new(
-                "PKG012",
-                format!(
-                    "Remote HTTPS registry '{}' ('{}') is not enabled in offline/local-registry mode.",
-                    name, url
-                ),
-                "Use a local directory or 'file://' registry URL for Milestone 8.8.",
-            ));
+            return Ok(Self {
+                name: name.to_string(),
+                root: PathBuf::new(),
+                require_signatures: cfg.require_signatures,
+                base_url: Some(url.trim_end_matches('/').to_string()),
+            });
         }
 
         let raw_path = if let Some(stripped) = url.strip_prefix("file://") {
@@ -135,10 +158,23 @@ impl LocalRegistry {
             name: name.to_string(),
             root,
             require_signatures: cfg.require_signatures,
+            base_url: None,
         })
     }
 
     pub fn load_keyring(&self) -> PkgResult<RegistryKeyring> {
+        if let Some(base) = &self.base_url {
+            return match https_get(&format!("{}/keys.json", base)) {
+                Ok(raw) => serde_json::from_slice(&raw).map_err(|e| {
+                    PkgError::new(
+                        "PKG012",
+                        format!("Malformed registry keyring: {}", e),
+                        "Fix keys.json formatting.",
+                    )
+                }),
+                Err(_) => Ok(RegistryKeyring::default()),
+            };
+        }
         let keys_path = self.root.join("keys.json");
         if !keys_path.is_file() {
             return Ok(RegistryKeyring::default());
@@ -169,6 +205,27 @@ impl LocalRegistry {
 
     pub fn load_package_index(&self, pkg_name: &str) -> PkgResult<PackageIndex> {
         validate_package_name(pkg_name)?;
+        if let Some(base) = &self.base_url {
+            let raw = https_get(&format!("{}/index/{}.json", base, pkg_name))?;
+            let index: PackageIndex = serde_json::from_slice(&raw).map_err(|e| {
+                PkgError::new(
+                    "PKG012",
+                    format!("Malformed package index: {}", e),
+                    "Fix index JSON formatting.",
+                )
+            })?;
+            if index.name != pkg_name {
+                return Err(PkgError::new(
+                    "PKG012",
+                    format!(
+                        "Registry index reports mismatched package name '{}'.",
+                        index.name
+                    ),
+                    "Ensure index filename and 'name' field match.",
+                ));
+            }
+            return Ok(index);
+        }
         let index_path = self.root.join("index").join(format!("{}.json", pkg_name));
         let raw = fs::read_to_string(&index_path).map_err(|e| {
             PkgError::new(
@@ -203,6 +260,27 @@ impl LocalRegistry {
 
     pub fn resolve_tarball_path(&self, rel_tarball: &str) -> PkgResult<PathBuf> {
         validate_tarball_rel_path(rel_tarball)?;
+        if let Some(base) = &self.base_url {
+            let bytes = https_get(&format!("{}/{}", base, rel_tarball))?;
+            let dir = std::env::temp_dir().join("veyxon-registry-downloads");
+            fs::create_dir_all(&dir).map_err(|e| {
+                PkgError::new(
+                    "PKG012",
+                    format!("Could not create download dir: {}", e),
+                    "Check temp directory permissions.",
+                )
+            })?;
+            let file_name = rel_tarball.rsplit('/').next().unwrap_or("package.tar.gz");
+            let path = dir.join(file_name);
+            fs::write(&path, &bytes).map_err(|e| {
+                PkgError::new(
+                    "PKG012",
+                    format!("Could not save downloaded tarball: {}", e),
+                    "Check temp directory permissions.",
+                )
+            })?;
+            return Ok(path);
+        }
         let full = fs::canonicalize(self.root.join(rel_tarball)).map_err(|e| {
             PkgError::new(
                 "PKG007",
@@ -441,4 +519,88 @@ pub fn validate_tarball_rel_path(rel_tarball: &str) -> PkgResult<()> {
         }
     }
     Ok(())
+}
+
+/// Publish a package directory into a registry directory (GitHub-repo based
+/// index: commit the registry dir, serve it over HTTPS raw content).
+/// Creates `packages/<name>-<version>.tar.gz` and upserts `index/<name>.json`.
+/// Returns the index entry written. Duplicate versions are rejected.
+pub fn publish_package(package_dir: &Path, registry_dir: &Path) -> PkgResult<RegistryVersionEntry> {
+    let manifest = crate::manifest::Manifest::load_from_dir(package_dir)?;
+    let name = manifest.package.name.clone();
+    let version = manifest.package.version.clone();
+    validate_package_name(&name)?;
+    Version::parse(&version).map_err(|e| {
+        PkgError::new(
+            "PKG012",
+            format!("Package version '{}' is not valid SemVer: {}", version, e),
+            "Set a valid version in veyxon.toml.",
+        )
+    })?;
+    let index_path = registry_dir.join("index").join(format!("{}.json", name));
+    let mut index = if index_path.is_file() {
+        let raw = fs::read_to_string(&index_path).map_err(|e| {
+            PkgError::new(
+                "PKG012",
+                format!("Could not read index '{}': {}", index_path.display(), e),
+                "Check permissions.",
+            )
+        })?;
+        serde_json::from_str::<PackageIndex>(&raw).map_err(|e| {
+            PkgError::new(
+                "PKG012",
+                format!("Malformed package index '{}': {}", index_path.display(), e),
+                "Fix index JSON.",
+            )
+        })?
+    } else {
+        PackageIndex {
+            name: name.clone(),
+            versions: Vec::new(),
+        }
+    };
+    if index.versions.iter().any(|v| v.version == version) {
+        return Err(PkgError::new(
+            "PKG004",
+            format!("Version {} of '{}' is already published.", version, name),
+            "Bump the version in veyxon.toml; published versions are immutable.",
+        ));
+    }
+    let rel_tarball = format!("packages/{}-{}.tar.gz", name, version);
+    let tarball_path = registry_dir.join(&rel_tarball);
+    crate::archive::create_tar_gz_from_dir(package_dir, &tarball_path)?;
+    let sha256 = crate::crypto::sha256_file(&tarball_path)?;
+    let entry = RegistryVersionEntry {
+        version,
+        tarball: rel_tarball,
+        sha256,
+        yanked: false,
+        dependencies: manifest.dependencies.clone(),
+        signatures: Vec::new(),
+    };
+    index.versions.push(entry.clone());
+    if let Some(parent) = index_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| {
+            PkgError::new(
+                "PKG012",
+                format!("Could not create index dir: {}", e),
+                "Check permissions.",
+            )
+        })?;
+    }
+    let json = serde_json::to_string_pretty(&index).map_err(|e| {
+        PkgError::new(
+            "PKG012",
+            format!("Could not serialize index: {}", e),
+            "Report this bug.",
+        )
+    })?;
+    fs::write(&index_path, json + "\n").map_err(|e| {
+        PkgError::new(
+            "PKG012",
+            format!("Could not write index '{}': {}", index_path.display(), e),
+            "Check permissions.",
+        )
+    })?;
+    Ok(entry)
 }
