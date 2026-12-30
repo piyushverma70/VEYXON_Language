@@ -6,7 +6,7 @@ set -euo pipefail
 
 KIND="${1:?usage: distro-smoke.sh <deb|tarball> <package-file>}"
 PKG="$(cd "$(dirname "${2:?package file required}")" && pwd)/$(basename "$2")"
-EXPECTED_VERSION="veyxon 1.2.5"
+EXPECTED_VERSION="veyxon 1.3.0"
 
 # Native builds need a system C linker (documented prerequisite).
 if ! command -v cc >/dev/null 2>&1; then

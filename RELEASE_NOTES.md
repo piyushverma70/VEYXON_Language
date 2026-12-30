@@ -1,3 +1,32 @@
+# VEYXON Release Notes — v1.3.0
+
+**Release Type:** v1.3.0<br>
+**Release Date:** 30 December 2026<br>
+**License:** VEYXON Custom Licence (source-available), effective v1.2.4.
+Versions up to and including v1.2.3 remain under MIT OR Apache-2.0
+(irrevocable); see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md).
+
+## v1.3.0 Highlights
+
+- **Formatter:** `veyxon fmt <file.ve>...` formats source to the standard
+  4-space style, preserving comments; `veyxon fmt --check` verifies
+  formatting (exit 1 if unformatted) for CI.
+- **Website framework:** `use web` — `web.listen(port)`, `web.next()`
+  request loop, `web.html` / `web.json` / `web.text` / `web.file`
+  (sandbox-guarded static files) / `web.not_found`. Example in
+  `examples/web/website.ve`. Honest limits: one request at a time,
+  localhost only, no HTTPS yet, runs via `veyxon run`/`vm` (native
+  `veyxon build` does not support `web` yet and says so clearly).
+- **Package registry:** `veyxon pkg publish` and install from the public
+  registry index at
+  [piyushverma70/veyxon-registry](https://github.com/piyushverma70/veyxon-registry)
+  (official packages there; community packages stay in their authors'
+  own git repositories, listed in the index). Downloads are SHA-256
+  verified before install. Honest limits: no hosted server or accounts
+  yet, index entries are unsigned.
+
+---
+
 # VEYXON Release Notes — v1.2.5
 
 **Release Type:** v1.2.5<br>
