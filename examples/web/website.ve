@@ -1,0 +1,29 @@
+# Your first VEYXON website (v1.3)
+# Run: veyxon run examples/web/website.ve
+# Then open http://127.0.0.1:8080/ in your browser.
+
+use web
+use map
+use json
+
+web.listen(8080)
+
+while true
+    req = web.next()
+    method = map.get(req, "method")
+    path = map.get(req, "path")
+    show "{method} {path}"
+
+    if path == "/"
+        web.html("<h1>Hello from VEYXON</h1><p>My first website.</p>")
+    else if path == "/api/hello"
+        data = json.parse("\{\"message\": \"Hello\", \"from\": \"VEYXON\"\}")
+        web.json(data)
+    else if path == "/echo"
+        web.text(map.get(req, "body"))
+    else if path == "/style.css"
+        web.file("examples/web/public/style.css")
+    else
+        web.not_found()
+    end
+end

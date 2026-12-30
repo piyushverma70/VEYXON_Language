@@ -190,3 +190,84 @@ fn string_and_list_helpers_v122() {
         assert!(veyxon_std::STD_FUNCTIONS.contains(&name), "{name}");
     }
 }
+
+#[test]
+fn web_framework_serves_html_json_echo_and_404() {
+    use std::io::{Read, Write};
+    let s = Span::new(1, 1, 1);
+    assert!(is_std_module("web"));
+    for name in ["web.listen", "web.next", "web.html", "web.json", "web.file"] {
+        assert!(lookup_signature(name).is_some(), "{name}");
+    }
+    call_std("t.ve", "web.listen", &[Value::Int(0)], s).unwrap();
+    let port = match call_std("t.ve", "web.port", &[], s).unwrap() {
+        Value::Int(p) => p,
+        other => panic!("port: {other:?}"),
+    };
+    let server = std::thread::spawn(move || {
+        let s = Span::new(1, 1, 1);
+        for _ in 0..4 {
+            let req = call_std("t.ve", "web.next", &[], s).unwrap();
+            let get = |k: &str| {
+                call_std(
+                    "t.ve",
+                    "map.get",
+                    &[req.clone(), Value::String(k.into())],
+                    s,
+                )
+                .unwrap()
+            };
+            match get("path") {
+                Value::String(p) if p == "/" => {
+                    call_std(
+                        "t.ve",
+                        "web.html",
+                        &[Value::String("<h1>Hi</h1>".into())],
+                        s,
+                    )
+                    .unwrap();
+                }
+                Value::String(p) if p == "/api" => {
+                    let data = call_std(
+                        "t.ve",
+                        "json.parse",
+                        &[Value::String("{\"ok\":\"yes\"}".into())],
+                        s,
+                    )
+                    .unwrap();
+                    call_std("t.ve", "web.json", &[data], s).unwrap();
+                }
+                Value::String(p) if p == "/echo" => {
+                    let body = get("body");
+                    call_std("t.ve", "web.text", &[body], s).unwrap();
+                }
+                _ => {
+                    call_std("t.ve", "web.not_found", &[], s).unwrap();
+                }
+            }
+        }
+        call_std("t.ve", "web.close", &[], s).unwrap();
+    });
+    let request = |raw: &str| -> String {
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port as u16)).unwrap();
+        stream.write_all(raw.as_bytes()).unwrap();
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        out
+    };
+    let home = request("GET / HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert!(
+        home.contains("200 OK") && home.contains("<h1>Hi</h1>"),
+        "{home}"
+    );
+    let api = request("GET /api HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert!(
+        api.contains("application/json") && api.contains("\"ok\":\"yes\""),
+        "{api}"
+    );
+    let echo = request("POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello");
+    assert!(echo.contains("200 OK") && echo.ends_with("hello"), "{echo}");
+    let missing = request("GET /nope HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert!(missing.contains("404 Not Found"), "{missing}");
+    server.join().unwrap();
+}
