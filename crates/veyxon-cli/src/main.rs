@@ -95,10 +95,15 @@ fn main() {
                 print_usage();
                 process::exit(2);
             }
-            let path = args[2].as_str();
+            let json = first == "check" && args[2..].iter().any(|a| a == "--json");
+            let path = args[2..]
+                .iter()
+                .find(|a| a.as_str() != "--json")
+                .map(String::as_str)
+                .unwrap_or("");
             ensure_vy_extension(path);
             match first {
-                "check" => run_check(path),
+                "check" => run_check(path, json),
                 "ir" => run_ir(path),
                 "bytecode" => run_bytecode(path),
                 "lex" => run_lex(path),
@@ -226,16 +231,33 @@ fn run_parse(path: &str) {
     }
 }
 
-fn run_check(path: &str) {
+fn run_check(path: &str, json: bool) {
     let loaded = match veyxon_syntax::load_project(Path::new(path)) {
         Ok(p) => p,
         Err((diags, sources)) => {
-            print_diagnostics(&diags, &sources);
+            if json {
+                println!(
+                    "{{\"ok\":false,\"file\":\"{}\",\"diagnostics\":{}}}",
+                    veyxon_diag::json_escape(path),
+                    veyxon_diag::diagnostics_to_json(&diags)
+                );
+            } else {
+                print_diagnostics(&diags, &sources);
+            }
             process::exit(1);
         }
     };
     match veyxon_sema::Checker::new(&loaded.entry_file).check(&loaded.program) {
         Ok(summary) => {
+            if json {
+                println!(
+                    "{{\"ok\":true,\"file\":\"{}\",\"modules\":{},\"unresolved_sites\":{},\"diagnostics\":[]}}",
+                    veyxon_diag::json_escape(path),
+                    loaded.module_files.len(),
+                    summary.unresolved_sites
+                );
+                return;
+            }
             if summary.is_fully_resolved() {
                 println!(
                     "ok: '{}' ({} module(s)) passed static checks.",
@@ -252,7 +274,15 @@ fn run_check(path: &str) {
             }
         }
         Err(diags) => {
-            print_diagnostics(&diags, &loaded.sources);
+            if json {
+                println!(
+                    "{{\"ok\":false,\"file\":\"{}\",\"diagnostics\":{}}}",
+                    veyxon_diag::json_escape(path),
+                    veyxon_diag::diagnostics_to_json(&diags)
+                );
+            } else {
+                print_diagnostics(&diags, &loaded.sources);
+            }
             process::exit(1);
         }
     }
@@ -1195,7 +1225,7 @@ fn print_usage_to(out: &mut dyn std::io::Write) {
     );
     let _ = writeln!(
         out,
-        "  veyxon check <file.ve>     Run static type and semantic checks"
+        "  veyxon check [--json] <file.ve>  Run static checks (--json: machine-readable result for AI tools)"
     );
     let _ = writeln!(
         out,
