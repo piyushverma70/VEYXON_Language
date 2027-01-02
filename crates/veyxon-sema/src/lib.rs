@@ -1,3 +1,5 @@
+pub mod effects;
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 

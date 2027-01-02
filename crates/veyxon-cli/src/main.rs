@@ -231,6 +231,110 @@ fn run_parse(path: &str) {
     }
 }
 
+/// v1.4 step 3+4: one check answer = types + security labels + permissions.
+fn check_effects(
+    loaded: &veyxon_syntax::LoadedProject,
+    path: &str,
+) -> (String, Vec<String>, Vec<veyxon_diag::Diagnostic>, String) {
+    use veyxon_sema::effects::{analyze_effects, parse_declared_labels, verify_labels};
+    let effects = analyze_effects(&loaded.program);
+    let mut declared = std::collections::HashMap::new();
+    for source in loaded.sources.values() {
+        declared.extend(parse_declared_labels(source));
+    }
+    let mut diags = verify_labels(&effects, &declared, &loaded.entry_file);
+
+    let needs_network = effects.iter().any(|f| f.needs.contains("network"));
+    let canon = fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
+    let manifest_dir = veyxon_pkg::find_manifest_dir(&canon);
+    let mut net_status = "not-needed";
+    if needs_network {
+        match &manifest_dir {
+            None => net_status = "undeclared-no-manifest",
+            Some(dir) => match veyxon_pkg::Manifest::load_from_dir(dir) {
+                Ok(m) => {
+                    let granted = m.permissions.network.as_ref().is_some_and(|n| {
+                        n.policy.eq_ignore_ascii_case("allow") && !n.allow.is_empty()
+                    });
+                    if granted {
+                        net_status = "granted-by-manifest";
+                    } else {
+                        net_status = "denied-by-manifest";
+                        diags.push(veyxon_diag::Diagnostic::error(
+                            "SEC003",
+                            loaded.entry_file.clone(),
+                            veyxon_diag::Span::new(1, 1, 1),
+                            "Code needs network, but veyxon.toml does not grant it",
+                            "Add [permissions.network] with policy = \"allow\" and an allow list, or remove the network code.",
+                        ));
+                    }
+                }
+                Err(e) => {
+                    net_status = "manifest-error";
+                    diags.push(veyxon_diag::Diagnostic::error(
+                        "SEC003",
+                        loaded.entry_file.clone(),
+                        veyxon_diag::Span::new(1, 1, 1),
+                        format!("Cannot read veyxon.toml permissions: {}", e.message),
+                        e.hint.clone(),
+                    ));
+                }
+            },
+        }
+    }
+    let all_needs: std::collections::BTreeSet<&String> =
+        effects.iter().flat_map(|f| f.needs.iter()).collect();
+    let needs_json = all_needs
+        .iter()
+        .map(|n| format!("\"{}\"", n))
+        .collect::<Vec<_>>()
+        .join(",");
+    let permissions_json = format!(
+        "{{\"needs\":[{}],\"network\":\"{}\",\"manifest\":{}}}",
+        needs_json,
+        net_status,
+        manifest_dir.is_some()
+    );
+    let effects_json = effects
+        .iter()
+        .map(|f| {
+            let needs = f
+                .needs
+                .iter()
+                .map(|n| format!("\"{}\"", n))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                "{{\"function\":\"{}\",\"needs\":[{}],\"fails\":{}}}",
+                veyxon_diag::json_escape(&f.name),
+                needs,
+                f.fails
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut lines = Vec::new();
+    for f in &effects {
+        if !f.needs.is_empty() || f.fails {
+            lines.push(format!(
+                "  label {}: needs [{}]{}",
+                f.name,
+                f.needs.iter().cloned().collect::<Vec<_>>().join(", "),
+                if f.fails { ", fails" } else { "" }
+            ));
+        }
+    }
+    if needs_network {
+        lines.push(format!("  permission network: {}", net_status));
+    }
+    (
+        format!("[{}]", effects_json),
+        lines,
+        diags,
+        permissions_json,
+    )
+}
+
 fn run_check(path: &str, json: bool) {
     let loaded = match veyxon_syntax::load_project(Path::new(path)) {
         Ok(p) => p,
@@ -249,14 +353,35 @@ fn run_check(path: &str, json: bool) {
     };
     match veyxon_sema::Checker::new(&loaded.entry_file).check(&loaded.program) {
         Ok(summary) => {
+            let (effects_json, label_lines, sec_diags, permissions_json) =
+                check_effects(&loaded, path);
+            if !sec_diags.is_empty() {
+                if json {
+                    println!(
+                        "{{\"ok\":false,\"file\":\"{}\",\"effects\":{},\"permissions\":{},\"diagnostics\":{}}}",
+                        veyxon_diag::json_escape(path),
+                        effects_json,
+                        permissions_json,
+                        veyxon_diag::diagnostics_to_json(&sec_diags)
+                    );
+                } else {
+                    print_diagnostics(&sec_diags, &loaded.sources);
+                }
+                process::exit(1);
+            }
             if json {
                 println!(
-                    "{{\"ok\":true,\"file\":\"{}\",\"modules\":{},\"unresolved_sites\":{},\"diagnostics\":[]}}",
+                    "{{\"ok\":true,\"file\":\"{}\",\"modules\":{},\"unresolved_sites\":{},\"effects\":{},\"permissions\":{},\"diagnostics\":[]}}",
                     veyxon_diag::json_escape(path),
                     loaded.module_files.len(),
-                    summary.unresolved_sites
+                    summary.unresolved_sites,
+                    effects_json,
+                    permissions_json
                 );
                 return;
+            }
+            for line in &label_lines {
+                println!("{}", line);
             }
             if summary.is_fully_resolved() {
                 println!(
