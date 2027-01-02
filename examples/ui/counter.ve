@@ -1,0 +1,25 @@
+# Tiny desktop app: a counter window.
+# Run: veyxon run examples/ui/counter.ve
+use ui
+use convert
+
+ui.window("VEYXON Counter")
+ui.label("count", "0")
+ui.button("plus", "+1")
+ui.button("reset", "Reset")
+
+var n = 0
+var running = true
+while running
+    event = ui.next()
+    if event == "plus"
+        n = n + 1
+        ui.set("count", convert.to_string(n))
+    else if event == "reset"
+        n = 0
+        ui.set("count", "0")
+    else if event == "close"
+        running = false
+    end
+end
+ui.close()

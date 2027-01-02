@@ -447,7 +447,7 @@ All resolved packages from the workspace dependency graph:
 | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 | transitive |
 | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | transitive |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | transitive |
-| winit | 0.30.13 | Apache-2.0 | transitive |
+| winit | 0.30.13 | Apache-2.0 | direct |
 | winnow | 0.7.15 | MIT | transitive |
 | winnow | 1.0.5 | MIT | transitive |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
