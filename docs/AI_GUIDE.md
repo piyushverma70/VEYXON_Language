@@ -139,6 +139,20 @@ folder only), `web.respond(status, content_type, body)`, `web.not_found()`.
 Limits: one request at a time, localhost only, no HTTPS yet, runs via
 `veyxon run`/`vm` (native `veyxon build` does not support `web` yet).
 
+## AI models (v1.4)
+
+```veyxon
+use ai
+answer = ai.ask("gpt-4o-mini", "Explain gravity in one simple line")
+show answer
+```
+
+Key is the user's own, from env `VEYXON_AI_KEY` (never in code).
+Endpoint defaults to OpenAI; `VEYXON_AI_URL` or
+`ai.ask_at(url, model, prompt)` selects any OpenAI-compatible
+provider. Network permission applies. Limits: one prompt, no
+streaming/history, interpreter/VM only.
+
 ## Commands
 
 - `veyxon file.ve` / `veyxon run file.ve` — run (interpreter)
