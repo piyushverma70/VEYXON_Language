@@ -143,7 +143,7 @@ Limits: one request at a time, localhost only, no HTTPS yet, runs via
 
 - `veyxon file.ve` / `veyxon run file.ve` — run (interpreter)
 - `veyxon vm file.ve` — bytecode VM
-- `veyxon check [--json] file.ve` — static checks; `--json` for AI tools
+- `veyxon check [--json] file.ve` — static checks + inferred `needs`/`fails` labels + manifest permission check; `--json` includes `effects`/`permissions`. Optional `# needs: file` / `# fails: no` label above a function is verified; false label = error
 - `veyxon fmt [--check] file.ve` — formatter (4-space, comments preserved)
 - `veyxon build file.ve --release` — native binary via LLVM
 - `veyxon new myapp` — new project
