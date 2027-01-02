@@ -11,13 +11,13 @@ on:
       - 'Cargo.toml'
   push:
     tags:
-      - 'v1.3.0*'
+      - 'v1.4.0*'
   workflow_dispatch:
     inputs:
       release_version:
         description: 'Release candidate version label'
         required: true
-        default: '1.3.0'
+        default: '1.4.0'
 
 permissions:
   contents: read
@@ -85,7 +85,7 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $ver = if ($env:INPUT_RELEASE_VERSION) { $env:INPUT_RELEASE_VERSION } else { '1.3.0' }
+          $ver = if ($env:INPUT_RELEASE_VERSION) { $env:INPUT_RELEASE_VERSION } else { '1.4.0' }
           if ($env:REF_TYPE -eq 'tag') {
             $ver = $env:REF_NAME.TrimStart('v')
           }
@@ -130,7 +130,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -142,7 +142,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -151,8 +151,8 @@ jobs:
           PKG_DIR="${EXT_TMP}/veyxon-${VER}-linux-x86_64"
           PREFIX="${HOME}/.local/veyxon_ci_test"
           bash "${PKG_DIR}/install.sh" --prefix "${PREFIX}"
-          "${PREFIX}/bin/veyxon" --version | grep -q "veyxon 1.3.0"
-          test -f "${PREFIX}/editors/veyxon-extension-1.3.0.vsix"
+          "${PREFIX}/bin/veyxon" --version | grep -q "veyxon 1.4.0"
+          test -f "${PREFIX}/editors/veyxon-extension-1.4.0.vsix"
           printf '%s\n' \
             'name = "World"' \
             'show "Hello, {name}"' \
@@ -176,14 +176,14 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
           dpkg-deb --info "dist/release-${VER}/veyxon_${VER}_amd64.deb"
           sudo dpkg -i "dist/release-${VER}/veyxon_${VER}_amd64.deb"
-          veyxon --version | grep -q "veyxon 1.3.0"
-          test -f /usr/share/veyxon/editors/veyxon-extension-1.3.0.vsix
+          veyxon --version | grep -q "veyxon 1.4.0"
+          test -f /usr/share/veyxon/editors/veyxon-extension-1.4.0.vsix
           veyxon check examples/hello.ve
           veyxon examples/hello.ve
           veyxon vm examples/hello.ve
@@ -200,7 +200,7 @@ jobs:
           path: |
             dist/release-*/veyxon_*_amd64.deb
             dist/release-*/veyxon-*-linux-x86_64.tar.gz
-            dist/release-*/veyxon-extension-1.3.0.vsix
+            dist/release-*/veyxon-extension-1.4.0.vsix
           retention-days: 14
 
   package-linux-arm64:
@@ -229,7 +229,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -240,7 +240,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -251,7 +251,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -292,7 +292,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -301,8 +301,8 @@ jobs:
           dpkg-deb --info "${DEB}"
           dpkg -i "${DEB}"
           command -v veyxon
-          veyxon --version | grep -q "veyxon 1.3.0"
-          test -f /usr/share/veyxon/editors/veyxon-extension-1.3.0.vsix
+          veyxon --version | grep -q "veyxon 1.4.0"
+          test -f /usr/share/veyxon/editors/veyxon-extension-1.4.0.vsix
           test -f /usr/share/doc/veyxon/LICENSE
           test -f /usr/share/doc/veyxon/LICENSING_HISTORY.md
           test -f /usr/share/doc/veyxon/THIRD_PARTY_NOTICES.md
@@ -327,7 +327,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -342,7 +342,7 @@ jobs:
           grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.bashrc"
           grep -Fq "${HOME}/.local/veyxon/bin" "${HOME}/.profile"
           bash -lc 'source "${HOME}/.profile" && veyxon --version && veyxon check /tmp/kali_test.ve && veyxon /tmp/kali_test.ve && veyxon vm /tmp/kali_test.ve'
-          test -f "${HOME}/.local/veyxon/editors/veyxon-extension-1.3.0.vsix"
+          test -f "${HOME}/.local/veyxon/editors/veyxon-extension-1.4.0.vsix"
           bash "${HOME}/.local/veyxon/uninstall.sh"
           test ! -d "${HOME}/.local/veyxon"
           grep -Fq 'EXISTING_KALI_VAR="keep_me"' "${HOME}/.bashrc"
@@ -373,7 +373,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VER="${INPUT_RELEASE_VERSION:-1.3.0}"
+          VER="${INPUT_RELEASE_VERSION:-1.4.0}"
           if [[ "${REF_TYPE}" == "tag" ]]; then
             VER="${REF_NAME#v}"
           fi
@@ -417,26 +417,26 @@ jobs:
         with:
           name: veyxon-rc-release-bundle
           path: bundle
-      - name: Publish v1.3.0 as Latest with exactly 8 assets
+      - name: Publish v1.4.0 as Latest with exactly 8 assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ls -lh bundle/release-1.3.0
-          rm -f bundle/release-1.3.0/*sbom*.json
-          COUNT="$(find bundle/release-1.3.0 -maxdepth 1 -type f | wc -l)"
+          ls -lh bundle/release-1.4.0
+          rm -f bundle/release-1.4.0/*sbom*.json
+          COUNT="$(find bundle/release-1.4.0 -maxdepth 1 -type f | wc -l)"
           echo "Release assets to publish: ${COUNT}"
           test "${COUNT}" -eq 8
-          if gh release view v1.3.0 --repo piyushverma70/VEYXON_Language >/dev/null 2>&1; then
-            gh release upload v1.3.0 bundle/release-1.3.0/* --repo piyushverma70/VEYXON_Language --clobber
-            gh release edit v1.3.0 --repo piyushverma70/VEYXON_Language --latest --title "VEYXON v1.3.0" --notes-file RELEASE_NOTES.md
-            for ASSET in $(gh release view v1.3.0 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets[].name'); do
-              if [ ! -f "bundle/release-1.3.0/${ASSET}" ]; then
-                gh release delete-asset v1.3.0 "${ASSET}" --repo piyushverma70/VEYXON_Language --yes
+          if gh release view v1.4.0 --repo piyushverma70/VEYXON_Language >/dev/null 2>&1; then
+            gh release upload v1.4.0 bundle/release-1.4.0/* --repo piyushverma70/VEYXON_Language --clobber
+            gh release edit v1.4.0 --repo piyushverma70/VEYXON_Language --latest --title "VEYXON v1.4.0" --notes-file RELEASE_NOTES.md
+            for ASSET in $(gh release view v1.4.0 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets[].name'); do
+              if [ ! -f "bundle/release-1.4.0/${ASSET}" ]; then
+                gh release delete-asset v1.4.0 "${ASSET}" --repo piyushverma70/VEYXON_Language --yes
               fi
             done
           else
-            gh release create v1.3.0 bundle/release-1.3.0/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.3.0" --notes-file RELEASE_NOTES.md
+            gh release create v1.4.0 bundle/release-1.4.0/* --repo piyushverma70/VEYXON_Language --target "${GITHUB_SHA}" --latest --title "VEYXON v1.4.0" --notes-file RELEASE_NOTES.md
           fi
-          gh release view v1.3.0 --repo piyushverma70/VEYXON_Language --json url,tagName,assets
-          test "$(gh release view v1.3.0 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets | length')" -eq 8
+          gh release view v1.4.0 --repo piyushverma70/VEYXON_Language --json url,tagName,assets
+          test "$(gh release view v1.4.0 --repo piyushverma70/VEYXON_Language --json assets --jq '.assets | length')" -eq 8
