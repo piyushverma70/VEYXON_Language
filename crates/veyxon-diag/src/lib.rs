@@ -161,3 +161,69 @@ mod did_you_mean_tests {
         assert_eq!(did_you_mean("show", ["show"]), None);
     }
 }
+
+/// Escape a string for inclusion in JSON output (no external dependency).
+pub fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+impl Diagnostic {
+    /// Machine-readable form for AI tools: code, severity, message, file,
+    /// line, column, length, and fix hint. Stable field names.
+    pub fn to_json(&self) -> String {
+        format!(
+            "{{\"code\":\"{}\",\"severity\":\"{}\",\"message\":\"{}\",\"file\":\"{}\",\"line\":{},\"column\":{},\"length\":{},\"hint\":\"{}\"}}",
+            json_escape(self.code),
+            self.severity,
+            json_escape(&self.message),
+            json_escape(&self.file),
+            self.span.line,
+            self.span.column,
+            self.span.len,
+            json_escape(&self.suggestion),
+        )
+    }
+}
+
+/// JSON array of diagnostics, e.g. `[{...},{...}]` (`[]` when empty).
+pub fn diagnostics_to_json(diags: &[Diagnostic]) -> String {
+    let items: Vec<String> = diags.iter().map(|d| d.to_json()).collect();
+    format!("[{}]", items.join(","))
+}
+
+#[cfg(test)]
+mod json_tests {
+    use super::*;
+
+    #[test]
+    fn diagnostic_json_has_stable_fields_and_escapes() {
+        let d = Diagnostic::error(
+            "L002",
+            "a\"b.ve",
+            Span::new(3, 5, 2),
+            "bad \"token\"\nnext",
+            "use 'show'",
+        );
+        let j = d.to_json();
+        assert!(j.contains("\"code\":\"L002\""), "{j}");
+        assert!(j.contains("\"severity\":\"error\""), "{j}");
+        assert!(j.contains("\"line\":3"), "{j}");
+        assert!(j.contains("\"column\":5"), "{j}");
+        assert!(j.contains("a\\\"b.ve"), "{j}");
+        assert!(j.contains("\\n"), "{j}");
+        assert_eq!(diagnostics_to_json(&[]), "[]");
+        assert!(diagnostics_to_json(&[d]).starts_with("[{"));
+    }
+}

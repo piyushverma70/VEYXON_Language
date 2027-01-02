@@ -50,6 +50,8 @@ veyxon hello.ve
 veyxon vm hello.ve
 ```
 
+AI tools: `llms.txt` (repo root) teaches the whole language in one file, and `veyxon check --json hello.ve` prints machine-readable results (code, message, file, line, column, hint) so an AI can fix errors in one try.
+
 Format your code with the built-in formatter (v1.3): `veyxon fmt hello.ve` rewrites the file with standard 4-space indentation, and `veyxon fmt --check hello.ve` only reports whether it is already formatted (useful in CI). Comments are preserved.
 
 Expected output:
