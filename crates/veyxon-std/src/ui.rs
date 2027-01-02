@@ -181,6 +181,13 @@ pub fn window(file: &str, span: Span, title: &str) -> Result<Value, Diagnostic> 
                     EventLoopBuilderExtWayland::with_any_thread(builder, true);
                 }));
             }
+            #[cfg(windows)]
+            {
+                use winit::platform::windows::EventLoopBuilderExtWindows;
+                options.event_loop_builder = Some(Box::new(|builder| {
+                    EventLoopBuilderExtWindows::with_any_thread(builder, true);
+                }));
+            }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 eframe::run_native(
                     &title,
