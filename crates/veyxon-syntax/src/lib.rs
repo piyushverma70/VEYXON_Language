@@ -29,3 +29,8 @@ pub fn parse(file: &str, source: &str) -> Result<Program, Vec<Diagnostic>> {
 pub fn format_source(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
     fmt::format_source(file, source)
 }
+
+/// Compact canonical form (v1.4, token-efficient for AI).
+pub fn format_source_compact(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
+    fmt::format_source_compact(file, source)
+}

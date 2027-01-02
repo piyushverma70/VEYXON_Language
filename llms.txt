@@ -13,7 +13,7 @@ do not invent syntax. Full guide: USER_GUIDE.md. Examples: examples/.
 - Comments: `# line` and `#= block =#`.
 - After writing code, verify it: `veyxon check --json file.ve`
   (machine-readable errors: code, message, file, line, column, hint).
-  Format with `veyxon fmt file.ve`.
+  Format with `veyxon fmt [--compact] file.ve`.
 
 ## Basics
 

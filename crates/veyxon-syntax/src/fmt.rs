@@ -10,14 +10,32 @@ use crate::ast::{BinOp, Expr, ForTarget, Param, Stmt, StringPart, TypeAnnotation
 use veyxon_diag::Diagnostic;
 
 pub fn format_source(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
+    format_mode(file, source, false)
+}
+
+/// Compact canonical form (v1.4): same AST, no indentation, no blank
+/// lines, minimal operator spacing — fewer tokens for AI readers/writers.
+/// Comments are kept. `format_source(compact(x))` restores readable form.
+pub fn format_source_compact(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
+    format_mode(file, source, true)
+}
+
+fn format_mode(file: &str, source: &str, compact: bool) -> Result<String, Vec<Diagnostic>> {
     let tokens = crate::tokenize(file, source)?;
     let program = crate::Parser::new(file, tokens).parse_raw()?;
     let mut comments = extract_comments(source);
     let mut out = String::new();
-    print_block(&program.statements, 0, usize::MAX, &mut comments, &mut out);
+    print_block(
+        &program.statements,
+        0,
+        usize::MAX,
+        &mut comments,
+        &mut out,
+        compact,
+    );
     // Trailing comments after the last statement.
     for c in comments.drain(..) {
-        push_comment(&mut out, 0, &c.text);
+        push_comment(&mut out, 0, &c.text, compact);
     }
     if out.is_empty() {
         out.push('\n');
@@ -115,7 +133,8 @@ fn extract_comments(source: &str) -> Vec<Comment> {
     comments
 }
 
-fn push_comment(out: &mut String, indent: usize, text: &str) {
+fn push_comment(out: &mut String, indent: usize, text: &str, compact: bool) {
+    let indent = if compact { 0 } else { indent };
     for (n, l) in text.lines().enumerate() {
         if n == 0 {
             out.push_str(&"    ".repeat(indent));
@@ -186,6 +205,7 @@ fn print_block(
     limit_line: usize,
     comments: &mut Vec<Comment>,
     out: &mut String,
+    compact: bool,
 ) {
     let mut prev_end_line: Option<usize> = None;
     for stmt in stmts {
@@ -194,24 +214,24 @@ fn print_block(
         while comments.first().is_some_and(|c| c.line < line) {
             let c = comments.remove(0);
             if let Some(prev) = prev_end_line {
-                if c.line > prev + 1 && !out.ends_with("\n\n") {
+                if !compact && c.line > prev + 1 && !out.ends_with("\n\n") {
                     out.push('\n');
                 }
             }
-            push_comment(out, indent, &c.text);
+            push_comment(out, indent, &c.text, compact);
             prev_end_line = Some(c.line);
         }
         if let Some(prev) = prev_end_line {
-            if line > prev + 1 && !out.ends_with("\n\n") && !out.is_empty() {
+            if !compact && line > prev + 1 && !out.ends_with("\n\n") && !out.is_empty() {
                 out.push('\n');
             }
         }
-        print_stmt(stmt, indent, comments, out);
+        print_stmt(stmt, indent, comments, out, compact);
         prev_end_line = Some(stmt_end_line(stmt));
     }
     while comments.first().is_some_and(|c| c.line < limit_line) {
         let c = comments.remove(0);
-        push_comment(out, indent, &c.text);
+        push_comment(out, indent, &c.text, compact);
     }
 }
 
@@ -221,7 +241,16 @@ fn line(out: &mut String, indent: usize, text: &str) {
     out.push('\n');
 }
 
-fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut String) {
+fn print_stmt(
+    stmt: &Stmt,
+    indent: usize,
+    comments: &mut Vec<Comment>,
+    out: &mut String,
+    compact: bool,
+) {
+    let indent = if compact { 0 } else { indent };
+    let eq = if compact { "=" } else { " = " };
+    let colon = if compact { ":" } else { ": " };
     match stmt {
         Stmt::VarDecl {
             mutable,
@@ -233,12 +262,12 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
             let var = if *mutable { "var " } else { "" };
             let ty = ty
                 .as_ref()
-                .map(|t| format!(": {}", fmt_type(t)))
+                .map(|t| format!("{colon}{}", fmt_type(t)))
                 .unwrap_or_default();
             line(
                 out,
                 indent,
-                &format!("{var}{name}{ty} = {}", fmt_expr(value, 0)),
+                &format!("{var}{name}{ty}{eq}{}", fmt_expr(value, 0, compact)),
             );
         }
         Stmt::IndexAssign {
@@ -249,7 +278,11 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
         } => line(
             out,
             indent,
-            &format!("{target}[{}] = {}", fmt_expr(index, 0), fmt_expr(value, 0)),
+            &format!(
+                "{target}[{}]{eq}{}",
+                fmt_expr(index, 0, compact),
+                fmt_expr(value, 0, compact)
+            ),
         ),
         Stmt::FieldAssign {
             target,
@@ -259,9 +292,13 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
         } => line(
             out,
             indent,
-            &format!("{target}.{field} = {}", fmt_expr(value, 0)),
+            &format!("{target}.{field}{eq}{}", fmt_expr(value, 0, compact)),
         ),
-        Stmt::Show { value, .. } => line(out, indent, &format!("show {}", fmt_expr(value, 0))),
+        Stmt::Show { value, .. } => line(
+            out,
+            indent,
+            &format!("show {}", fmt_expr(value, 0, compact)),
+        ),
         Stmt::If {
             condition,
             then_body,
@@ -269,28 +306,79 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
             else_body,
             ..
         } => {
-            line(out, indent, &format!("if {}", fmt_expr(condition, 0)));
-            print_block(then_body, indent + 1, stmt_end_line(stmt), comments, out);
+            line(
+                out,
+                indent,
+                &format!("if {}", fmt_expr(condition, 0, compact)),
+            );
+            print_block(
+                then_body,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             for (cond, body) in else_ifs {
-                line(out, indent, &format!("else if {}", fmt_expr(cond, 0)));
-                print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+                line(
+                    out,
+                    indent,
+                    &format!("else if {}", fmt_expr(cond, 0, compact)),
+                );
+                print_block(
+                    body,
+                    indent + 1,
+                    stmt_end_line(stmt),
+                    comments,
+                    out,
+                    compact,
+                );
             }
             if let Some(body) = else_body {
                 line(out, indent, "else");
-                print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+                print_block(
+                    body,
+                    indent + 1,
+                    stmt_end_line(stmt),
+                    comments,
+                    out,
+                    compact,
+                );
             }
             line(out, indent, "end");
         }
         Stmt::Repeat { count, body, .. } => {
-            line(out, indent, &format!("repeat {} times", fmt_expr(count, 0)));
-            print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+            line(
+                out,
+                indent,
+                &format!("repeat {} times", fmt_expr(count, 0, compact)),
+            );
+            print_block(
+                body,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             line(out, indent, "end");
         }
         Stmt::While {
             condition, body, ..
         } => {
-            line(out, indent, &format!("while {}", fmt_expr(condition, 0)));
-            print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+            line(
+                out,
+                indent,
+                &format!("while {}", fmt_expr(condition, 0, compact)),
+            );
+            print_block(
+                body,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             line(out, indent, "end");
         }
         Stmt::For {
@@ -300,20 +388,27 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
             ..
         } => {
             let iter = match iter {
-                ForTarget::Expr(e) => fmt_expr(e, 0),
+                ForTarget::Expr(e) => fmt_expr(e, 0, compact),
                 ForTarget::Range {
                     start,
                     end,
                     inclusive,
                 } => format!(
                     "{}..{}{}",
-                    fmt_expr(start, 0),
+                    fmt_expr(start, 0, compact),
                     if *inclusive { "=" } else { "" },
-                    fmt_expr(end, 0)
+                    fmt_expr(end, 0, compact)
                 ),
             };
             line(out, indent, &format!("for {var_name} in {iter}"));
-            print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+            print_block(
+                body,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             line(out, indent, "end");
         }
         Stmt::Break { .. } => line(out, indent, "break"),
@@ -325,17 +420,27 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
             body,
             ..
         } => {
-            let params: Vec<String> = params.iter().map(fmt_param).collect();
+            let params: Vec<String> = params.iter().map(|p| fmt_param(p, compact)).collect();
             let ret = return_ty
                 .as_ref()
-                .map(|t| format!(" -> {}", fmt_type(t)))
+                .map(|t| format!("{}{}", if compact { "->" } else { " -> " }, fmt_type(t)))
                 .unwrap_or_default();
             line(
                 out,
                 indent,
-                &format!("function {name}({}){ret}", params.join(", ")),
+                &format!(
+                    "function {name}({}){ret}",
+                    params.join(if compact { "," } else { ", " })
+                ),
             );
-            print_block(body, indent + 1, stmt_end_line(stmt), comments, out);
+            print_block(
+                body,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             line(out, indent, "end");
         }
         Stmt::StructDecl {
@@ -346,25 +451,37 @@ fn print_stmt(stmt: &Stmt, indent: usize, comments: &mut Vec<Comment>, out: &mut
         } => {
             line(out, indent, &format!("struct {name}"));
             for f in fields {
-                line(out, indent + 1, &fmt_param(f));
+                line(out, indent + 1, &fmt_param(f, compact));
             }
-            print_block(methods, indent + 1, stmt_end_line(stmt), comments, out);
+            print_block(
+                methods,
+                indent + 1,
+                stmt_end_line(stmt),
+                comments,
+                out,
+                compact,
+            );
             line(out, indent, "end");
         }
         Stmt::Use { path, .. } => line(out, indent, &format!("use {}", fmt_string(path))),
         Stmt::UseStd { module, .. } => line(out, indent, &format!("use {module}")),
         Stmt::Import { module, .. } => line(out, indent, &format!("import {module}")),
         Stmt::Return { value, .. } => match value {
-            Some(v) => line(out, indent, &format!("return {}", fmt_expr(v, 0))),
+            Some(v) => line(out, indent, &format!("return {}", fmt_expr(v, 0, compact))),
             None => line(out, indent, "return"),
         },
-        Stmt::Expr { expr, .. } => line(out, indent, &fmt_expr(expr, 0)),
+        Stmt::Expr { expr, .. } => line(out, indent, &fmt_expr(expr, 0, compact)),
     }
 }
 
-fn fmt_param(p: &Param) -> String {
+fn fmt_param(p: &Param, compact: bool) -> String {
     match &p.ty {
-        Some(t) => format!("{}: {}", p.name, fmt_type(t)),
+        Some(t) => format!(
+            "{}{}{}",
+            p.name,
+            if compact { ":" } else { ": " },
+            fmt_type(t)
+        ),
         None => p.name.clone(),
     }
 }
@@ -412,7 +529,7 @@ fn binop(op: BinOp) -> (&'static str, u8) {
     }
 }
 
-fn fmt_expr(expr: &Expr, parent_prec: u8) -> String {
+fn fmt_expr(expr: &Expr, parent_prec: u8, compact: bool) -> String {
     match expr {
         Expr::Int { value, .. } | Expr::Float { value, .. } => value.clone(),
         Expr::Bool { value, .. } => value.to_string(),
@@ -424,7 +541,7 @@ fn fmt_expr(expr: &Expr, parent_prec: u8) -> String {
                     StringPart::Text(t) => s.push_str(&escape(t, true)),
                     StringPart::Expr(e) => {
                         s.push('{');
-                        s.push_str(&fmt_expr(e, 0));
+                        s.push_str(&fmt_expr(e, 0, compact));
                         s.push('}');
                     }
                 }
@@ -434,19 +551,23 @@ fn fmt_expr(expr: &Expr, parent_prec: u8) -> String {
         }
         Expr::Ident { name, .. } => name.clone(),
         Expr::List { elements, .. } => {
-            let items: Vec<String> = elements.iter().map(|e| fmt_expr(e, 0)).collect();
-            format!("[{}]", items.join(", "))
+            let items: Vec<String> = elements.iter().map(|e| fmt_expr(e, 0, compact)).collect();
+            format!("[{}]", items.join(if compact { "," } else { ", " }))
         }
         Expr::Index { target, index, .. } => {
-            format!("{}[{}]", fmt_expr(target, 7), fmt_expr(index, 0))
+            format!(
+                "{}[{}]",
+                fmt_expr(target, 7, compact),
+                fmt_expr(index, 0, compact)
+            )
         }
-        Expr::Field { target, field, .. } => format!("{}.{}", fmt_expr(target, 7), field),
+        Expr::Field { target, field, .. } => format!("{}.{}", fmt_expr(target, 7, compact), field),
         Expr::Call { callee, args, .. } => {
-            let args: Vec<String> = args.iter().map(|a| fmt_expr(a, 0)).collect();
-            format!("{callee}({})", args.join(", "))
+            let args: Vec<String> = args.iter().map(|a| fmt_expr(a, 0, compact)).collect();
+            format!("{callee}({})", args.join(if compact { "," } else { ", " }))
         }
         Expr::Unary { op, expr, .. } => {
-            let inner = fmt_expr(expr, 6);
+            let inner = fmt_expr(expr, 6, compact);
             let s = match op {
                 UnaryOp::Neg => format!("-{inner}"),
                 UnaryOp::Not => format!("not {inner}"),
@@ -461,21 +582,30 @@ fn fmt_expr(expr: &Expr, parent_prec: u8) -> String {
             left, op, right, ..
         } => {
             let (sym, prec) = binop(*op);
-            let s = format!(
-                "{} {sym} {}",
-                fmt_expr(left, prec),
-                fmt_expr(right, prec + 1)
-            );
+            let word = matches!(op, BinOp::And | BinOp::Or);
+            let s = if compact && !word {
+                format!(
+                    "{}{sym}{}",
+                    fmt_expr(left, prec, compact),
+                    fmt_expr(right, prec + 1, compact)
+                )
+            } else {
+                format!(
+                    "{} {sym} {}",
+                    fmt_expr(left, prec, compact),
+                    fmt_expr(right, prec + 1, compact)
+                )
+            };
             if parent_prec > prec {
                 format!("({s})")
             } else {
                 s
             }
         }
-        Expr::ErrorValue { message, .. } => format!("error {}", fmt_expr(message, 0)),
+        Expr::ErrorValue { message, .. } => format!("error {}", fmt_expr(message, 0, compact)),
         Expr::IsError { expr, negated, .. } => format!(
             "{} is {}error",
-            fmt_expr(expr, 3),
+            fmt_expr(expr, 3, compact),
             if *negated { "not " } else { "" }
         ),
     }
@@ -483,7 +613,7 @@ fn fmt_expr(expr: &Expr, parent_prec: u8) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_source;
+    use super::{format_source, format_source_compact};
 
     fn fmt(src: &str) -> String {
         format_source("test.ve", src).expect("format should succeed")
@@ -532,6 +662,28 @@ mod tests {
     fn precedence_parentheses_kept() {
         assert_eq!(fmt("show (1 + 2) * 3\n"), "show (1 + 2) * 3\n");
         assert_eq!(fmt("show 1 + 2 * 3\n"), "show 1 + 2 * 3\n");
+    }
+
+    #[test]
+    fn compact_is_smaller_idempotent_and_roundtrips() {
+        let src = "# hi\n\nname = \"Piyush\"\nvar score = 100\n\nfunction add(a, b)\n    return a + b\nend\n\nif score >= 50 and name != \"\"\n    show add(score, 1)\nelse\n    show 0\nend\n";
+        let c = format_source_compact("t.ve", src).unwrap();
+        assert!(c.len() < src.len(), "{c}");
+        assert!(!c.contains("    "), "{c}");
+        assert!(!c.contains("\n\n"), "{c}");
+        assert!(c.contains("# hi"), "{c}");
+        assert!(c.contains("score=100"), "{c}");
+        assert!(c.contains("a+b"), "{c}");
+        assert!(c.contains(" and "), "{c}");
+        // Idempotent, and readable form restores from compact.
+        assert_eq!(format_source_compact("t.ve", &c).unwrap(), c);
+        let strip = |x: String| {
+            x.lines()
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(strip(fmt(&c)), strip(fmt(src)));
     }
 
     #[test]

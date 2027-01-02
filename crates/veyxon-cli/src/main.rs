@@ -142,12 +142,14 @@ fn main() {
 
 fn run_fmt(args: &[String]) {
     let mut check = false;
+    let mut compact = false;
     let mut files: Vec<&String> = Vec::new();
     for a in args {
         match a.as_str() {
             "--check" => check = true,
+            "--compact" => compact = true,
             "--help" | "-h" => {
-                println!("Usage: veyxon fmt [--check] <file.ve>...");
+                println!("Usage: veyxon fmt [--check] [--compact] <file.ve>...");
                 return;
             }
             _ => files.push(a),
@@ -161,7 +163,11 @@ fn run_fmt(args: &[String]) {
     for path in files {
         ensure_vy_extension(path);
         let source = read_file_or_exit(path);
-        match veyxon_syntax::format_source(path, &source) {
+        match if compact {
+            veyxon_syntax::format_source_compact(path, &source)
+        } else {
+            veyxon_syntax::format_source(path, &source)
+        } {
             Ok(formatted) => {
                 if check {
                     if formatted != source {
@@ -1011,7 +1017,7 @@ fn print_build_usage_to(out: &mut dyn std::io::Write) {
     let _ = writeln!(out, "Usage:");
     let _ = writeln!(
         out,
-        "  veyxon fmt <file.ve>...  Format .ve files in place (--check to verify only)"
+        "  veyxon fmt <file.ve>...  Format .ve files in place (--check verify, --compact token-efficient)"
     );
     let _ = writeln!(out, "  veyxon build <file.ve> [options]");
     let _ = writeln!(out, "Options:");
@@ -1354,7 +1360,7 @@ fn print_usage_to(out: &mut dyn std::io::Write) {
     );
     let _ = writeln!(
         out,
-        "  veyxon fmt <file.ve>...  Format .ve files in place (--check to verify only)"
+        "  veyxon fmt <file.ve>...  Format .ve files in place (--check verify, --compact token-efficient)"
     );
     let _ = writeln!(out, "  veyxon build <file.ve>     Compile to native binary (--debug, --release, --target, --allow-net, --no-cache)");
     let _ = writeln!(
