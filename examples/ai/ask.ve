@@ -1,0 +1,7 @@
+# Ask an AI model. Your own key, from the environment:
+#   VEYXON_AI_KEY=<your key> veyxon run examples/ai/ask.ve --allow-net
+# Any OpenAI-compatible provider works; set VEYXON_AI_URL to change it.
+use ai
+
+answer = ai.ask("gpt-4o-mini", "Explain gravity in one simple line")
+show answer

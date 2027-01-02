@@ -159,6 +159,42 @@ pub fn post_status_with_policy(
     .status)
 }
 
+/// POST JSON with extra headers (for example `Authorization: Bearer ...`
+/// for AI providers). Header names/values are validated; the
+/// Authorization header is dropped if a redirect changes host, so a
+/// key can never leak to a different server.
+pub fn post_json_with_headers_policy(
+    url: &str,
+    body: &str,
+    headers: &[(&str, &str)],
+    timeout_ms: i32,
+    policy: &NetworkPolicy,
+) -> Result<HttpResponse, NetCryptoError> {
+    for (name, value) in headers {
+        let name_ok =
+            !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        let value_ok = !value.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0);
+        if !name_ok || !value_ok {
+            return Err(NetCryptoError::new(
+                "R025",
+                format!("Invalid HTTP header '{}'.", name),
+                "Header names use letters, digits and '-'; values must not contain line breaks.",
+            ));
+        }
+    }
+    request_with_roots_impl(
+        "POST",
+        url,
+        Some(body),
+        Some("application/json"),
+        timeout_ms,
+        default_root_store(),
+        None,
+        Some(policy),
+        headers,
+    )
+}
+
 fn netloc_matches_expected(netloc: &str, host: &str, port: u16) -> bool {
     let stripped = host.trim_start_matches('[').trim_end_matches(']');
     netloc.eq_ignore_ascii_case(&format!("{}:{}", host, port))
@@ -228,6 +264,7 @@ pub fn request_with_roots(
         roots,
         None,
         None,
+        &[],
     )
 }
 
@@ -249,6 +286,7 @@ pub fn request_with_roots_and_policy(
         roots,
         None,
         Some(policy),
+        &[],
     )
 }
 
@@ -271,6 +309,7 @@ pub fn request_with_roots_and_lookup_for_test(
         roots,
         Some(lookup),
         Some(policy),
+        &[],
     )
 }
 
@@ -284,6 +323,7 @@ fn request_with_roots_impl(
     roots: RootCertStore,
     lookup: Option<&(dyn Fn(&str, u16) -> std::io::Result<Vec<SocketAddr>> + Send + Sync)>,
     policy: Option<&NetworkPolicy>,
+    headers: &[(&str, &str)],
 ) -> Result<HttpResponse, NetCryptoError> {
     if let Some(pol) = policy {
         pol.check_operation(NetworkOp::Http)?;
@@ -307,6 +347,7 @@ fn request_with_roots_impl(
     let mut current_method = method.to_string();
     let mut current_body = body.map(str::to_string);
     let mut was_https = current_url.to_ascii_lowercase().starts_with("https://");
+    let first_host = parse_and_validate_url(&current_url)?.1;
 
     for hop in 0..=MAX_HTTP_REDIRECTS {
         let (is_https, host, port) = parse_and_validate_url(&current_url)?;
@@ -333,6 +374,13 @@ fn request_with_roots_impl(
         let agent = build_pinned_agent(timeout, tls_config.clone(), &host, port, validated_addrs);
 
         let mut req = agent.request(&current_method, &current_url);
+        for (name, value) in headers {
+            if name.eq_ignore_ascii_case("authorization") && !host.eq_ignore_ascii_case(&first_host)
+            {
+                continue;
+            }
+            req = req.set(name, value);
+        }
         if let Some(ct) = content_type {
             if !ct.trim().is_empty() && current_body.is_some() {
                 req = req.set("Content-Type", ct);
@@ -601,6 +649,7 @@ mod tests {
             default_root_store(),
             Some(lookup.as_ref()),
             None,
+            &[],
         )
         .unwrap();
         assert_eq!(resp.status, 200);

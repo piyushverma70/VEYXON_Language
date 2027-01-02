@@ -28,7 +28,7 @@ pub struct DeclaredLabel {
 fn std_need(callee: &str) -> Option<&'static str> {
     match callee.split_once('.')?.0 {
         "fs" => Some("file"),
-        "net" | "http" | "web" => Some("network"),
+        "net" | "http" | "web" | "ai" => Some("network"),
         "env" => Some("env"),
         _ => None,
     }

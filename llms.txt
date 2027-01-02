@@ -154,3 +154,17 @@ Limits: one request at a time, localhost only, no HTTPS yet, runs via
 
 No ownership/borrow checker (runtime ARC/copy-on-write). No async/await.
 Unsigned release binaries. Desktop UI and mobile APK are roadmap, not shipped.
+
+## AI models (v1.4)
+
+```veyxon
+use ai
+answer = ai.ask("gpt-4o-mini", "Explain gravity in one simple line")
+show answer
+```
+
+Key is the user's own, from env `VEYXON_AI_KEY` (never in code).
+Endpoint defaults to OpenAI; `VEYXON_AI_URL` or
+`ai.ask_at(url, model, prompt)` selects any OpenAI-compatible
+provider. Network permission applies. Limits: one prompt, no
+streaming/history, interpreter/VM only.

@@ -8,6 +8,7 @@ use veyxon_runtime::{promote_numeric_pair, MapKey, Value};
 pub use veyxon_tensor::Dtype as TensorDtypeExport;
 use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
 
+pub mod ai;
 pub mod web;
 
 /// Static type tag used to expose standard library signatures to `veyxon-sema` / `veyxon-ir` / `veyxon-vm`.
@@ -53,7 +54,7 @@ pub struct StdFnSig {
 
 pub const STD_MODULES: &[&str] = &[
     "math", "string", "time", "list", "map", "io", "convert", "json", "fs", "env", "net", "http",
-    "crypto", "tensor", "web",
+    "crypto", "tensor", "web", "ai",
 ];
 
 pub fn is_std_module(name: &str) -> bool {
@@ -62,6 +63,8 @@ pub fn is_std_module(name: &str) -> bool {
 
 /// Every standard library function name, for "Did you mean ...?" hints.
 pub const STD_FUNCTIONS: &[&str] = &[
+    "ai.ask",
+    "ai.ask_at",
     "convert.to_int",
     "convert.to_number",
     "convert.to_string",
@@ -744,6 +747,22 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             matching_args: false,
             mutates_first_arg: false,
             ret: Some(StdType::I32),
+        }),
+        "ai.ask" => Some(StdFnSig {
+            module: "ai",
+            name: "ask",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "ai.ask_at" => Some(StdFnSig {
+            module: "ai",
+            name: "ask_at",
+            params: &[StdType::String, StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
         }),
         "web.listen" => Some(StdFnSig {
             module: "web",
@@ -1430,6 +1449,18 @@ pub fn call_std_with_policy(
                     .map_err(|e| Diagnostic::error(e.code, file, span, e.message, e.hint))
             }
             _ => err_args(file, span, callee, "3 Strings (url, body, content_type)"),
+        },
+        "ai.ask" => match &args {
+            [Value::String(model), Value::String(prompt)] => {
+                ai::ask(file, span, None, model, prompt, net_policy)
+            }
+            _ => err_args(file, span, callee, "2 Strings (model, prompt)"),
+        },
+        "ai.ask_at" => match &args {
+            [Value::String(url), Value::String(model), Value::String(prompt)] => {
+                ai::ask(file, span, Some(url), model, prompt, net_policy)
+            }
+            _ => err_args(file, span, callee, "3 Strings (url, model, prompt)"),
         },
         "web.listen" => match &args {
             [Value::Int(port)] => web::listen(file, span, *port),
