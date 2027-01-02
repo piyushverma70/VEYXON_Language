@@ -52,7 +52,7 @@ veyxon vm hello.ve
 
 AI tools: `llms.txt` (repo root) teaches the whole language in one file, and `veyxon check --json hello.ve` prints machine-readable results (code, message, file, line, column, hint) so an AI can fix errors in one try. `veyxon check` also infers per-function labels (`needs` file/network/env, `fails`) transitively and verifies optional `# needs: file` / `# fails: no` comment labels above functions — a false label is an error (SEC001/SEC002). If code needs network but `veyxon.toml` does not grant it, check fails (SEC003); `--json` includes `effects` and `permissions`.
 
-Format your code with the built-in formatter (v1.3): `veyxon fmt hello.ve` rewrites the file with standard 4-space indentation, and `veyxon fmt --check hello.ve` only reports whether it is already formatted (useful in CI). Comments are preserved.
+Format your code with the built-in formatter (v1.3): `veyxon fmt hello.ve` rewrites the file with standard 4-space indentation, and `veyxon fmt --check hello.ve` only reports whether it is already formatted (useful in CI). Comments are preserved. `veyxon fmt --compact hello.ve` writes the compact canonical form (no indentation or blank lines, minimal spacing, same meaning, comments kept) for token-efficient AI reading/writing; plain `veyxon fmt` restores the readable form. `--compact` works with `--check`.
 
 Expected output:
 
