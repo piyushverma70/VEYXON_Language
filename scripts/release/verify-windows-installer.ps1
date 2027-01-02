@@ -1,5 +1,5 @@
 param(
-    [string]$ReleaseVersion = '1.3.0',
+    [string]$ReleaseVersion = '1.4.0',
     [string]$DistDir = '',
     [switch]$TestRealUserPath
 )
@@ -17,7 +17,7 @@ if (-not $DistDir) {
 
 $msiPath = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64.msi"
 $setupExe = Join-Path $DistDir "veyxon-$ReleaseVersion-windows-x64-setup.exe"
-$vsixPath = Join-Path $DistDir 'veyxon-extension-1.3.0.vsix'
+$vsixPath = Join-Path $DistDir 'veyxon-extension-1.4.0.vsix'
 
 foreach ($req in @($msiPath, $setupExe, $vsixPath)) {
     if (-not (Test-Path $req)) {
@@ -140,8 +140,8 @@ try {
         }
     }
     $vsixPkg = Get-Content -Raw (Join-Path $vsixInspect 'extension\package.json') | ConvertFrom-Json
-    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.3.0') {
-        throw "Expected VSIX veyxon-extension@1.3.0, found $($vsixPkg.name)@$($vsixPkg.version)"
+    if ($vsixPkg.name -ne 'veyxon-extension' -or $vsixPkg.version -ne '1.4.0') {
+        throw "Expected VSIX veyxon-extension@1.4.0, found $($vsixPkg.name)@$($vsixPkg.version)"
     }
     if ($vsixPkg.contributes.languages.Count -ne 1 -or $vsixPkg.contributes.iconThemes.Count -ne 1) {
         throw "Combined VSIX must contribute exactly 1 language and 1 iconTheme."
@@ -163,7 +163,7 @@ Write-Host ("Editor probe output:`n" + $probeRes.StdOut.Trim())
 function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipNativeBuild) {
     $veyxonExe = Join-Path $InstallRoot 'bin\veyxon.exe'
     $rtLib = Join-Path $InstallRoot 'bin\libveyxon_rt_native.a'
-    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.3.0.vsix'
+    $bundledVsix = Join-Path $InstallRoot 'editors\veyxon-extension-1.4.0.vsix'
     $uninstallPs1 = Join-Path $InstallRoot 'uninstall.ps1'
     foreach ($reqFile in @($veyxonExe, $rtLib, $bundledVsix, $uninstallPs1)) {
         if (-not (Test-Path $reqFile)) {
@@ -172,7 +172,7 @@ function Test-InstalledTree([string]$InstallRoot, [string]$Label, [switch]$SkipN
     }
 
     $ver = & $veyxonExe --version
-    if ($LASTEXITCODE -ne 0 -or $ver -notmatch '^\s*veyxon 1\.3\.0\s*$') {
+    if ($LASTEXITCODE -ne 0 -or $ver -notmatch '^\s*veyxon 1\.4\.0\s*$') {
         throw "[$Label] Unexpected --version output: '$ver'"
     }
 
@@ -297,7 +297,7 @@ if ($TestRealUserPath) {
 $userPath = (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $env:PATH = [Environment]::ExpandEnvironmentVariables($userPath) + ';' + $env:PATH
 $v = & veyxon --version
-if ($LASTEXITCODE -ne 0 -or $v -notmatch '^\s*veyxon 1\.3\.0\s*$') { exit 11 }
+if ($LASTEXITCODE -ne 0 -or $v -notmatch '^\s*veyxon 1\.4\.0\s*$') { exit 11 }
 Write-Output $v
 '@
         $encodedFresh = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($freshCmd))

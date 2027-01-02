@@ -30,13 +30,13 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt
           rustup default 1.100.1
       - name: Package Linux DEB and tarball
-        run: bash scripts/release/package-linux.sh "1.3.0" "dist/release-1.3.0"
+        run: bash scripts/release/package-linux.sh "1.4.0" "dist/release-1.4.0"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: veyxon-distro-test
           path: |
-            dist/release-1.3.0/veyxon_1.3.0_amd64.deb
-            dist/release-1.3.0/veyxon-1.3.0-linux-x86_64.tar.gz
+            dist/release-1.4.0/veyxon_1.4.0_amd64.deb
+            dist/release-1.4.0/veyxon-1.4.0-linux-x86_64.tar.gz
             scripts/ci/distro-smoke.sh
           retention-days: 1
 
@@ -52,19 +52,19 @@ jobs:
           - distro: ubuntu-24.04
             image: ubuntu:24.04
             kind: deb
-            pkg: veyxon_1.3.0_amd64.deb
+            pkg: veyxon_1.4.0_amd64.deb
           - distro: debian-12
             image: debian:12
             kind: deb
-            pkg: veyxon_1.3.0_amd64.deb
+            pkg: veyxon_1.4.0_amd64.deb
           - distro: fedora-41
             image: fedora:41
             kind: tarball
-            pkg: veyxon-1.3.0-linux-x86_64.tar.gz
+            pkg: veyxon-1.4.0-linux-x86_64.tar.gz
           - distro: archlinux
             image: archlinux:latest
             kind: tarball
-            pkg: veyxon-1.3.0-linux-x86_64.tar.gz
+            pkg: veyxon-1.4.0-linux-x86_64.tar.gz
     container:
       image: ${{ matrix.image }}
     steps:
@@ -72,4 +72,4 @@ jobs:
         with:
           name: veyxon-distro-test
       - name: Run distro smoke test
-        run: bash scripts/ci/distro-smoke.sh "${{ matrix.kind }}" "dist/release-1.3.0/${{ matrix.pkg }}"
+        run: bash scripts/ci/distro-smoke.sh "${{ matrix.kind }}" "dist/release-1.4.0/${{ matrix.pkg }}"

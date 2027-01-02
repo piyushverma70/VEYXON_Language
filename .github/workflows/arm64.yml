@@ -33,8 +33,8 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt
           rustup default 1.100.1
       - name: Package Linux ARM64 DEB and tarball
-        run: bash scripts/release/package-linux.sh "1.3.0" "dist/release-1.3.0"
+        run: bash scripts/release/package-linux.sh "1.4.0" "dist/release-1.4.0"
       - name: Smoke DEB (install, doctor, native build, uninstall)
-        run: sudo bash scripts/ci/distro-smoke.sh deb "dist/release-1.3.0/veyxon_1.3.0_arm64.deb"
+        run: sudo bash scripts/ci/distro-smoke.sh deb "dist/release-1.4.0/veyxon_1.4.0_arm64.deb"
       - name: Smoke tarball (install, doctor, native build)
-        run: sudo bash scripts/ci/distro-smoke.sh tarball "dist/release-1.3.0/veyxon-1.3.0-linux-aarch64.tar.gz"
+        run: sudo bash scripts/ci/distro-smoke.sh tarball "dist/release-1.4.0/veyxon-1.4.0-linux-aarch64.tar.gz"

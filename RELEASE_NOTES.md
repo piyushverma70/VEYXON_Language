@@ -1,3 +1,48 @@
+# VEYXON Release Notes — v1.4.0
+
+**Release Type:** v1.4.0<br>
+**Release Date:** 2 January 2027<br>
+**License:** VEYXON Custom Licence (source-available), effective v1.2.4.
+Versions up to and including v1.2.3 remain under MIT OR Apache-2.0
+(irrevocable); see [LICENSING_HISTORY.md](./LICENSING_HISTORY.md).
+
+## v1.4.0 Highlights
+
+Beginner seekhe, AI likhe, compiler pehle check kare.
+
+- **AI docs:** `llms.txt` (repo root) + `docs/AI_GUIDE.md` — the whole
+  language in one file for AI tools: rules, syntax, stdlib, website,
+  commands, honest limits. Only verified features.
+- **Machine-readable errors:** `veyxon check --json file.ve` returns
+  structured diagnostics (code, severity, message, line, column, hint)
+  with exit 0/1, so an AI can fix a mistake in one pass.
+- **Security labels:** the compiler infers each function's `needs`
+  (file/network/env) and `fails` labels itself, including through
+  calls. A false `# needs:`/`# fails:` comment label is an error
+  (SEC001/SEC002), and code needing network without a `veyxon.toml`
+  grant fails check (SEC003). Honest limit: the permission gate covers
+  network; file/env show in labels only (no manifest field yet).
+- **Compact format:** `veyxon fmt --compact` writes the same code in a
+  smaller canonical form; measured 13-15% fewer bytes on the examples,
+  meaning unchanged, comments preserved. Plain `veyxon fmt` restores
+  the readable form.
+- **Desktop UI:** `use ui` — `ui.window/label/button/input/get/set/
+  next/close`, beginner event-loop API, egui rendering (no browser
+  engine), Windows/Linux desktop; other platforms get a clear error.
+  Example `examples/ui/counter.ve`. Honest size/RAM numbers: whole
+  `veyxon` binary 24.4 MB (Windows release 34.4 MB); a non-GUI program
+  used 5.6 MB RAM; the counter window used 102.7 MB RAM measured on a
+  real Windows PC — above our 50-60 MB target, not hidden. Reducing UI
+  RAM is next work; no tiny-RAM claim is made yet.
+- **AI models:** `use ai` — `ai.ask(model, prompt)` and
+  `ai.ask_at(url, model, prompt)` for any OpenAI-compatible provider.
+  The key is the user's own, read only from env `VEYXON_AI_KEY`, never
+  from code; network permission and `needs [network]` label apply.
+  Example `examples/ai/ask.ve`. Honest limits: one prompt at a time,
+  no streaming/history, interpreter/VM only.
+
+---
+
 # VEYXON Release Notes — v1.3.0
 
 **Release Type:** v1.3.0<br>

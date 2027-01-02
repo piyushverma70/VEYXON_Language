@@ -386,24 +386,24 @@ All resolved packages from the workspace dependency graph:
 | vello_common | 0.4.0 | Apache-2.0 OR MIT | transitive |
 | vello_cpu | 0.4.0 | Apache-2.0 OR MIT | transitive |
 | version_check | 0.9.5 | MIT OR Apache-2.0 | transitive |
-| veyxon-backend-llvm | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-backend-wasm | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-cli | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-diag | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-interp | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-ir | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-lsp | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-net-crypto | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-pkg | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-rt-native | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-rt-wasi | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-runtime | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-sema | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-setup | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-std | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-syntax | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-tensor | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
-| veyxon-vm | 1.3.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-backend-llvm | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-backend-wasm | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-cli | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-diag | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-interp | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-ir | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-lsp | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-net-crypto | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-pkg | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-rt-native | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-rt-wasi | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-runtime | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-sema | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-setup | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-std | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-syntax | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-tensor | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
+| veyxon-vm | 1.4.0 | LicenseRef-VEYXON-Custom | workspace |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
 | wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | transitive |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | transitive |
