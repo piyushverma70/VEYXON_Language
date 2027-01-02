@@ -9,6 +9,7 @@ pub use veyxon_tensor::Dtype as TensorDtypeExport;
 use veyxon_tensor::{Dtype as TensorDtype, Scalar as TensorScalar, Tensor};
 
 pub mod ai;
+pub mod ui;
 pub mod web;
 
 /// Static type tag used to expose standard library signatures to `veyxon-sema` / `veyxon-ir` / `veyxon-vm`.
@@ -54,7 +55,7 @@ pub struct StdFnSig {
 
 pub const STD_MODULES: &[&str] = &[
     "math", "string", "time", "list", "map", "io", "convert", "json", "fs", "env", "net", "http",
-    "crypto", "tensor", "web", "ai",
+    "crypto", "tensor", "web", "ai", "ui",
 ];
 
 pub fn is_std_module(name: &str) -> bool {
@@ -134,6 +135,14 @@ pub const STD_FUNCTIONS: &[&str] = &[
     "tensor.sum",
     "tensor.zeros",
     "time.now",
+    "ui.button",
+    "ui.close",
+    "ui.get",
+    "ui.input",
+    "ui.label",
+    "ui.next",
+    "ui.set",
+    "ui.window",
     "web.close",
     "web.file",
     "web.html",
@@ -763,6 +772,70 @@ pub fn lookup_signature(callee: &str) -> Option<StdFnSig> {
             matching_args: false,
             mutates_first_arg: false,
             ret: Some(StdType::String),
+        }),
+        "ui.window" => Some(StdFnSig {
+            module: "ui",
+            name: "window",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "ui.label" => Some(StdFnSig {
+            module: "ui",
+            name: "label",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "ui.button" => Some(StdFnSig {
+            module: "ui",
+            name: "button",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "ui.input" => Some(StdFnSig {
+            module: "ui",
+            name: "input",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "ui.get" => Some(StdFnSig {
+            module: "ui",
+            name: "get",
+            params: &[StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "ui.set" => Some(StdFnSig {
+            module: "ui",
+            name: "set",
+            params: &[StdType::String, StdType::String],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
+        }),
+        "ui.next" => Some(StdFnSig {
+            module: "ui",
+            name: "next",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::String),
+        }),
+        "ui.close" => Some(StdFnSig {
+            module: "ui",
+            name: "close",
+            params: &[],
+            matching_args: false,
+            mutates_first_arg: false,
+            ret: Some(StdType::Unit),
         }),
         "web.listen" => Some(StdFnSig {
             module: "web",
@@ -1461,6 +1534,38 @@ pub fn call_std_with_policy(
                 ai::ask(file, span, Some(url), model, prompt, net_policy)
             }
             _ => err_args(file, span, callee, "3 Strings (url, model, prompt)"),
+        },
+        "ui.window" => match &args {
+            [Value::String(title)] => ui::window(file, span, title),
+            _ => err_args(file, span, callee, "1 String (title)"),
+        },
+        "ui.label" => match &args {
+            [Value::String(id), Value::String(text)] => ui::label(file, span, id, text),
+            _ => err_args(file, span, callee, "2 Strings (id, text)"),
+        },
+        "ui.button" => match &args {
+            [Value::String(id), Value::String(text)] => ui::button(file, span, id, text),
+            _ => err_args(file, span, callee, "2 Strings (id, text)"),
+        },
+        "ui.input" => match &args {
+            [Value::String(id), Value::String(text)] => ui::input(file, span, id, text),
+            _ => err_args(file, span, callee, "2 Strings (id, text)"),
+        },
+        "ui.get" => match &args {
+            [Value::String(id)] => ui::get(file, span, id),
+            _ => err_args(file, span, callee, "1 String (id)"),
+        },
+        "ui.set" => match &args {
+            [Value::String(id), Value::String(text)] => ui::set(file, span, id, text),
+            _ => err_args(file, span, callee, "2 Strings (id, text)"),
+        },
+        "ui.next" => match &args {
+            [] => ui::next(file, span),
+            _ => err_args(file, span, callee, "no arguments"),
+        },
+        "ui.close" => match &args {
+            [] => ui::close(file, span),
+            _ => err_args(file, span, callee, "no arguments"),
         },
         "web.listen" => match &args {
             [Value::Int(port)] => web::listen(file, span, *port),

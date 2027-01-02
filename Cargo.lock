@@ -3772,10 +3772,12 @@ dependencies = [
 name = "veyxon-std"
 version = "1.3.0"
 dependencies = [
+ "eframe",
  "veyxon-diag",
  "veyxon-net-crypto",
  "veyxon-runtime",
  "veyxon-tensor",
+ "winit",
 ]
 
 [[package]]

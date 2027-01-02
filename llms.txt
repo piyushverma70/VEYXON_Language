@@ -168,3 +168,24 @@ Endpoint defaults to OpenAI; `VEYXON_AI_URL` or
 `ai.ask_at(url, model, prompt)` selects any OpenAI-compatible
 provider. Network permission applies. Limits: one prompt, no
 streaming/history, interpreter/VM only.
+
+## Desktop UI (v1.4)
+
+```veyxon
+use ui
+ui.window("Counter")
+ui.label("count", "0")
+ui.button("plus", "+1")
+while true
+    event = ui.next()
+    if event == "close"
+        ui.close()
+    end
+end
+```
+
+Widgets: `ui.label(id,text)`, `ui.button(id,text)`,
+`ui.input(id,text)`, read/update `ui.get(id)`/`ui.set(id,text)`.
+`ui.next()` returns clicked button id or "close". Tiny-app:
+egui rendering, no browser engine. Limits: one window, vertical
+stack, no images/layouts yet, interpreter/VM only.

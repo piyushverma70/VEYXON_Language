@@ -9,3 +9,8 @@ veyxon-diag = { path = "../veyxon-diag" }
 veyxon-net-crypto = { path = "../veyxon-net-crypto" }
 veyxon-runtime = { path = "../veyxon-runtime" }
 veyxon-tensor = { path = "../veyxon-tensor" }
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland"] }

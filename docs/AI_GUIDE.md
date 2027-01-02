@@ -153,6 +153,27 @@ Endpoint defaults to OpenAI; `VEYXON_AI_URL` or
 provider. Network permission applies. Limits: one prompt, no
 streaming/history, interpreter/VM only.
 
+## Desktop UI (v1.4)
+
+```veyxon
+use ui
+ui.window("Counter")
+ui.label("count", "0")
+ui.button("plus", "+1")
+while true
+    event = ui.next()
+    if event == "close"
+        ui.close()
+    end
+end
+```
+
+Widgets: `ui.label(id,text)`, `ui.button(id,text)`,
+`ui.input(id,text)`, read/update `ui.get(id)`/`ui.set(id,text)`.
+`ui.next()` returns clicked button id or "close". Tiny-app:
+egui rendering, no browser engine. Limits: one window, vertical
+stack, no images/layouts yet, interpreter/VM only.
+
 ## Commands
 
 - `veyxon file.ve` / `veyxon run file.ve` — run (interpreter)
@@ -169,4 +190,4 @@ streaming/history, interpreter/VM only.
 ## Honest limits
 
 No ownership/borrow checker (runtime ARC/copy-on-write). No async/await.
-Unsigned release binaries. Desktop UI and mobile APK are roadmap, not shipped.
+Unsigned release binaries. Mobile APK is roadmap, not shipped.
