@@ -14,7 +14,7 @@ ureq = { version = "2.12", default-features = false, features = ["tls"] }
 webpki-roots = "1.0"
 
 [dev-dependencies]
-rcgen = "0.13"
+rcgen = "0.14"
 
 # AWS-LC supports the native project targets. Keep Ring for WASI until the
 # project toolchain supplies the C sysroot required to build AWS-LC there.
